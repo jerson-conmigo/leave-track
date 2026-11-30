@@ -1,4 +1,4 @@
-import { formatDate, formatDateRange, formatDays } from "@/lib/format";
+import { formatDate, formatDateRange, formatDays, formatMonth } from "@/lib/format";
 import type { Notification } from "@/lib/notifications/types";
 
 /**
@@ -39,8 +39,22 @@ export function notificationText(n: Notification): string {
     const r = n.payload;
     return `HR made a final decision on your ${r.leaveType} deficit: ${appliedText(r.unpaidApplied, r.recoveryApplied)}. Reason: ${r.reason}`;
   }
+  // TASK-037 — nudges and alerts.
+  if (n.type === "resolution.reminder") {
+    const r = n.payload;
+    return `Reminder: please respond to HR's proposal for your ${r.leaveType} deficit of ${formatDays(r.deficit)} by ${formatDate(r.respondBy)}. Less than 24 hours left.`;
+  }
+  if (n.type === "accrual.missed") {
+    const a = n.payload;
+    const last = a.lastPeriod ? ` The last month accrued is ${formatMonth(a.lastPeriod)}.` : "";
+    return `The monthly accrual for ${formatMonth(a.period)} hasn't run.${last} Run it manually or check the scheduled job.`;
+  }
   const p = n.payload;
   const when = formatDateRange(p.startDate, p.endDate);
+  if (n.type === "request.reminder") {
+    const r = n.payload;
+    return `Reminder: ${r.requesterName}'s request for ${formatDays(r.days)} of ${r.leaveType} (${when}) has waited ${formatDays(r.pendingDays)} for a decision.`;
+  }
   if (n.type === "request.submitted") {
     const s = n.payload;
     return `${s.requesterName} requested ${formatDays(s.days)} of ${s.leaveType} (${when}).`;
@@ -51,10 +65,16 @@ export function notificationText(n: Notification): string {
       ? `${c.requesterName} cancelled approved ${c.leaveType} leave (${when}); ${formatDays(c.days)} went back to the balance.`
       : `${c.requesterName} withdrew a ${c.leaveType} request (${when}).`;
   }
+  if (n.type !== "request.decided") return unreachable(n);
   const d = n.payload;
   const verb = d.decision === "approved" ? "approved" : "rejected";
   const reason = d.reason ? ` Reason: ${d.reason}` : "";
   return `Your ${d.leaveType} request (${when}) was ${verb} by ${d.decidedByName}.${reason}`;
+}
+
+/** Compile-time exhaustiveness: a new NotificationType must get its own branch above. */
+function unreachable(n: never): never {
+  throw new Error(`Unhandled notification type: ${(n as Notification).type}`);
 }
 
 function appliedText(unpaid: number, recovery: number): string {
@@ -67,7 +87,14 @@ function appliedText(unpaid: number, recovery: number): string {
 
 /** Where acting on it happens: approvers go to Approvals, requesters to My requests. */
 export function notificationHref(n: Notification): string {
-  if (n.type === "resolution.proposed" || n.type === "resolution.finalized") return "/balance";
+  if (
+    n.type === "resolution.proposed" ||
+    n.type === "resolution.finalized" ||
+    n.type === "resolution.reminder"
+  ) {
+    return "/balance";
+  }
+  if (n.type === "accrual.missed") return "/dashboard";
   if (n.type === "resolution.expired") {
     return n.recipientId === n.payload.employeeId ? "/balance" : "/resolutions?tab=history";
   }

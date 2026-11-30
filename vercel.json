@@ -8,6 +8,10 @@
     {
       "path": "/api/jobs/resolution-expiry",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/jobs/notifications",
+      "schedule": "0 4 * * *"
     }
   ]
 }

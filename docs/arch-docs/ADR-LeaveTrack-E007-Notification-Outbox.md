@@ -41,3 +41,22 @@ behaviour from `atomically`. The bell and `/notifications` read only the recipie
 read is a service with a server action and `POST /api/notifications/read`. The `Notifier` port
 remains as the post-commit log channel rather than becoming a transaction-bound writer (same
 effect, less churn). This ADR's status is unchanged (Proposed) pending architect-of-record sign-off.
+
+## Implementation note (TASK-037) — in-app nudges; email split out to TASK-058
+
+The nudge half of this ADR is built, **in-app only**: `/api/jobs/notifications` (daily 04:00 UTC,
+after accrual and expiry; Bearer `CRON_SECRET` first, fail closed) reminds the CURRENT approvers
+(`public.can_decide` at run time) of requests pending more than 3 days, once per UTC day; reminds
+the employee once when a proposal's deadline is at most 24 hours away (with a system
+`reminder_sent` resolution event); and alerts every HR Admin, once per UTC month, when the month's
+accrual is missing from the 2nd (backlog B23). Deduplication is in the database: a nullable unique
+`notifications.dedupe_key` (`request.reminder:<request>:<approver>:<day>`,
+`resolution.reminder:<resolution>`, `accrual.missed:<YYYY-MM>:<hr>`); each category is one
+statement inserting `ON CONFLICT (dedupe_key) DO NOTHING` and writing the outbox row (key =
+dedupe key) and event only for inserted rows, all in one transaction per run. Every rule reads
+current state, so a missed run is caught up by the next. Existing notifications keep a NULL key.
+
+**Email delivery is not built.** No provider is chosen (D12), so the dispatcher, the Resend REST
+adapter, retries with backoff, provider idempotency and real delivery verification moved to
+**TASK-058 (Blocked on D12)**. Until then every outbox row — including nudges — stays `pending`;
+TASK-058 must decide how to treat that backlog at go-live (B40).

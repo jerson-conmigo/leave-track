@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AccrualResultSchema,
+  NudgeResultSchema,
   ResolutionExpiryResultSchema,
   BalanceSummarySchema,
   DecideLeaveRequestResultSchema,
@@ -59,6 +60,7 @@ const COMPONENTS = {
   EmployeeAuditHistory: EmployeeAuditHistorySchema,
   AccrualResult: AccrualResultSchema,
   ResolutionExpiryResult: ResolutionExpiryResultSchema,
+  NudgeResult: NudgeResultSchema,
   SessionTiming: SessionTimingSchema,
   MarkReadResult: MarkReadResultSchema,
   CancelLeaveRequestResult: CancelLeaveRequestResultSchema,
@@ -552,6 +554,34 @@ export function buildOpenApiDocument() {
           },
         ]),
       ),
+      "/api/jobs/notifications": Object.fromEntries(
+        (["get", "post"] as const).map((method) => [
+          method,
+          {
+            tags: ["Jobs"],
+            operationId:
+              method === "get" ? "runNotificationNudgesCron" : "runNotificationNudgesManual",
+            summary:
+              method === "get"
+                ? "Notification nudges (Vercel Cron)"
+                : "Notification nudges (manual run)",
+            description:
+              "Bearer token = the server's CRON_SECRET, compared in constant time before any " +
+              "database access; refused when it isn't configured. In-app only (no email): " +
+              "reminds the current approvers of requests pending over 3 days (once per UTC " +
+              "day), employees whose resolution deadline is under 24 hours away (once), and " +
+              "every HR Admin when the month's accrual is missing from the 2nd (once per UTC " +
+              "month). One transaction; repeated or overlapping runs never duplicate a reminder.",
+            security: [{ bearerAuth: [] }],
+            responses: {
+              ...success(200, "Nudges written (or nothing due).", ref("NudgeResult")),
+              ...errors([401, 500], {
+                401: "UNAUTHENTICATED — missing or wrong Bearer token.",
+              }),
+            },
+          },
+        ]),
+      ),
     },
     components: {
       schemas: components(),
@@ -568,8 +598,8 @@ export function buildOpenApiDocument() {
           type: "http",
           scheme: "bearer",
           description:
-            "The scheduled jobs' shared secret (CRON_SECRET). Used only by /api/jobs/accrual " +
-            "and /api/jobs/resolution-expiry.",
+            "The scheduled jobs' shared secret (CRON_SECRET). Used only by /api/jobs/accrual, " +
+            "/api/jobs/resolution-expiry and /api/jobs/notifications.",
         },
       },
     },

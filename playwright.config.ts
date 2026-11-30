@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { defineConfig } from "@playwright/test";
+import { E2E_CRON_SECRET } from "./e2e/cron-secret";
 
 /**
  * TASK-016 — mobile e2e against the PRODUCTION build in memory mode (no
@@ -65,6 +66,8 @@ export default defineConfig({
       // .env.local value (process values win over .env files).
       SESSION_IDLE_TIMEOUT_MINUTES: "30",
       LOG_LEVEL: "warn",
+      // TASK-037: lets specs call /api/jobs/* with a real Bearer token (test-only value).
+      CRON_SECRET: E2E_CRON_SECRET,
     },
   },
 });

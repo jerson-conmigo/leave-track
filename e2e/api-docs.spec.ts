@@ -20,6 +20,8 @@ const OPERATIONS = [
   "POST /api/resolutions", // TASK-032
   "GET /api/jobs/resolution-expiry", // TASK-034
   "POST /api/jobs/resolution-expiry", // TASK-034
+  "GET /api/jobs/notifications", // TASK-037
+  "POST /api/jobs/notifications", // TASK-037
   "POST /api/resolutions/{id}/accept", // TASK-033
   "POST /api/resolutions/{id}/decline", // TASK-033
   "POST /api/resolutions/{id}/repropose", // TASK-033

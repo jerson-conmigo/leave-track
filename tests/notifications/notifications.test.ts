@@ -17,7 +17,13 @@ import {
 } from "@/lib/leave-requests/postgres-store";
 import type { DecideStore, SubmitStore } from "@/lib/leave-requests/store";
 import { submitLeaveRequest } from "@/lib/leave-requests/submit";
-import { bellBadge, bellLabel, notificationText } from "@/lib/notifications/format";
+import {
+  bellBadge,
+  bellLabel,
+  notificationHref,
+  notificationText,
+} from "@/lib/notifications/format";
+import { memoryNudgeStore } from "@/lib/notifications/nudges-memory";
 import {
   createPostgresNotificationReadStore,
   markNotificationsRead,
@@ -440,6 +446,71 @@ describe("text, labels and structure", () => {
         },
       }),
     ).toMatch(/was rejected by Ben Ortiz\. Reason: Busy week$/);
+  });
+
+  it("TASK-037: the reminder and alert sentences and destinations", () => {
+    const base = { id: "x", recipientId: ben, readAt: null, createdAt: "2027-01-01T00:00:00Z" };
+    const reminder: Notification = {
+      ...base,
+      type: "request.reminder",
+      payload: {
+        requestId: "r",
+        requesterId: ana,
+        requesterName: "Ana Reyes",
+        leaveType: "Vacation",
+        startDate: "2027-03-01",
+        endDate: "2027-03-03",
+        days: 3,
+        pendingDays: 4,
+      },
+    };
+    expect(notificationText(reminder)).toMatch(
+      /^Reminder: Ana Reyes's request for 3 days of Vacation \(.+\) has waited 4 days for a decision\.$/,
+    );
+    expect(notificationHref(reminder)).toBe("/approvals");
+    const resolution: Notification = {
+      ...base,
+      type: "resolution.reminder",
+      payload: {
+        resolutionId: "r",
+        leaveType: "Vacation",
+        deficit: 1.25,
+        respondBy: "2027-01-02T10:00:00Z",
+      },
+    };
+    expect(notificationText(resolution)).toMatch(
+      /^Reminder: please respond .* 1\.25 days by .+ Less than 24 hours left\.$/,
+    );
+    expect(notificationHref(resolution)).toBe("/balance");
+    const missed: Notification = {
+      ...base,
+      type: "accrual.missed",
+      payload: { period: "2027-01-01", lastPeriod: "2026-11-01" },
+    };
+    expect(notificationText(missed)).toBe(
+      "The monthly accrual for January 2027 hasn't run. The last month accrued is November 2026. Run it manually or check the scheduled job.",
+    );
+    expect(notificationHref(missed)).toBe("/dashboard");
+  });
+
+  it("TASK-037: a nudge shows in the recipient's inbox with its own text and raises the bell count", async () => {
+    resetMockDb();
+    const sam = "00000000-0000-4000-8000-000000000104";
+    const maya = "00000000-0000-4000-8000-000000000012";
+    const before = await mockRepository.countUnreadNotifications(maya);
+    const r = mockDb.leaveRequests.find((x) => x.userId === sam && x.status === "pending")!;
+    r.createdAt = "2026-11-01T00:00:00.000Z";
+    await memoryNudgeStore.runNudges({
+      now: new Date("2026-11-25T04:00:00.000Z"),
+      day: "2026-11-25",
+      period: "2026-11-01",
+    });
+    expect(await mockRepository.countUnreadNotifications(maya)).toBe(before + 1);
+    const [latest] = await mockRepository.listNotifications(maya, { limit: 1 });
+    expect(latest!.type).toBe("request.reminder");
+    expect(notificationText(latest!)).toMatch(/^Reminder: Sam Okafor's request/);
+    expect(notificationHref(latest!)).toBe("/approvals");
+    resetMockDb();
   });
 
   it("every notifications read and mark-read is scoped to the recipient in SQL", () => {

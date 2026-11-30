@@ -232,7 +232,14 @@ item, links and focus rings take your role's colour too; status colours never ch
 - The bell in the header shows how many are unread; **Notifications** lists them, newest first,
   with "Mark as read" and "Mark all as read". You only ever see your own.
 - Each notification is saved in the same transaction as the request or decision, with an
-  outbox entry for email. Email delivery comes with TASK-037; until then outbox entries wait.
+  outbox entry for email. **There is no email yet** (no provider chosen — TASK-058); outbox
+  entries wait as `pending`.
+- **Reminders (TASK-037)**, in-app only, from a daily job (`/api/jobs/notifications`, 04:00 UTC,
+  same `CRON_SECRET` as the other jobs): a request pending more than 3 days reminds whoever can
+  approve it now (once a day); an employee with less than 24 hours left to answer a resolution
+  proposal is reminded once; if the month's accrual hasn't run by the 2nd, every HR Admin is
+  alerted (once per month). Re-running the job the same day changes nothing.
+  Manual run: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/jobs/notifications`.
 
 ### Balance history (TASK-029)
 

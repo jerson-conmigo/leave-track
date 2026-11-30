@@ -12,6 +12,9 @@ import {
   test,
   USERS,
 } from "./helpers";
+import { E2E_CRON_SECRET } from "./cron-secret";
+
+const MAYA = "00000000-0000-4000-8000-000000000012";
 
 /**
  * TASK-030 (US-17 AC1, ADR-E007) — the header bell and the /notifications inbox in a real
@@ -110,4 +113,42 @@ test("bell and inbox pass the mobile and accessibility checks (AC4)", async ({ c
   // 200 % text on the inbox page
   await enlargeText(page);
   await expectNoHorizontalOverflow(page);
+});
+
+// ── TASK-037 (US-17 AC4): the daily nudge job, in-app only ──────────────────────────────────
+test("the nudge job reminds the current approver once a day; it shows in the bell and inbox", async ({
+  context,
+  page,
+}) => {
+  const runJob = async () => {
+    const res = await page.request.post("/api/jobs/notifications", {
+      headers: { authorization: `Bearer ${E2E_CRON_SECRET}` },
+    });
+    expect(res.status()).toBe(200);
+    return ((await res.json()) as { data: { approvalReminders: number } }).data;
+  };
+  // Sam's seeded Vacation request (manager Maya) was submitted on 2026-11-21: > 3 days ago.
+  const first = await runJob();
+  expect(first.approvalReminders).toBeGreaterThan(0);
+  expect((await runJob()).approvalReminders).toBe(0); // same UTC day → deduplicated
+
+  await signInAs(context, "manager", MAYA);
+  await page.goto("/dashboard");
+  await expect(bell(page)).toHaveAccessibleName(/^Notifications, \d+ unread$/);
+  await bell(page).tap();
+  const item = page.getByRole("listitem").filter({ hasText: "Reminder: Sam Okafor's request" });
+  await expect(item).toHaveCount(1);
+  await expect(item).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+});
+
+test("the nudge job refuses a missing or wrong Bearer token", async ({ page }) => {
+  for (const authorization of [undefined, "Bearer wrong"]) {
+    const res = await page.request.post("/api/jobs/notifications", {
+      headers: authorization ? { authorization } : {},
+    });
+    expect(res.status()).toBe(401);
+  }
 });

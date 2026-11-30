@@ -41,6 +41,8 @@ function createMockDb() {
     // TASK-030: in-app notifications and their outbox rows (start empty).
     notifications: [] as Notification[],
     notificationOutbox: [] as OutboxEntry[],
+    // TASK-037: notifications.dedupe_key values (unique) — the nudge job skips a taken key.
+    notificationDedupeKeys: [] as string[],
     // TASK-032: negative-balance resolutions (mirrors balance_resolutions / _events / app_settings).
     balanceResolutions: [] as MockResolution[],
     balanceResolutionEvents: [] as MockResolutionEvent[],

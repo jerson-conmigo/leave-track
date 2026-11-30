@@ -208,6 +208,19 @@ export const ResolutionViewSchema = z.object({
 export const ProposeResolutionResultSchema = z.object({ resolution: ResolutionViewSchema });
 
 /** GET/POST /api/jobs/resolution-expiry (TASK-034). Mirrors ResolutionExpiryResult. */
+/** GET/POST /api/jobs/notifications (TASK-037). Mirrors NudgeResult. */
+export const NudgeResultSchema = z.object({
+  approvalReminders: z
+    .number()
+    .int()
+    .describe("Reminders to current approvers of requests pending over 3 days"),
+  resolutionReminders: z
+    .number()
+    .int()
+    .describe("Reminders to employees with less than 24 hours to respond"),
+  accrualAlerts: z.number().int().describe("Missed-accrual alerts to HR Admins"),
+});
+
 export const ResolutionExpiryResultSchema = z.object({
   expired: z.number().int().describe("Proposals converted and closed in this run"),
   convertedDays: z.number().describe("Total days converted to Unpaid in this run"),
