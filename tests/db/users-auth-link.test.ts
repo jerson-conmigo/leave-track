@@ -9,7 +9,7 @@ import {
   MIGRATION_FILES,
   MIGRATIONS,
   migratedDb,
-  SEED,
+  seedFor,
 } from "./helpers";
 
 /**
@@ -27,7 +27,7 @@ const migration = MIGRATIONS[MIGRATION_FILES.indexOf(FILE)]!;
 describe("migration", () => {
   it("pre-check: emails differing only in case → refuses and changes nothing", async () => {
     const db = track(await migratedDb({ upTo: FILE }));
-    await db.exec(SEED);
+    await db.exec(seedFor(FILE));
     await db.query(
       `insert into users (name, email) select 'Twin', upper(email) from users limit 1`,
     );
@@ -40,7 +40,7 @@ describe("migration", () => {
 
   it("clean data → nullable, unique auth_user_id (every existing user starts unlinked)", async () => {
     const db = track(await migratedDb({ upTo: FILE }));
-    await db.exec(SEED);
+    await db.exec(seedFor(FILE));
     await db.exec(migration);
     const { rows } = await db.query<{ n: number }>(
       `select count(*)::int as n from users where auth_user_id is not null`,

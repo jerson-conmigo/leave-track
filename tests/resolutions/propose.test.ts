@@ -17,6 +17,7 @@ import { proposeResolution } from "@/lib/resolutions/propose";
 import type { ResolutionStore } from "@/lib/resolutions/store";
 import { earliestRecoveryStart } from "@/lib/resolutions/validation";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
+import { setRateMemory, setRateSql } from "../support/policies";
 
 /**
  * TASK-032 (US-09) — HR proposes a resolution, on BOTH stores. Sam's Vacation goes to −1.25 by
@@ -48,11 +49,9 @@ async function postgres(): Promise<Backend> {
     store: createPostgresResolutionStore(sql),
     decide: createPostgresDecideStore(sql),
     repo: createPostgresRepository(sql),
+    // TASK-039: D4 compares against the rate in effect at the recovery start month (`start`).
     async setAccrual(v) {
-      await db.query(
-        `update leave_policies set accrual_per_month = $3 where user_id = $1 and leave_type_id = $2`,
-        [sam, Vacation, v],
-      );
+      await setRateSql(db, sam, Vacation, v, start);
     },
     async setBalance(v) {
       await db.query(
@@ -74,9 +73,7 @@ async function memory(): Promise<Backend> {
     decide: memoryDecideStore,
     repo: mockRepository,
     async setAccrual(v) {
-      mockDb.leavePolicies.find(
-        (p) => p.userId === sam && p.leaveTypeId === Vacation,
-      )!.accrualPerMonth = v;
+      setRateMemory(sam, Vacation, v, start);
     },
     async setBalance(v) {
       mockDb.leaveBalances.find((b) => b.userId === sam && b.leaveTypeId === Vacation)!.balance = v;

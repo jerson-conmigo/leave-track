@@ -77,7 +77,10 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
    Unpaid (`tracks_balance = false`) is never balance-checked (US-08). Key logic on
    `tracksBalance`, never on a type's name. Enforced by DB triggers (untracked types can't
    hold balances or policies) and `tests/leave-types/balance-writers.test.ts` — a new
-   writer of `leave_balances` must be reviewed and added to that registry.
+   writer of `leave_balances` or `leave_policy_versions` must be reviewed and added to that
+   registry. **Accrual rates (TASK-039):** `leave_policy_versions` (effective-dated,
+   append-only) is the ONLY source; resolve a month's rate with `public.policy_rates_at` /
+   `policy_rate_at` (SQL) or `lib/policies/rates.ts` (memory) — never read a version row.
    Every `leave_balances` writer also writes ONE `balance_ledger` row in the same statement
    (TASK-029, ADR-E006 §1): delta, balance after, source and a unique `source_key`
    (`approval:<request>`, `accrual:<period>:<user>:<type>`, …). The ledger is append-only

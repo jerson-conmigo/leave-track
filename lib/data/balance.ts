@@ -1,4 +1,4 @@
-import type { BalanceSummary, LeaveBalance, LeavePolicy, LeaveType } from "@/lib/data/types";
+import type { BalanceSummary, LeaveBalance, LeaveType } from "@/lib/data/types";
 import { countDays } from "@/lib/format";
 
 export type PendingRange = { leaveTypeId: string; startDate: string; endDate: string };
@@ -16,7 +16,8 @@ export type PendingRange = { leaveTypeId: string; startDate: string; endDate: st
 export function buildBalanceSummaries(input: {
   leaveTypes: LeaveType[];
   balances: Pick<LeaveBalance, "leaveTypeId" | "balance">[];
-  policies: Pick<LeavePolicy, "leaveTypeId" | "accrualPerMonth">[];
+  /** TASK-039: the rates IN EFFECT this month (lib/policies/rates.ts), not raw versions. */
+  policies: { leaveTypeId: string; accrualPerMonth: number }[];
   pendingRanges: PendingRange[];
   lastAccrualAt: string | null;
 }): BalanceSummary[] {

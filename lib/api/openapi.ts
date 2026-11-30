@@ -2,6 +2,9 @@ import { z } from "zod";
 import {
   AccrualResultSchema,
   NudgeResultSchema,
+  PolicyVersionSchema,
+  SchedulePolicyResultSchema,
+  WithdrawPolicyResultSchema,
   ResolutionExpiryResultSchema,
   BalanceSummarySchema,
   DecideLeaveRequestResultSchema,
@@ -30,6 +33,7 @@ import {
   ProposeResolutionSchema,
   ReproposeResolutionSchema,
 } from "@/lib/resolutions/validation";
+import { SchedulePolicySchema } from "@/lib/policies/validation";
 import pkg from "../../package.json";
 
 /**
@@ -61,6 +65,9 @@ const COMPONENTS = {
   AccrualResult: AccrualResultSchema,
   ResolutionExpiryResult: ResolutionExpiryResultSchema,
   NudgeResult: NudgeResultSchema,
+  PolicyVersion: PolicyVersionSchema,
+  SchedulePolicyResult: SchedulePolicyResultSchema,
+  WithdrawPolicyResult: WithdrawPolicyResultSchema,
   SessionTiming: SessionTimingSchema,
   MarkReadResult: MarkReadResultSchema,
   CancelLeaveRequestResult: CancelLeaveRequestResultSchema,
@@ -316,6 +323,61 @@ export function buildOpenApiDocument() {
             ...errors([400, 401, 403, 404, 409, 500], {
               403: "FORBIDDEN — not an HR Admin, or your own balance.",
               409: "CONFLICT — an open resolution already exists, or the balance is no longer below zero.",
+            }),
+          },
+        },
+      },
+      "/api/policies": {
+        post: {
+          tags: ["Policies"],
+          operationId: "schedulePolicy",
+          summary: "Schedule an accrual rate (first policy or a change)",
+          description:
+            "HR Admins only, never for their own policy, for an existing employee and a leave " +
+            "type that tracks a balance. The rate applies from `effectiveFrom` (the first day of " +
+            "a month, from the current month to 24 months ahead) until the next scheduled " +
+            "version. The current month is refused once it has been accrued — the database " +
+            "rejects any month already accrued, so an accrued month's rate never changes. " +
+            "History is append-only and records who scheduled each version and when. A rate " +
+            "below an agreed upcoming recovery deduction is accepted with a warning; the agreed " +
+            "deduction still applies.",
+          security: COOKIE,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(SchedulePolicySchema) } },
+          },
+          responses: {
+            ...success(201, "Scheduled.", ref("SchedulePolicyResult")),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or your own policy.",
+              409: "CONFLICT — the month has already been accrued, or a rate is already scheduled for it.",
+            }),
+          },
+        },
+      },
+      "/api/policies/versions/{id}/withdraw": {
+        post: {
+          tags: ["Policies"],
+          operationId: "withdrawPolicyVersion",
+          summary: "Withdraw a scheduled rate before it is accrued",
+          description:
+            "HR Admins only, never for their own policy. Allowed only while the version's month " +
+            "has not been accrued; the version stays in the history, marked withdrawn by you.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Policy version id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Withdrawn.", ref("WithdrawPolicyResult")),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or your own policy.",
+              409: "CONFLICT — the month has already been accrued, or it was already withdrawn.",
             }),
           },
         },

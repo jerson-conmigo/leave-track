@@ -3,15 +3,16 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * TASK-018 — registry of every code path that WRITES leave_balances / leave_policies.
+ * TASK-018 — registry of every code path that WRITES leave_balances / leave_policy_versions
+ * (renamed from leave_policies in TASK-039).
  * A new writer fails this test until it is reviewed for US-08 (keyed by its own
  * leave_type_id, gated on tracks_balance) and added here. The detector is itself
  * tested against a corpus of write patterns (and reads that must NOT match).
  */
-type Table = "leave_balances" | "leave_policies" | "balance_ledger";
+type Table = "leave_balances" | "leave_policy_versions" | "balance_ledger";
 const MOCK_FIELD: Record<Table, string> = {
   leave_balances: "leaveBalances",
-  leave_policies: "leavePolicies",
+  leave_policy_versions: "leavePolicyVersions", // TASK-039
   balance_ledger: "balanceLedger", // TASK-029
 };
 
@@ -43,8 +44,8 @@ export function writesTable(src: string, table: Table): boolean {
   const mockRowMutation =
     table === "leave_balances"
       ? /\.balance\s*(?:[-+]?=)(?!=)/
-      : table === "leave_policies"
-        ? /\.accrualpermonth\s*(?:[-+]?=)(?!=)/
+      : table === "leave_policy_versions"
+        ? /\.(?:accrualpermonth|effectivefrom|withdrawnat|withdrawnby)\s*(?:[-+]?=)(?!=)/
         : /\.(?:delta|balanceafter|sourcekey)\s*(?:[-+]?=)(?!=)/;
   // TASK-029: the memory ledger is appended through one helper (lib/data/mock/store.ts).
   const ledgerHelper = table === "balance_ledger" && /\bappendledger\s*\(/.test(s);
@@ -145,8 +146,12 @@ describe("registry — the reviewed writers, and nothing else", () => {
     ]);
   });
 
-  it("leave_policies has no writers in app code (seed / tests / the mock reset only)", () => {
-    expect(writersOf("leave_policies")).toEqual(["lib/data/mock/store.ts"]);
+  it("leave_policy_versions is written only by the reviewed TASK-039 policy stores (and the mock reset)", () => {
+    expect(writersOf("leave_policy_versions")).toEqual([
+      "lib/data/mock/store.ts", // resetMockDb (test isolation only)
+      "lib/policies/memory-store.ts", // schedule + one-time withdrawal (memory)
+      "lib/policies/postgres-store.ts", // schedule + withdrawal — DB triggers guard both
+    ]);
   });
 
   it("every SQL balance write is keyed by its own (user_id, leave_type_id) and gated on tracks_balance", () => {
@@ -171,7 +176,11 @@ describe("registry — the reviewed writers, and nothing else", () => {
     );
     expect(
       normalise(readFileSync(path.join(root, "lib/accrual/postgres-store.ts"), "utf8")),
-    ).toMatch(/insert into leave_balances.{0,300}where t\.tracks_balance/);
+    ).toMatch(
+      // TASK-039: the tracked filter sits in the per-month rates CTE `p`, and the upsert reads
+      // ONLY from `p` — so an untracked type can never reach leave_balances.
+      /with p as \( select .{0,200}from public\.policy_rates_at\(\$1::date\) r join leave_types t on t\.id = r\.leave_type_id where t\.tracks_balance.{0,80}\), upserted as \( insert into leave_balances \(user_id, leave_type_id, balance, updated_at\) select p\.user_id, p\.leave_type_id, p\.accrual_per_month, now\(\) from p on conflict/,
+    );
     // TASK-033: a resolution credit only ever reaches a tracked type's balance
     expect(
       normalise(readFileSync(path.join(root, "lib/resolutions/postgres-store.ts"), "utf8")),

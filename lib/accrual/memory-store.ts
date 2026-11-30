@@ -2,6 +2,7 @@ import { currentPeriod, monthsToAccrue } from "@/lib/accrual/periods";
 import type { AccrualStore, AccruedPeriod } from "@/lib/accrual/store";
 import { addDays, sumDays } from "@/lib/data/decimal";
 import { appendLedger, mockDb } from "@/lib/data/mock/store";
+import { ratesAt } from "@/lib/policies/rates";
 
 /**
  * TASK-035 — mirrors the Postgres applyRecoveries: every unapplied recovery due by `period`
@@ -81,15 +82,16 @@ export const memoryAccrualStore: AccrualStore = {
       return { status: "too_far_behind", monthsMissing: plan.tooFarBehind };
 
     const tracked = new Set(mockDb.leaveTypes.filter((t) => t.tracksBalance).map((t) => t.id));
-    const policies = mockDb.leavePolicies
-      .filter((p) => tracked.has(p.leaveTypeId) && p.accrualPerMonth > 0)
-      .sort(
-        (a, b) => a.userId.localeCompare(b.userId) || a.leaveTypeId.localeCompare(b.leaveTypeId),
-      );
 
     const accrued: AccruedPeriod[] = [];
     for (const period of plan.periods) {
       if (mockDb.accrualRuns.some((r) => r.period === period)) continue; // claimed already
+      // TASK-039: the rates IN EFFECT FOR THIS MONTH (same resolver as public.policy_rates_at).
+      const policies = ratesAt(mockDb.leavePolicyVersions, period)
+        .filter((p) => tracked.has(p.leaveTypeId) && p.accrualPerMonth > 0)
+        .sort(
+          (a, b) => a.userId.localeCompare(b.userId) || a.leaveTypeId.localeCompare(b.leaveTypeId),
+        );
       const ranAt = new Date().toISOString();
       for (const p of policies) {
         let bal = mockDb.leaveBalances.find(

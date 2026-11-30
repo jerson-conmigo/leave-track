@@ -208,6 +208,31 @@ export const ResolutionViewSchema = z.object({
 export const ProposeResolutionResultSchema = z.object({ resolution: ResolutionViewSchema });
 
 /** GET/POST /api/jobs/resolution-expiry (TASK-034). Mirrors ResolutionExpiryResult. */
+/** TASK-039 — one effective-dated policy version (POST /api/policies and withdraw). */
+export const PolicyVersionSchema = z.object({
+  id: z.uuid(),
+  userId: z.uuid(),
+  leaveTypeId: z.uuid(),
+  accrualPerMonth: z.number().describe("Days accrued per month from effectiveFrom"),
+  effectiveFrom: isoDate.describe("First month the rate applies, YYYY-MM-01"),
+  createdBy: z.uuid().nullable().describe("HR Admin who scheduled it; null = baseline"),
+  createdAt: z.string().describe("ISO timestamp"),
+  withdrawnAt: z.string().nullable(),
+  withdrawnBy: z.uuid().nullable(),
+});
+export const SchedulePolicyResultSchema = z.object({
+  version: PolicyVersionSchema,
+  warnings: z.array(
+    z.object({
+      code: z.literal("BELOW_RECOVERY_DEDUCTION"),
+      message: z.string(),
+      period: isoDate,
+      amount: z.number(),
+    }),
+  ),
+});
+export const WithdrawPolicyResultSchema = z.object({ version: PolicyVersionSchema });
+
 /** GET/POST /api/jobs/notifications (TASK-037). Mirrors NudgeResult. */
 export const NudgeResultSchema = z.object({
   approvalReminders: z

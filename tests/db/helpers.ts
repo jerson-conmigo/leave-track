@@ -18,6 +18,27 @@ export const MIGRATIONS = MIGRATION_FILES.map((f) =>
 export const SEED = readFileSync(path.join(root, "supabase/seed.sql"), "utf8");
 
 /**
+ * TASK-039: the seed for a database migrated only up to `upTo` (exclusive) — for migration
+ * tests that load data BEFORE leave_policies became leave_policy_versions. Swaps the marked
+ * policies CTE for the pre-TASK-039 insert; identical to SEED for any later schema.
+ */
+const POLICY_VERSIONS_MIGRATION = "20261213000000_policy_versions.sql";
+export function seedFor(upTo: string): string {
+  if (upTo > POLICY_VERSIONS_MIGRATION) return SEED;
+  return SEED.replace(
+    /-- policies:begin[\s\S]*?-- policies:end/,
+    `policies as (
+  insert into public.leave_policies (user_id, leave_type_id, accrual_per_month)
+  select user_id, '10000000-0000-4000-8000-000000000001'::uuid, 1.25 from b
+  union all
+  select user_id, '10000000-0000-4000-8000-000000000002'::uuid, 1.00 from b
+  on conflict (user_id, leave_type_id) do nothing
+  returning 1
+)`,
+  );
+}
+
+/**
  * Test seams for the setup-failure tests (tests/db/pglite-lifecycle.test.ts): `create`
  * builds the PGlite (so a test can observe it), `migrations` / `seed` replace the real SQL.
  */

@@ -36,7 +36,7 @@ export const EXCLUDED_SERVICES = [
 export const APP_TABLES = [
   "users",
   "leave_types",
-  "leave_policies",
+  "leave_policy_versions", // TASK-039 (renamed from leave_policies)
   "leave_balances",
   "leave_requests",
   "audit_log",

@@ -34,11 +34,21 @@ export type LeaveType = {
   maxBackdateDays: number;
 };
 
-export type LeavePolicy = {
+/**
+ * TASK-039 — one effective-dated accrual policy version (leave_policy_versions). The ONLY source
+ * of accrual rates: resolve "the rate for a month" with lib/policies/rates.ts, never by reading a
+ * row directly. Append-only; a version not yet accrued may be withdrawn once.
+ */
+export type LeavePolicyVersion = {
   id: string;
   userId: string;
   leaveTypeId: string;
   accrualPerMonth: number;
+  effectiveFrom: string; // YYYY-MM-01
+  createdBy: string | null; // null = baseline (migration / seed)
+  createdAt: string;
+  withdrawnAt: string | null;
+  withdrawnBy: string | null;
 };
 
 export type LeaveBalance = {
@@ -198,14 +208,37 @@ export type EmployeeAuditHistory = {
   requests: AuditRequestRecord[];
 };
 
+/**
+ * One (user, tracked type) on /policies (TASK-039). `accrualPerMonth` is the rate in effect THIS
+ * month (null = none yet, e.g. a first policy scheduled for later); `scheduled` the next live
+ * future version; `upcomingRecoveries` the unapplied agreed deductions (TASK-035) used to warn
+ * when a new rate would fall below one.
+ */
 export type PolicyView = {
-  id: string;
+  id: string; // `${userId}:${leaveTypeId}`
   userId: string;
   userName: string;
   role: Role;
+  leaveTypeId: string;
   leaveType: LeaveTypeName;
-  accrualPerMonth: number;
+  accrualPerMonth: number | null;
+  scheduled: { versionId: string; accrualPerMonth: number; effectiveFrom: string } | null;
+  upcomingRecoveries: { period: string; amount: number }[];
 };
+
+/** TASK-039 — one row of a (user, type)'s policy history, newest effective month first. */
+export type PolicyVersionView = {
+  id: string;
+  accrualPerMonth: number;
+  effectiveFrom: string;
+  createdByName: string | null; // null = baseline
+  createdAt: string;
+  withdrawnAt: string | null;
+  withdrawnByName: string | null;
+};
+
+/** TASK-039 — whether the current UTC month can still be chosen as an effective month. */
+export type PolicyCalendar = { currentPeriod: string; currentMonthAccrued: boolean };
 
 export type OrgStats = {
   pendingCount: number;

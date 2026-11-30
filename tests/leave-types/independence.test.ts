@@ -206,11 +206,16 @@ describe("memory store has no DB guard — its own filter must still skip untrac
   it("an Unpaid / new-type policy that slipped into the mock data is never accrued", async () => {
     const h = await memoryHarness();
     for (const leaveTypeId of [Unpaid, STUDY]) {
-      mockDb.leavePolicies.push({
+      mockDb.leavePolicyVersions.push({
         id: crypto.randomUUID(),
         userId: USER_IDS.ana,
         leaveTypeId,
         accrualPerMonth: 2,
+        effectiveFrom: "2026-12-01",
+        createdBy: null,
+        createdAt: new Date().toISOString(),
+        withdrawnAt: null,
+        withdrawnBy: null,
       });
     }
     await runMonthlyAccrual(

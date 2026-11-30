@@ -162,8 +162,8 @@ Design: ADR-LeaveTrack-E003.
 
 ### Accrual job (TASK-017)
 
-- **What:** adds each tracked policy's `accrual_per_month` to the employee's balance, once per
-  UTC month. Unpaid (untracked) and zero-rate policies are skipped; a missing balance row is
+- **What:** adds the accrual rate **in effect for that month** (TASK-039) to each employee's
+  tracked balance, once per UTC month. Unpaid (untracked) and zero-rate policies are skipped; a missing balance row is
   created. Design and trade-offs: ADR-LeaveTrack-E002.
 - **When:** Vercel Cron calls `GET /api/jobs/accrual` **daily at 02:00 UTC** (`vercel.json`).
   The first successful run of a month accrues it; later runs that month are no-ops. Vercel
@@ -179,12 +179,28 @@ Design: ADR-LeaveTrack-E003.
   accepted negative-balance recovery due by that month is deducted at its agreed amount (a
   `recovery` ledger row plus a `recovery_applied` resolution event), exactly once per period,
   including catch-up. A failure rolls back the month's accrual and its deductions together.
-- **Policy changes and catch-up:** there is no policy history yet (backlog B24), so catch-up
-  applies the **current** rate to every missed month. If a rate changed during a gap, compare
-  the run's `rates` snapshot with the rate that was in effect and post a manual adjustment
-  for the difference. Catch-up runs log a warning naming the periods.
+- **Policy changes and catch-up (TASK-039):** each month — including every month of a catch-up
+  — uses the rate in effect for that month, and `rates` records it. A rate can't be scheduled
+  into a month that has already been accrued, so an accrued month never changes.
 - **Security:** `CRON_SECRET` is required; the Bearer check (constant-time) runs before any
   database access and fails closed if the secret is unset.
+
+### Leave policies (TASK-039)
+
+- HR Admins only: **Leave policies** lists each employee's rate per tracked leave type — the rate
+  in effect this month and the next scheduled change.
+- **Change rate** schedules a new rate from a month you pick: the current month while it hasn't
+  been accrued yet, otherwise next month or later (up to 24 months ahead). Months already
+  accrued never change. **Add policy** gives an existing employee their first policy for a type
+  (creating employees is TASK-043). You can't change your own policy.
+- If the new rate is below an agreed negative-balance recovery deduction still to come, you're
+  warned; the agreed deduction still applies, so the balance goes down that month.
+- **History** shows every rate with who set it and when (the original rates appear as
+  "Baseline"). A scheduled rate entered by mistake can be **withdrawn** until its month is
+  accrued; it stays in the history.
+- Under the hood (ADR-LeaveTrack-E002): `leave_policy_versions` is the only source of rates and
+  is append-only; `public.policy_rates_at` / `lib/policies/rates.ts` resolve the rate for a
+  month. `POST /api/policies` and `POST /api/policies/versions/{id}/withdraw`.
 
 ### Light and dark theme (TASK-047)
 

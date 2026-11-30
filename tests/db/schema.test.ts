@@ -10,7 +10,7 @@ import {
   users,
 } from "@/lib/data/mock/fixtures";
 import { AUDIT_ACTIONS, LEAVE_TYPE_NAMES, REQUEST_STATUSES, ROLES } from "@/lib/data/types";
-import { MIGRATION_FILES, MIGRATIONS, migratedDb, SEED } from "./helpers";
+import { MIGRATION_FILES, MIGRATIONS, migratedDb, SEED, seedFor } from "./helpers";
 import { future } from "../support/dates";
 
 /**
@@ -26,7 +26,7 @@ import { future } from "../support/dates";
 const ARCH_TABLES = [
   "users",
   "leave_types",
-  "leave_policies",
+  "leave_policy_versions", // TASK-039: leave_policies renamed and effective-dated
   "leave_balances",
   "leave_requests",
   "audit_log",
@@ -36,7 +36,18 @@ const ARCH_TABLES = [
 const EXPECTED_COLUMNS: Record<string, string[]> = {
   users: ["id", "name", "email", "role", "manager_id", "created_at", "auth_user_id"],
   leave_types: ["id", "name", "tracks_balance", "max_backdate_days"], // max_backdate_days: TASK-027
-  leave_policies: ["id", "user_id", "leave_type_id", "accrual_per_month"],
+  leave_policy_versions: [
+    "id",
+    "user_id",
+    "leave_type_id",
+    "accrual_per_month",
+    // TASK-039
+    "effective_from",
+    "created_by",
+    "created_at",
+    "withdrawn_at",
+    "withdrawn_by",
+  ],
   leave_balances: ["id", "user_id", "leave_type_id", "balance", "updated_at"],
   leave_requests: [
     "id",
@@ -74,8 +85,10 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
 /** [table, column, referenced table] — every FK the arch doc implies. */
 const EXPECTED_FKS: [string, string, string][] = [
   ["users", "manager_id", "users"],
-  ["leave_policies", "user_id", "users"],
-  ["leave_policies", "leave_type_id", "leave_types"],
+  ["leave_policy_versions", "user_id", "users"],
+  ["leave_policy_versions", "leave_type_id", "leave_types"],
+  ["leave_policy_versions", "created_by", "users"], // TASK-039
+  ["leave_policy_versions", "withdrawn_by", "users"], // TASK-039
   ["leave_balances", "user_id", "users"],
   ["leave_balances", "leave_type_id", "leave_types"],
   ["leave_requests", "user_id", "users"],
@@ -119,7 +132,7 @@ async function counts() {
   const [r] = await rows<Record<string, number>>(`
     select (select count(*)::int from users) users,
            (select count(*)::int from leave_types) leave_types,
-           (select count(*)::int from leave_policies) leave_policies,
+           (select count(*)::int from leave_policy_versions) leave_policy_versions,
            (select count(*)::int from leave_balances) leave_balances,
            (select count(*)::int from leave_requests) leave_requests,
            (select count(*)::int from audit_log) audit_log,
@@ -184,7 +197,7 @@ describe("AC1 — migration runs clean on an empty DB", () => {
     expect(afterMigrations).toEqual({
       users: 0,
       leave_types: 3,
-      leave_policies: 0,
+      leave_policy_versions: 0,
       leave_balances: 0,
       leave_requests: 0,
       audit_log: 0,
@@ -198,7 +211,7 @@ describe("AC1 — migration runs clean on an empty DB", () => {
     expect(afterSeed).toEqual({
       users: 9,
       leave_types: 3,
-      leave_policies: 18,
+      leave_policy_versions: 18,
       leave_balances: 18,
       leave_requests: 10,
       audit_log: 14,
@@ -545,7 +558,7 @@ describe("US-08 database guard (generic on tracks_balance)", () => {
     ],
     [
       "insert an Unpaid policy",
-      `insert into leave_policies (user_id, leave_type_id, accrual_per_month) values ($1, '${UNPAID}', 1)`,
+      `insert into leave_policy_versions (user_id, leave_type_id, accrual_per_month, effective_from) values ($1, '${UNPAID}', 1, '2026-12-01')`,
     ],
     [
       "move an existing balance onto Unpaid",
@@ -660,7 +673,7 @@ describe("US-08 migration pre-check refuses to run on bad existing data", () => 
     const GUARD = "20261129000000_untracked_types_guard.sql";
     const pre = await migratedDb({ upTo: GUARD });
     try {
-      await pre.exec(SEED);
+      await pre.exec(seedFor(GUARD));
       await pre.query(
         `insert into leave_balances (user_id, leave_type_id, balance) values ($1, $2, 3)`,
         [ANA, "10000000-0000-4000-8000-000000000003"],

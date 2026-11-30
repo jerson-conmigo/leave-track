@@ -1,3 +1,4 @@
+import { currentPeriod } from "@/lib/accrual/periods";
 import { type SqlClient, toNumber } from "@/lib/db/sql";
 import { writeResolutionProposed, writeResolutionResponse } from "@/lib/notifications/postgres";
 import { clampAmounts, recoverySchedule } from "@/lib/resolutions/apply";
@@ -26,13 +27,14 @@ async function lockContext(
   tx: SqlClient,
   userId: string,
   leaveTypeId: string,
+  /** TASK-039: the month whose rate bounds the deduction (D4) — the recovery start; else now. */
+  ratePeriod?: string | null,
 ): Promise<Context | null> {
   const [info] = await tx.query<{ tracks_balance: boolean; accrual: unknown }>(
     `select t.tracks_balance,
-            coalesce((select accrual_per_month from leave_policies
-                       where user_id = u.id and leave_type_id = t.id), 0) accrual
+            coalesce(public.policy_rate_at(u.id, t.id, $3::date), 0) accrual
        from users u, leave_types t where u.id = $1 and t.id = $2`,
-    [userId, leaveTypeId],
+    [userId, leaveTypeId, ratePeriod ?? currentPeriod(new Date())],
   );
   if (!info) return null;
   const [bal] = await tx.query<{ balance: unknown }>(
@@ -179,7 +181,12 @@ export function createPostgresResolutionStore(sql: SqlClient): ResolutionStore {
   return {
     proposeWithAudit(input) {
       return sql.transaction(async (tx) => {
-        const ctx = await lockContext(tx, input.userId, input.leaveTypeId);
+        const ctx = await lockContext(
+          tx,
+          input.userId,
+          input.leaveTypeId,
+          input.recoveryStartPeriod,
+        );
         if (!ctx) return fail("not_found");
         if (!ctx.tracks) return fail("untracked");
         if (ctx.balance >= 0) return fail("not_in_deficit");
@@ -253,7 +260,7 @@ export function createPostgresResolutionStore(sql: SqlClient): ResolutionStore {
         if (r.user_id === input.actorId) return fail("own_balance");
         if (r.status !== "declined") return fail("not_open");
         if (r.proposal_number >= 2) return fail("final_round");
-        const ctx = (await lockContext(tx, r.user_id, r.leave_type_id))!;
+        const ctx = (await lockContext(tx, r.user_id, r.leave_type_id, input.recoveryStartPeriod))!;
         if (ctx.balance >= 0) return fail("not_in_deficit");
         const deficit = -ctx.balance;
         const bad = checkSplit(input, deficit, ctx.accrual);
@@ -285,7 +292,7 @@ export function createPostgresResolutionStore(sql: SqlClient): ResolutionStore {
         if (r.user_id === input.actorId) return fail("own_balance");
         if (r.status !== "declined") return fail("not_open");
         if (r.proposal_number < 2) return fail("repropose_first");
-        const ctx = (await lockContext(tx, r.user_id, r.leave_type_id))!;
+        const ctx = (await lockContext(tx, r.user_id, r.leave_type_id, input.recoveryStartPeriod))!;
         // HR splits the deficit the proposal was about; the result is clamped to the current one.
         const bad = checkSplit(input, toNumber(r.deficit), ctx.accrual);
         if (bad) return bad;

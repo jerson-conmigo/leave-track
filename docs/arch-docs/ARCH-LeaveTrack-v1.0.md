@@ -89,7 +89,9 @@ app_settings            (key, value jsonb, updated_by, updated_at)              
 notifications           (id, recipient_id, type, payload jsonb, read_at, created_at)   -- TASK-030
 notification_outbox     (id, idempotency_key unique, channel, payload, status, attempts,
                          next_attempt_at, sent_at)                               -- ADR-E007
-leave_policy_versions   (id, user_id, leave_type_id, accrual_per_month, effective_from) -- TASK-039
+leave_policy_versions   (id, user_id, leave_type_id, accrual_per_month, effective_from, created_by,
+                         created_at, withdrawn_at, withdrawn_by)  -- TASK-039: renamed from
+                         leave_policies; append-only; the only source of rates (policy_rates_at)
 rate_limits             (key, bucket, count)    -- built in TASK-025 (sign-in); TASK-041 extends
 pending_email_changes   (id, user_id, new_email, status, decided_by, decided_at) -- TASK-045
 ```
@@ -168,4 +170,5 @@ mappings for every new named constraint. Server actions mirror the routes.
 ### Open Questions (updated)
 
 - D9 (calendar vs business days) — blocks TASK-038.
-- The v1.0 question on mid-year policy changes is answered by `leave_policy_versions` (TASK-039).
+- The v1.0 question on mid-year policy changes is answered by `leave_policy_versions` (TASK-039,
+  built): effective-dated, append-only, and resolved per month by accrual and every reader.

@@ -137,6 +137,8 @@ describe("coverage: exactly the real routes", () => {
         "POST /api/jobs/resolution-expiry", // TASK-034
         "GET /api/jobs/notifications", // TASK-037
         "POST /api/jobs/notifications", // TASK-037
+        "POST /api/policies", // TASK-039
+        "POST /api/policies/versions/{id}/withdraw", // TASK-039
         "POST /api/resolutions/{id}/accept", // TASK-033
         "POST /api/resolutions/{id}/decline", // TASK-033
         "POST /api/resolutions/{id}/repropose", // TASK-033
@@ -171,6 +173,8 @@ describe("security per operation, as the routes enforce it", () => {
     "post /api/jobs/resolution-expiry": [{ bearerAuth: [] }], // TASK-034
     "get /api/jobs/notifications": [{ bearerAuth: [] }], // TASK-037
     "post /api/jobs/notifications": [{ bearerAuth: [] }], // TASK-037
+    "post /api/policies": [{ cookieAuth: [] }], // TASK-039
+    "post /api/policies/versions/{id}/withdraw": [{ cookieAuth: [] }], // TASK-039
     "post /api/resolutions/{id}/accept": [{ cookieAuth: [] }], // TASK-033
     "post /api/resolutions/{id}/decline": [{ cookieAuth: [] }], // TASK-033
     "post /api/resolutions/{id}/repropose": [{ cookieAuth: [] }], // TASK-033

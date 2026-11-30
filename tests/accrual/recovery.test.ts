@@ -8,6 +8,8 @@ import { addDays } from "@/lib/data/decimal";
 import { LEAVE_TYPE_IDS, USER_IDS } from "@/lib/data/mock/fixtures";
 import { mockDb, resetMockDb } from "@/lib/data/mock/store";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
+import { rateAt } from "@/lib/policies/rates";
+import { RATE_FROM, setRateMemory, setRateSql } from "../support/policies";
 
 /**
  * TASK-035 (US-12, ADR-LeaveTrack-E006 §4) — the accrual job applies each scheduled recovery
@@ -94,10 +96,7 @@ async function postgres(): Promise<Backend> {
       );
     },
     async setRate(user, type, rate) {
-      await db.query(
-        `update leave_policies set accrual_per_month = $3 where user_id = $1 and leave_type_id = $2`,
-        [user, type, rate],
-      );
+      await setRateSql(db, user, type, rate);
     },
     ledger: (source, user, type) =>
       ledgerRows(`source = $1 and user_id = $2 and leave_type_id = $3`, [source, user, type]),
@@ -173,9 +172,7 @@ async function memory(): Promise<Backend> {
       return mockDb.leaveBalances.find((b) => b.userId === user && b.leaveTypeId === type)!.balance;
     },
     async setRate(user, type, rate) {
-      mockDb.leavePolicies.find(
-        (p) => p.userId === user && p.leaveTypeId === type,
-      )!.accrualPerMonth = rate;
+      setRateMemory(user, type, rate);
     },
     ledger: async (source, user, type) =>
       ledgerRows((e) => e.source === source && e.userId === user && e.leaveTypeId === type),
@@ -204,7 +201,7 @@ async function memory(): Promise<Backend> {
 const run = (b: Backend, now: Date) =>
   runMonthlyAccrual({ store: b.store }, { trigger: "cron", now });
 const rate = (user: string, type: string) =>
-  mockDb.leavePolicies.find((p) => p.userId === user && p.leaveTypeId === type)!.accrualPerMonth;
+  rateAt(mockDb.leavePolicyVersions, user, type, RATE_FROM)!;
 
 afterEach(() => resetMockDb());
 

@@ -124,6 +124,12 @@ export const POST = withErrorHandler(async (req) => {
 - Every security rule gets a test: scoping (manager sees only reports), 403 on non-reports,
   no hard delete, accrual idempotency.
 - A bug fix lands with the test that would have caught it.
+- **Renaming a table:** migration tests that load the CURRENT seed into an older schema
+  (`migratedDb({ upTo })`) break. Mark the affected seed block and use `seedFor(upTo)` from
+  `tests/db/helpers.ts`, which swaps in the old statement for schemas before the rename (TASK-039).
+- **Append-only config with a "fix a mistake" path:** allow exactly one stamped transition
+  (e.g. `withdrawn_at`/`withdrawn_by` set once) in the append-only trigger and scope the
+  uniqueness index to live rows, instead of permitting updates (TASK-039).
 - **e2e axe after an action:** a success toast (sonner) is still on screen and fails
   colour-contrast on its empty `data-title` div — reload (or wait for it to go) before
   `seriousA11yViolations`, so the scan covers the state under test (TASK-036).

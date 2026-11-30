@@ -18,9 +18,14 @@ import {
 } from "@/lib/resolutions/types";
 import { toMemoryResolutionView, toResolutionEventView } from "@/lib/resolutions/views";
 import { countDays } from "@/lib/format";
+import { currentPeriod } from "@/lib/accrual/periods";
+import { ratesAt } from "@/lib/policies/rates";
 
 // Same array instances as mockDb, so in-memory writes are visible to every read.
-const { auditLog, leaveBalances, leavePolicies, leaveRequests, leaveTypes, users } = mockDb;
+const { auditLog, leaveBalances, leavePolicyVersions, leaveRequests, leaveTypes, users } = mockDb;
+
+/** TASK-039: the rates in effect this month (the shared resolver — never a raw version row). */
+const ratesNow = (now = new Date()) => ratesAt(leavePolicyVersions, currentPeriod(now));
 
 const byId = <T extends { id: string }>(rows: T[], id: string) => rows.find((r) => r.id === id);
 
@@ -78,7 +83,7 @@ export const mockRepository: LeaveRepository = {
     return buildBalanceSummaries({
       leaveTypes,
       balances: leaveBalances.filter((b) => b.userId === userId),
-      policies: leavePolicies.filter((p) => p.userId === userId),
+      policies: ratesNow().filter((p) => p.userId === userId),
       pendingRanges: active().filter((r) => r.userId === userId && r.status === "pending"),
       // Latest accrual run (= Postgres max(accrual_runs.ran_at)) — not
       // balance.updatedAt, which approvals also bump (TASK-014).
@@ -147,22 +152,88 @@ export const mockRepository: LeaveRepository = {
       }));
   },
 
-  async listPolicies() {
-    return leavePolicies
-      .map((p) => {
-        const user = byId(users, p.userId)!;
+  // TASK-039 — mirrors the SQL: one row per (user, type) with a live version.
+  async listPolicies(now = new Date()) {
+    const period = currentPeriod(now);
+    const live = leavePolicyVersions.filter((v) => v.withdrawnAt === null);
+    const pairs = new Map(live.map((v) => [`${v.userId}:${v.leaveTypeId}`, v]));
+    const current = ratesAt(live, period);
+    return [...pairs.values()]
+      .map((v) => {
+        const user = byId(users, v.userId)!;
+        const next = live
+          .filter(
+            (x) =>
+              x.userId === v.userId && x.leaveTypeId === v.leaveTypeId && x.effectiveFrom > period,
+          )
+          .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0];
+        const resolutionIds = new Set(
+          mockDb.balanceResolutions
+            .filter(
+              (r) =>
+                r.userId === v.userId &&
+                r.leaveTypeId === v.leaveTypeId &&
+                (r.status === "accepted" || r.status === "finalized"),
+            )
+            .map((r) => r.id),
+        );
         return {
-          id: p.id,
+          id: `${v.userId}:${v.leaveTypeId}`,
           userId: user.id,
           userName: user.name,
           role: user.role,
-          leaveType: typeOf(p.leaveTypeId).name,
-          accrualPerMonth: p.accrualPerMonth,
+          leaveTypeId: v.leaveTypeId,
+          leaveType: typeOf(v.leaveTypeId).name,
+          accrualPerMonth:
+            current.find((c) => c.userId === v.userId && c.leaveTypeId === v.leaveTypeId)
+              ?.accrualPerMonth ?? null,
+          scheduled: next
+            ? {
+                versionId: next.id,
+                accrualPerMonth: next.accrualPerMonth,
+                effectiveFrom: next.effectiveFrom,
+              }
+            : null,
+          upcomingRecoveries: mockDb.balanceRecoveries
+            .filter((rc) => resolutionIds.has(rc.resolutionId) && rc.appliedAt === null)
+            .sort(
+              (a, b) =>
+                a.period.localeCompare(b.period) || a.resolutionId.localeCompare(b.resolutionId),
+            )
+            .map((rc) => ({ period: rc.period, amount: rc.amount })),
         };
       })
       .sort(
         (a, b) => a.userName.localeCompare(b.userName) || a.leaveType.localeCompare(b.leaveType),
       );
+  },
+
+  async listPolicyVersions(userId, leaveTypeId) {
+    return leavePolicyVersions
+      .filter((v) => v.userId === userId && v.leaveTypeId === leaveTypeId)
+      .sort(
+        (a, b) =>
+          b.effectiveFrom.localeCompare(a.effectiveFrom) ||
+          b.createdAt.localeCompare(a.createdAt) ||
+          a.id.localeCompare(b.id),
+      )
+      .map((v) => ({
+        id: v.id,
+        accrualPerMonth: v.accrualPerMonth,
+        effectiveFrom: v.effectiveFrom,
+        createdByName: userName(v.createdBy),
+        createdAt: v.createdAt,
+        withdrawnAt: v.withdrawnAt,
+        withdrawnByName: userName(v.withdrawnBy),
+      }));
+  },
+
+  async getPolicyCalendar(now = new Date()) {
+    const period = currentPeriod(now);
+    return {
+      currentPeriod: period,
+      currentMonthAccrued: mockDb.accrualRuns.some((r) => r.period >= period),
+    };
   },
 
   async getEmployeeAuditHistory(userId, filter = {}) {
@@ -219,7 +290,7 @@ export const mockRepository: LeaveRepository = {
         balance: b.balance,
         deficit: -b.balance,
         accrualPerMonth:
-          mockDb.leavePolicies.find((p) => p.userId === b.userId && p.leaveTypeId === b.leaveTypeId)
+          ratesNow().find((p) => p.userId === b.userId && p.leaveTypeId === b.leaveTypeId)
             ?.accrualPerMonth ?? 0,
       }))
       .sort((a, b) => a.balance - b.balance || a.userName.localeCompare(b.userName));
@@ -335,7 +406,7 @@ export const mockRepository: LeaveRepository = {
           r.decidedAt < nextMonth,
       ).length,
       // Matches the dashboard label "People with a leave policy".
-      employeeCount: new Set(leavePolicies.map((p) => p.userId)).size,
+      employeeCount: new Set(ratesNow(now).map((p) => p.userId)).size,
     };
   },
 };

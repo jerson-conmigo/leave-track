@@ -20,6 +20,8 @@ import type {
   LeaveRequestView,
   LeaveType,
   OrgStats,
+  PolicyCalendar,
+  PolicyVersionView,
   PolicyView,
   TeamRequestView,
   User,
@@ -57,7 +59,12 @@ export interface LeaveRepository {
     userId: string,
     filter?: AuditHistoryFilter,
   ): Promise<EmployeeAuditHistory | null>;
-  listPolicies(): Promise<PolicyView[]>;
+  /** TASK-039: every (user, type) with a live version — current rate, next scheduled change. */
+  listPolicies(now?: Date): Promise<PolicyView[]>;
+  /** TASK-039 (HR only): one (user, type)'s version history, newest effective month first. */
+  listPolicyVersions(userId: string, leaveTypeId: string): Promise<PolicyVersionView[]>;
+  /** TASK-039: the current UTC month and whether it has been accrued (no changes into it). */
+  getPolicyCalendar(now?: Date): Promise<PolicyCalendar>;
   /** `now` defines "this month" (UTC); injectable for tests. */
   getOrgStats(now?: Date): Promise<OrgStats>;
   /**

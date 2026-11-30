@@ -1,5 +1,7 @@
 import { appendLedger, atomically, mockDb } from "@/lib/data/mock/store";
 import { addDays } from "@/lib/data/decimal";
+import { currentPeriod } from "@/lib/accrual/periods";
+import { rateAt } from "@/lib/policies/rates";
 import {
   writeResolutionProposedMemory,
   writeResolutionResponseMemory,
@@ -23,15 +25,20 @@ import { toMemoryResolutionView } from "@/lib/resolutions/views";
  */
 const fail = (reason: Failure["reason"]): Failure => ({ ok: false, reason });
 
-function context(userId: string, leaveTypeId: string) {
+/** TASK-039: `ratePeriod` = the month whose rate bounds the deduction (D4); default now. */
+function context(userId: string, leaveTypeId: string, ratePeriod?: string | null) {
   const user = mockDb.users.find((u) => u.id === userId);
   const type = mockDb.leaveTypes.find((t) => t.id === leaveTypeId);
   if (!user || !type) return null;
   return {
     tracks: type.tracksBalance,
     accrual:
-      mockDb.leavePolicies.find((p) => p.userId === userId && p.leaveTypeId === leaveTypeId)
-        ?.accrualPerMonth ?? 0,
+      rateAt(
+        mockDb.leavePolicyVersions,
+        userId,
+        leaveTypeId,
+        ratePeriod ?? currentPeriod(new Date()),
+      ) ?? 0,
     balance:
       mockDb.leaveBalances.find((b) => b.userId === userId && b.leaveTypeId === leaveTypeId)
         ?.balance ?? 0,
@@ -190,7 +197,7 @@ const live = (r: MockResolution, now: Date) => Date.parse(r.respondBy) > now.get
 
 export const memoryResolutionStore: ResolutionStore = {
   async proposeWithAudit(input) {
-    const ctx = context(input.userId, input.leaveTypeId);
+    const ctx = context(input.userId, input.leaveTypeId, input.recoveryStartPeriod);
     if (!ctx) return fail("not_found");
     if (!ctx.tracks) return fail("untracked");
     if (ctx.balance >= 0) return fail("not_in_deficit");
@@ -273,7 +280,7 @@ export const memoryResolutionStore: ResolutionStore = {
     if (r.userId === input.actorId) return fail("own_balance");
     if (r.status !== "declined") return fail("not_open");
     if (r.proposalNumber >= 2) return fail("final_round");
-    const ctx = context(r.userId, r.leaveTypeId)!;
+    const ctx = context(r.userId, r.leaveTypeId, input.recoveryStartPeriod)!;
     if (ctx.balance >= 0) return fail("not_in_deficit");
     const deficit = addDays(0, -ctx.balance);
     const bad = checkSplit(input, deficit, ctx.accrual);
@@ -309,7 +316,7 @@ export const memoryResolutionStore: ResolutionStore = {
     if (r.userId === input.actorId) return fail("own_balance");
     if (r.status !== "declined") return fail("not_open");
     if (r.proposalNumber < 2) return fail("repropose_first");
-    const ctx = context(r.userId, r.leaveTypeId)!;
+    const ctx = context(r.userId, r.leaveTypeId, input.recoveryStartPeriod)!;
     const bad = checkSplit(input, r.deficitAtProposal, ctx.accrual);
     if (bad) return bad;
     const applied = clampAmounts(input.unpaidDays, input.recoveryDays, -ctx.balance);

@@ -7,16 +7,32 @@ import { repository } from "@/lib/data/repositories";
 export const metadata: Metadata = { title: "Leave policies" };
 
 export default async function PoliciesPage() {
-  await requireRole("hr_admin");
-  const policies = await repository.listPolicies();
+  const session = await requireRole("hr_admin");
+  const [policies, calendar, users, leaveTypes] = await Promise.all([
+    repository.listPolicies(),
+    repository.getPolicyCalendar(), // TASK-039: is this month still open for changes?
+    repository.listUsers(),
+    repository.listLeaveTypes(),
+  ]);
 
   return (
     <>
       <PageHeader
         title="Leave policies"
-        description="Monthly accrual per employee and leave type. Unpaid leave has no policy."
+        description="Monthly accrual per employee and leave type. A new rate applies from the month you choose; months already accrued never change. Unpaid leave has no policy."
       />
-      <PolicyTable policies={policies} />
+      <PolicyTable
+        policies={policies}
+        calendar={calendar}
+        // TASK-039: first policies for existing employees only (user admin is TASK-043), never
+        // the HR Admin themself; tracked types only (US-08).
+        employees={users
+          .filter((u) => u.id !== session.userId)
+          .map((u) => ({ id: u.id, name: u.name }))
+          .sort((a, b) => a.name.localeCompare(b.name))}
+        types={leaveTypes.filter((t) => t.tracksBalance).map((t) => ({ id: t.id, name: t.name }))}
+        sessionUserId={session.userId}
+      />
     </>
   );
 }

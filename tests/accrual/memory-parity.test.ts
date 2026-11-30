@@ -10,6 +10,7 @@ import { mockDb, resetMockDb } from "@/lib/data/mock/store";
 import { createPostgresRepository } from "@/lib/data/postgres-repository";
 import type { LeaveRepository } from "@/lib/data/repositories";
 import { createTestDb } from "../db/helpers";
+import { setRateMemory, setRateSql } from "../support/policies";
 
 /** TASK-017 — the in-memory dev store accrues exactly like Postgres. */
 const SCRIPT = [
@@ -43,13 +44,8 @@ describe("accrual parity: memory vs Postgres", () => {
     db = t.db;
     resetMockDb();
     // A rate that exposes float drift, applied to both stores.
-    await t.db.query(
-      `update leave_policies set accrual_per_month = 1.33 where user_id = $1 and leave_type_id = $2`,
-      [USER_IDS.ana, LEAVE_TYPE_IDS.Vacation],
-    );
-    mockDb.leavePolicies.find(
-      (p) => p.userId === USER_IDS.ana && p.leaveTypeId === LEAVE_TYPE_IDS.Vacation,
-    )!.accrualPerMonth = 1.33;
+    await setRateSql(t.db, USER_IDS.ana, LEAVE_TYPE_IDS.Vacation, 1.33);
+    setRateMemory(USER_IDS.ana, LEAVE_TYPE_IDS.Vacation, 1.33);
 
     const pg = await runScript(createPostgresAccrualStore(t.sql));
     const mem = await runScript(memoryAccrualStore);
@@ -112,11 +108,11 @@ describe("exact decimals in the memory store (inputs verified to drift with floa
   const S = LEAVE_TYPE_IDS.Sick;
   const setup = () => {
     resetMockDb();
-    mockDb.leavePolicies.splice(0, mockDb.leavePolicies.length);
-    mockDb.leavePolicies.push(
-      { id: "p1", userId: USER_IDS.ana, leaveTypeId: V, accrualPerMonth: 0.1 },
-      { id: "p2", userId: USER_IDS.ana, leaveTypeId: S, accrualPerMonth: 0.2 },
-    );
+    // TASK-039: history is append-only — every other policy is set to 0 from December instead
+    // of being deleted (zero rates are skipped), and Ana's two get the drift-prone rates.
+    for (const v of [...mockDb.leavePolicyVersions]) setRateMemory(v.userId, v.leaveTypeId, 0);
+    setRateMemory(USER_IDS.ana, V, 0.1);
+    setRateMemory(USER_IDS.ana, S, 0.2);
     const bal = (t: string) =>
       mockDb.leaveBalances.find((b) => b.userId === USER_IDS.ana && b.leaveTypeId === t)!;
     bal(V).balance = 0;
@@ -148,11 +144,13 @@ describe("exact decimals in the memory store (inputs verified to drift with floa
   it("matches Postgres exactly for the same drift-prone inputs", async () => {
     setup();
     const t = await createTestDb();
-    await t.db.exec(`delete from leave_policies`);
-    await t.db.query(
-      `insert into leave_policies (user_id, leave_type_id, accrual_per_month) values ($1, $2, 0.10), ($1, $3, 0.20)`,
-      [USER_IDS.ana, V, S],
+    await t.db.exec(
+      `insert into leave_policy_versions (user_id, leave_type_id, accrual_per_month, effective_from)
+       select user_id, leave_type_id, 0, '2026-12-01' from leave_policy_versions
+        where not (user_id = '${USER_IDS.ana}' and leave_type_id in ('${V}', '${S}'))`,
     );
+    await setRateSql(t.db, USER_IDS.ana, V, 0.1);
+    await setRateSql(t.db, USER_IDS.ana, S, 0.2);
     await t.db.query(
       `update leave_balances set balance = 0 where user_id = $1 and leave_type_id = $2`,
       [USER_IDS.ana, V],

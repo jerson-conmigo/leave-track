@@ -123,6 +123,34 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     code: "CONFLICT",
     message: "There's already an open resolution for this balance.",
   },
+  // TASK-039 — effective-dated policy versions.
+  leave_policy_versions_user_type_month_key: {
+    sqlstate: "23505",
+    code: "CONFLICT",
+    message:
+      "A rate is already scheduled for that month. Withdraw it first, or choose another month.",
+  },
+  policy_effective_month_already_accrued: {
+    sqlstate: "23514",
+    code: "CONFLICT",
+    message:
+      "That month has already been accrued, so its rate can't change. Choose the first day of next month or later.",
+  },
+  leave_policy_versions_month: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "A policy takes effect on the first day of a month.",
+  },
+  leave_policy_versions_accrual_per_month_check: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "The monthly accrual can't be negative.",
+  },
+  leave_policy_versions_append_only: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "Policy history can't be changed. Schedule a new rate instead.",
+  },
   balance_recoveries_resolution_period_key: {
     sqlstate: "23505",
     code: "CONFLICT",

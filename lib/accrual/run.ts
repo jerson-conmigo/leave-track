@@ -11,7 +11,7 @@ export const MAX_CATCH_UP_MONTHS = 12;
 /**
  * Monthly balance accrual (US-07, BR-06). Idempotent per UTC month and safe under
  * duplicate/overlapping invocations; accrues every missed month (catch-up) at the
- * CURRENT policy rates — each run row snapshots the rates it applied.
+ * policy rate IN EFFECT FOR EACH MONTH (TASK-039) — each run row snapshots the rates it applied.
  */
 export async function runMonthlyAccrual(
   { store }: AccrualDeps,
@@ -41,7 +41,7 @@ export async function runMonthlyAccrual(
     if (accrued.length > 1) {
       logger.warn(
         { event: "accrual.catch_up", periods: accrued.map((a) => a.period), trigger },
-        "accrual caught up missed months at the CURRENT policy rates",
+        "accrual caught up missed months, each at the policy rate in effect for that month",
       );
     }
     for (const a of accrued) {

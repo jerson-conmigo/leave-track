@@ -2,11 +2,12 @@ import type {
   AccrualRun,
   AuditLogEntry,
   LeaveBalance,
-  LeavePolicy,
+  LeavePolicyVersion,
   LeaveRequest,
   LeaveType,
   User,
 } from "@/lib/data/types";
+import { POLICY_BASELINE_FROM } from "@/lib/policies/baseline";
 
 /**
  * Day 0 mock data. IDs are IDENTICAL to supabase/seed.sql so swapping the mock
@@ -148,19 +149,21 @@ export const leaveBalances: LeaveBalance[] = BALANCE_ROWS.flatMap(([key, vacatio
   },
 ]);
 
-export const leavePolicies: LeavePolicy[] = BALANCE_ROWS.flatMap(([key], i) => [
-  {
-    id: `40000000-0000-4000-8000-${String(i * 2 + 1).padStart(12, "0")}`,
-    userId: USER_IDS[key],
-    leaveTypeId: LEAVE_TYPE_IDS.Vacation,
-    accrualPerMonth: 1.25,
-  },
-  {
-    id: `40000000-0000-4000-8000-${String(i * 2 + 2).padStart(12, "0")}`,
-    userId: USER_IDS[key],
-    leaveTypeId: LEAVE_TYPE_IDS.Sick,
-    accrualPerMonth: 1,
-  },
+/** TASK-039: the baseline policy version of each (user, type) — mirrors supabase/seed.sql. */
+const baseline = (id: number, userId: string, leaveTypeId: string, rate: number) => ({
+  id: `40000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+  userId,
+  leaveTypeId,
+  accrualPerMonth: rate,
+  effectiveFrom: POLICY_BASELINE_FROM,
+  createdBy: null,
+  createdAt: LAST_ACCRUAL_AT,
+  withdrawnAt: null,
+  withdrawnBy: null,
+});
+export const leavePolicyVersions: LeavePolicyVersion[] = BALANCE_ROWS.flatMap(([key], i) => [
+  baseline(i * 2 + 1, USER_IDS[key], LEAVE_TYPE_IDS.Vacation, 1.25),
+  baseline(i * 2 + 2, USER_IDS[key], LEAVE_TYPE_IDS.Sick, 1),
 ]);
 
 const req = (

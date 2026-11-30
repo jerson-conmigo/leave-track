@@ -44,14 +44,25 @@ with b(user_id, vacation, sick) as (
     ('00000000-0000-4000-8000-000000000105'::uuid,  8.00, 6.50),
     ('00000000-0000-4000-8000-000000000106'::uuid, 10.00, 2.00)
 ),
+-- policies:begin
+-- TASK-039: the baseline policy version of each (user, type), in effect from 2000-01-01.
+-- "where not exists" keeps the seed idempotent: a re-run inserts nothing, so the
+-- already-accrued-month guard never fires on a second application.
 policies as (
-  insert into public.leave_policies (user_id, leave_type_id, accrual_per_month)
-  select user_id, '10000000-0000-4000-8000-000000000001'::uuid, 1.25 from b
-  union all
-  select user_id, '10000000-0000-4000-8000-000000000002'::uuid, 1.00 from b
-  on conflict (user_id, leave_type_id) do nothing
+  insert into public.leave_policy_versions
+    (user_id, leave_type_id, accrual_per_month, effective_from, created_at)
+  select x.user_id, x.leave_type_id, x.rate, date '2000-01-01', '2026-11-01T02:00:00Z'::timestamptz
+    from (
+      select user_id, '10000000-0000-4000-8000-000000000001'::uuid leave_type_id, 1.25 rate from b
+      union all
+      select user_id, '10000000-0000-4000-8000-000000000002'::uuid, 1.00 from b
+    ) x
+   where not exists (
+     select 1 from public.leave_policy_versions v
+      where v.user_id = x.user_id and v.leave_type_id = x.leave_type_id)
   returning 1
 )
+-- policies:end
 insert into public.leave_balances (user_id, leave_type_id, balance, updated_at)
 select user_id, '10000000-0000-4000-8000-000000000001'::uuid, vacation, '2026-11-01T02:00:00Z'::timestamptz from b
 union all

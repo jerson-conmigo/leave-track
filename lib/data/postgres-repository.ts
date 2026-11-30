@@ -7,6 +7,7 @@ import {
   toResolutionView,
 } from "@/lib/resolutions/views";
 import type { Notification } from "@/lib/notifications/types";
+import { currentPeriod } from "@/lib/accrual/periods";
 import { utcMonthBounds } from "@/lib/data/dates";
 import type { LeaveRepository } from "@/lib/data/repositories";
 import {
@@ -89,9 +90,11 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           `select leave_type_id, balance from leave_balances where user_id = $1`,
           [userId],
         ),
+        // TASK-039: the rate in effect THIS month (public.policy_rates_at).
         sql.query<{ leave_type_id: string; accrual_per_month: unknown }>(
-          `select leave_type_id, accrual_per_month from leave_policies where user_id = $1`,
-          [userId],
+          `select leave_type_id, accrual_per_month from public.policy_rates_at($2::date)
+            where user_id = $1`,
+          [userId, currentPeriod(new Date())],
         ),
         sql.query<{ leave_type_id: string; start_date: string; end_date: string }>(
           `select leave_type_id, start_date::text, end_date::text from leave_requests
@@ -398,34 +401,115 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       };
     },
 
-    async listPolicies() {
+    // TASK-039: one row per (user, type) with a live version; current rate via policy_rates_at.
+    async listPolicies(now = new Date()) {
       const rows = await sql.query<{
-        id: string;
         user_id: string;
         user_name: string;
         role: Role;
+        leave_type_id: string;
         type_name: LeaveTypeName;
-        accrual_per_month: unknown;
+        current_rate: unknown;
+        next_id: string | null;
+        next_rate: unknown;
+        next_from: string | null;
+        recoveries: { period: string; amount: number }[];
       }>(
-        `select p.id, u.id user_id, u.name user_name, u.role::text, t.name type_name,
-                p.accrual_per_month
-           from leave_policies p
-           join users u on u.id = p.user_id
-           join leave_types t on t.id = p.leave_type_id`,
+        `with pairs as (
+           select distinct v.user_id, v.leave_type_id
+             from leave_policy_versions v where v.withdrawn_at is null
+         )
+         select u.id user_id, u.name user_name, u.role::text, t.id leave_type_id,
+                t.name type_name, cur.accrual_per_month current_rate,
+                nxt.id next_id, nxt.accrual_per_month next_rate, nxt.effective_from::text next_from,
+                coalesce((
+                  select jsonb_agg(jsonb_build_object('period', rc.period::text, 'amount', rc.amount)
+                                   order by rc.period, rc.resolution_id)
+                    from balance_recoveries rc
+                    join balance_resolutions r on r.id = rc.resolution_id
+                   where r.user_id = pairs.user_id and r.leave_type_id = pairs.leave_type_id
+                     and r.status in ('accepted', 'finalized') and rc.applied_at is null
+                ), '[]'::jsonb) recoveries
+           from pairs
+           join users u on u.id = pairs.user_id
+           join leave_types t on t.id = pairs.leave_type_id
+           left join public.policy_rates_at($1::date) cur
+             on cur.user_id = pairs.user_id and cur.leave_type_id = pairs.leave_type_id
+           left join lateral (
+             select v.id, v.accrual_per_month, v.effective_from
+               from leave_policy_versions v
+              where v.user_id = pairs.user_id and v.leave_type_id = pairs.leave_type_id
+                and v.withdrawn_at is null and v.effective_from > $1::date
+              order by v.effective_from limit 1
+           ) nxt on true`,
+        [currentPeriod(now)],
       );
       // Sorted in TS with the same comparator as the mock (locale-aware, parity-tested).
       return rows
         .map((r) => ({
-          id: r.id,
+          id: `${r.user_id}:${r.leave_type_id}`,
           userId: r.user_id,
           userName: r.user_name,
           role: r.role,
+          leaveTypeId: r.leave_type_id,
           leaveType: r.type_name,
-          accrualPerMonth: toNumber(r.accrual_per_month),
+          accrualPerMonth: r.current_rate === null ? null : toNumber(r.current_rate),
+          scheduled:
+            r.next_id === null
+              ? null
+              : {
+                  versionId: r.next_id,
+                  accrualPerMonth: toNumber(r.next_rate),
+                  effectiveFrom: r.next_from!,
+                },
+          upcomingRecoveries: r.recoveries.map((x) => ({
+            period: x.period,
+            amount: toNumber(x.amount),
+          })),
         }))
         .sort(
           (a, b) => a.userName.localeCompare(b.userName) || a.leaveType.localeCompare(b.leaveType),
         );
+    },
+
+    // TASK-039 (HR only): the history of one (user, type), newest effective month first.
+    async listPolicyVersions(userId, leaveTypeId) {
+      const rows = await sql.query<{
+        id: string;
+        accrual_per_month: unknown;
+        effective_from: string;
+        created_by_name: string | null;
+        created_at: unknown;
+        withdrawn_at: unknown;
+        withdrawn_by_name: string | null;
+      }>(
+        `select v.id, v.accrual_per_month, v.effective_from::text, c.name created_by_name,
+                v.created_at, v.withdrawn_at, w.name withdrawn_by_name
+           from leave_policy_versions v
+           left join users c on c.id = v.created_by
+           left join users w on w.id = v.withdrawn_by
+          where v.user_id = $1 and v.leave_type_id = $2
+          order by v.effective_from desc, v.created_at desc, v.id`,
+        [userId, leaveTypeId],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        accrualPerMonth: toNumber(r.accrual_per_month),
+        effectiveFrom: r.effective_from,
+        createdByName: r.created_by_name,
+        createdAt: toIso(r.created_at),
+        withdrawnAt: r.withdrawn_at === null ? null : toIso(r.withdrawn_at),
+        withdrawnByName: r.withdrawn_by_name,
+      }));
+    },
+
+    async getPolicyCalendar(now = new Date()) {
+      const period = currentPeriod(now);
+      const [row] = await sql.query<{ accrued: boolean }>(
+        `select exists (select 1 from accrual_runs where period >= $1::date) accrued`,
+        [period],
+      );
+      return { currentPeriod: period, currentMonthAccrued: row?.accrued ?? false };
     },
 
     // TASK-032 (AC1): the queue is filtered in SQL — tracked types, balance < 0, no open resolution.
@@ -443,12 +527,14 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            from leave_balances b
            join users u on u.id = b.user_id
            join leave_types t on t.id = b.leave_type_id
-           left join leave_policies p on p.user_id = b.user_id and p.leave_type_id = b.leave_type_id
+           left join public.policy_rates_at($1::date) p
+             on p.user_id = b.user_id and p.leave_type_id = b.leave_type_id
           where t.tracks_balance and b.balance < 0
             and not exists (select 1 from balance_resolutions r
                              where r.user_id = b.user_id and r.leave_type_id = b.leave_type_id
                                and r.status in ('proposed', 'declined'))
           order by b.balance, u.name`,
+        [currentPeriod(new Date())],
       );
       return rows.map((r) => ({
         userId: r.user_id,
@@ -616,8 +702,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            (select count(*)::int from leave_requests
              where status = 'approved' and not is_deleted
                and decided_at >= $1::timestamptz and decided_at < $2::timestamptz) approved,
-           (select count(distinct user_id)::int from leave_policies) with_policy`,
-        [monthStart, nextMonth],
+           (select count(distinct user_id)::int from public.policy_rates_at($3::date)) with_policy`,
+        [monthStart, nextMonth, currentPeriod(now)],
       );
       return {
         pendingCount: row?.pending ?? 0,

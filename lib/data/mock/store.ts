@@ -2,7 +2,7 @@ import {
   accrualRuns,
   auditLog,
   leaveBalances,
-  leavePolicies,
+  leavePolicyVersions,
   leaveRequests,
   leaveTypes,
   users,
@@ -32,7 +32,8 @@ function createMockDb() {
     leaveTypes: structuredClone(leaveTypes),
     users: structuredClone(users),
     leaveBalances: structuredClone(leaveBalances),
-    leavePolicies: structuredClone(leavePolicies),
+    // TASK-039: effective-dated policy versions — the only source of accrual rates.
+    leavePolicyVersions: structuredClone(leavePolicyVersions),
     leaveRequests: structuredClone(leaveRequests),
     auditLog: structuredClone(auditLog),
     accrualRuns: structuredClone(accrualRuns),
