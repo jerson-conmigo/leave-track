@@ -218,7 +218,12 @@ item, links and focus rings take your role's colour too; status colours never ch
   records a binding **Final decision** with a reason.
 - If nobody answers by the deadline, a daily job (`/api/jobs/resolution-expiry`, 03:00 UTC,
   same `CRON_SECRET` as accrual) converts what is still below zero to Unpaid, closes the
-  proposal and tells the employee and HR. The monthly recovery deductions arrive with TASK-035.
+  proposal and tells the employee and HR. The monthly accrual applies the recovery deductions
+  (TASK-035).
+- What the employee sees (TASK-036): a **Below zero** note on the balance card, a dashboard
+  banner (the open proposal with its deadline and days left, or the deficit), the proposal's
+  countdown on **Balance**, the **Recovery schedule** (each month Applied or Upcoming, plus what
+  is still to be deducted) and a note on the request whose approval took the balance below zero.
 
 ### Notifications (TASK-030)
 
@@ -260,7 +265,9 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
 ### HR audit (TASK-015)
 
 - `/audit` — all-employees event log (newest first, capped at 500; narrow the filters for older
-  records — cursor paging is backlog B21).
+  records — cursor paging is backlog B21), then **Resolution events** (TASK-036): every
+  proposal, response, expiry, final decision and recovery deduction with its actor (or
+  _System_ for the jobs), amounts, balance change and reason, under the same filters and cap.
 - `GET /api/audit/:userId` (HR admin only) — one employee's full history: every non-deleted
   request with status, decision-maker, decision time, reason and its events. No default date
   cap (3+ year retention, BR-04); optional `from` / `to` (UTC dates, inclusive) on the request's

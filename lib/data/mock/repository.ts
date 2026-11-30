@@ -11,8 +11,12 @@ import {
 } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
 import { approverLabel, canDecide } from "@/lib/leave-requests/approver";
-import { OPEN_RESOLUTION_STATUSES, RESOLUTION_GROUP_STATUSES } from "@/lib/resolutions/types";
-import { toMemoryResolutionView } from "@/lib/resolutions/views";
+import {
+  OPEN_RESOLUTION_STATUSES,
+  RESOLUTION_GROUP_STATUSES,
+  type ResolutionEventAction,
+} from "@/lib/resolutions/types";
+import { toMemoryResolutionView, toResolutionEventView } from "@/lib/resolutions/views";
 import { countDays } from "@/lib/format";
 
 // Same array instances as mockDb, so in-memory writes are visible to every read.
@@ -242,6 +246,65 @@ export const mockRepository: LeaveRepository = {
       )
       .sort((a, b) => b.proposedAt.localeCompare(a.proposedAt) || a.id.localeCompare(b.id));
     return mine[0] ? toMemoryResolutionView(mine[0]) : null;
+  },
+
+  // TASK-036 — mirrors the SQL: own resolutions only, accepted/finalized, by period.
+  async getMyRecoverySchedule(userId) {
+    const mine = new Map(
+      mockDb.balanceResolutions
+        .filter((r) => r.userId === userId && (r.status === "accepted" || r.status === "finalized"))
+        .map((r) => [r.id, r]),
+    );
+    return mockDb.balanceRecoveries
+      .filter((rc) => mine.has(rc.resolutionId))
+      .sort(
+        (a, b) => a.period.localeCompare(b.period) || a.resolutionId.localeCompare(b.resolutionId),
+      )
+      .map((rc) => ({
+        resolutionId: rc.resolutionId,
+        leaveType: typeOf(mine.get(rc.resolutionId)!.leaveTypeId).name,
+        period: rc.period,
+        amount: rc.amount,
+        appliedAt: rc.appliedAt,
+      }));
+  },
+
+  async listOverdrawnRequestIds(userId) {
+    const requests = new Map(leaveRequests.map((r) => [r.id, r]));
+    return mockDb.balanceLedger
+      .filter((l) => l.userId === userId && l.source === "approval" && l.balanceAfter < 0)
+      .map((l) => (l.leaveRequestId ? requests.get(l.leaveRequestId) : undefined))
+      .filter(
+        (r): r is LeaveRequest =>
+          !!r && r.userId === userId && r.status === "approved" && !r.isDeleted,
+      )
+      .map((r) => r.id)
+      .sort();
+  },
+
+  async listResolutionEvents(filter) {
+    const resolutions = new Map(mockDb.balanceResolutions.map((r) => [r.id, r]));
+    return mockDb.balanceResolutionEvents
+      .map((e) => ({ e, r: resolutions.get(e.resolutionId)! }))
+      .filter(({ r }) => !filter.employeeId || r.userId === filter.employeeId)
+      .filter(({ e }) => withinUtcDays(e.occurredAt, filter.from, filter.to))
+      .sort((a, b) => b.e.occurredAt.localeCompare(a.e.occurredAt) || a.e.id.localeCompare(b.e.id))
+      .slice(0, AUDIT_LOG_LIMIT)
+      .map(({ e, r }) =>
+        toResolutionEventView({
+          id: e.id,
+          resolutionId: e.resolutionId,
+          employeeName: userName(r.userId) ?? "Unknown",
+          leaveType: typeOf(r.leaveTypeId).name,
+          action: e.action as ResolutionEventAction,
+          actorName: userName(e.actorId),
+          balanceBefore: e.balanceBefore,
+          balanceAfter: e.balanceAfter,
+          details: e.details,
+          reason: null,
+          occurredAt: e.occurredAt,
+        }),
+      );
   },
 
   // TASK-030: only the recipient's own rows (mirrors WHERE recipient_id = $1).

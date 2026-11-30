@@ -1,23 +1,23 @@
 # Graph Report - leave-track  (2026-11-30)
 
 ## Corpus Check
-- 373 files · ~186,175 words
+- 377 files · ~190,637 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 6, .csv 2, .example 1)
 
 ## Summary
-- 2201 nodes · 6454 edges · 110 communities (97 shown, 13 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 150 edges (avg confidence: 0.91)
+- 2235 nodes · 6650 edges · 121 communities (103 shown, 18 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 156 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c1479591`
+- Built from commit: `7873d24c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Business Requirements Document — LeaveTrack v1.0
-- session-renewal.test.ts
+- env.ts
 - ADR-LeaveTrack-E001 — Auth & Session Strategy
 - Product Requirements Document — LeaveTrack v1.0
 - package.json
@@ -27,7 +27,7 @@
 - dependencies
 - scripts
 - components.json
-- notifications.test.ts
+- dashboard/page.tsx
 - Step 3: Review
 - /epav
 - Steps
@@ -41,10 +41,10 @@
 - Review Checklist
 - Review Checklist
 - Steps
-- contract.test.ts
+- leave-requests/index.ts
 - Steps
 - Steps
-- mock/store.ts
+- vitest
 - .prettierrc.json
 - pr-verifier.md
 - Steps
@@ -52,85 +52,95 @@
 - nexus
 - extends
 - postcss.config.mjs
-- db/helpers.ts
-- propose-dialog.tsx
-- api/errors.ts
-- session.ts
-- data/types.ts
-- AppError
-- decide.test.ts
-- login/actions.ts
-- cn
-- local-scripts.test.ts
-- Prove the test can fail (from TASK-010)
 - LeaveTrack UI — Design System
-- account-actions.test.ts
+- resolutions/types.ts
+- openapi.test.ts
+- data/types.ts
+- resolution-card.tsx
+- auth.spec.ts
+- roles.ts
+- store.test.ts
+- cn
+- local-only.mjs
+- Prove the test can fail (from TASK-010)
+- resolution-visibility.test.ts
+- provider.ts
 - balance-ledger.test.ts
 - Database
 - implement-api-route.md
 - implement-ui-component.md
 - write-migration.md
-- notifications/types.ts
+- AppError
 - accrual/route.ts
-- openapi.test.ts
-- lib/format.ts
+- idle-session-guard.tsx
+- formatDays
 - repository.ts
-- Button
+- login/actions.ts
 - Steps
-- vitest
-- resolution-card.tsx
-- auth.spec.ts
-- theme.ts
+- db/helpers.ts
+- notifications/types.ts
+- resolutions/page.tsx
 - vercel.json
 - Revision v1.1 — EPIC 2 (2026-11-26)
 - tokens.test.ts
-- provider.ts
-- app-shell.tsx
-- decision-dialog.tsx
-- leave-request.ts
-- leave-requests/index.ts
+- cookie-io.ts
+- validation.ts
+- request-form.tsx
+- approval-routing.test.ts
+- ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering
 - ref_node_path
 - Steps
-- submit.ts
+- /dev-tasks-planner
 - ADR-LeaveTrack-E005 — Approval Routing: direct manager, HR for managers, HR peer for HR
 - ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions
-- openapi.ts
+- Button
 - action-errors.test.ts
-- next
-- USER_IDS
-- repo-hygiene.test.ts
-- e2e-supabase-harness.test.ts
-- request-form.tsx
-- login/page.tsx
-- balance-writers.test.ts
-- expire.test.ts
-- /dev-tasks-planner
-- LeaveRequestView
-- Retro — Day 0 scaffold (2026-11-24)
+- getSql
+- mock/actions.ts
+- AGENTS.md — LeaveTrack
 - sign-in-throttle.test.ts
-- repositories.ts
-- ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering
-- with-error-handler.ts
-- local-env.test.ts
-- invite-user.mjs
-- env.ts
-- Coding Standards — LeaveTrack
-- Notifier
-- Project Instructions
+- api/errors.ts
+- instrumentation.ts
+- balance-writers.test.ts
+- login-redirect.test.ts
+- resolutions/postgres-store.ts
+- engines
+- openapi.ts
+- e2e-supabase-harness.test.ts
+- lib/format.ts
 - /scaffold
-- respond.test.ts
+- next
+- local-scripts.test.ts
+- invite-user.mjs
+- recoverySchedule
+- Coding Standards — LeaveTrack
+- repositories.ts
+- session.ts
+- leave-request.ts
+- independence.test.ts
+- ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port
+- Project Instructions
+- ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox
+- dev-accounts.ts
+- contract.test.ts
+- set-task-status.test.ts
+- resolutions/memory-store.ts
+- ResolutionStore
+- ADR-LeaveTrack-E004 — Real Authentication: Supabase Auth with signed sessions
+- repo-hygiene.test.ts
+- next.config.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `cn()` - 116 edges
-2. `vitest` - 84 edges
-3. `next` - 70 edges
+2. `vitest` - 85 edges
+3. `next` - 71 edges
 4. `AppError` - 60 edges
 5. `Button()` - 50 edges
-6. `getSession` - 40 edges
-7. `lucide-react` - 40 edges
-8. `createTestDb()` - 39 edges
-9. `formatDays()` - 38 edges
-10. `USER_IDS` - 35 edges
+6. `formatDays()` - 45 edges
+7. `lucide-react` - 44 edges
+8. `createTestDb()` - 41 edges
+9. `getSession` - 40 edges
+10. `USER_IDS` - 36 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Decision` --references--> `POST()`  [INFERRED]
@@ -139,23 +149,23 @@
   knowledge/patterns/implement-and-test.md → components/ui/form.tsx
 - `Layout & breakpoints` --references--> `Sheet()`  [INFERRED]
   knowledge/design-system.md → components/ui/sheet.tsx
+- `Testing` --references--> `seriousA11yViolations()`  [INFERRED]
+  knowledge/rules/coding-standards.md → e2e/helpers.ts
 - `API route handlers` --references--> `withErrorHandler()`  [INFERRED]
   knowledge/rules/coding-standards.md → lib/api/with-error-handler.ts
-- `Security changes` --references--> `safeRedirectPath()`  [INFERRED]
-  docs/arch-docs/ARCH-LeaveTrack-v1.0.md → lib/auth/roles.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (110 total, 13 thin omitted)
+## Communities (121 total, 18 thin omitted)
 
 ### Community 0 - "Business Requirements Document — LeaveTrack v1.0"
 Cohesion: 0.09
 Nodes (21): Additional Functional Requirements, Additional Risks, Additional Stakeholder Concerns, Additional Success Criteria, Assumptions, Business Context, Business Requirements Document — LeaveTrack v1.0, Constraints (+13 more)
 
-### Community 1 - "session-renewal.test.ts"
-Cohesion: 0.20
-Nodes (14): proxyCookieIO(), HEARTBEAT_INTERVAL_SECONDS, HEARTBEAT_PATH, sessionPolicy, shouldRenew(), TOUCH_INTERVAL_SECONDS, WARNING_SECONDS, renewSession() (+6 more)
+### Community 1 - "env.ts"
+Cohesion: 0.11
+Nodes (19): dynamic, GET, DEPLOYED_APP_ENVS, DEPLOYED_VERCEL_ENVS, env, EnvSchema, isLocalUrl(), LOCAL_HOSTS (+11 more)
 
 ### Community 2 - "ADR-LeaveTrack-E001 — Auth & Session Strategy"
 Cohesion: 0.33
@@ -167,7 +177,7 @@ Nodes (11): Business Rules (EPIC 2), Non-Functional Requirements, Non-Functional
 
 ### Community 4 - "package.json"
 Cohesion: 0.06
-Nodes (32): description, engines, node, @commitlint/config-conventional, name, private, version, @axe-core/playwright (+24 more)
+Nodes (32): description, @commitlint/config-conventional, name, private, version, @axe-core/playwright, class-variance-authority, clsx (+24 more)
 
 ### Community 5 - "Architecture Document — LeaveTrack v1.0"
 Cohesion: 0.10
@@ -193,9 +203,9 @@ Nodes (28): scripts, build, db:check:local, db:migrate:local, db:push:hosted, db
 Cohesion: 0.11
 Nodes (17): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+9 more)
 
-### Community 11 - "notifications.test.ts"
-Cohesion: 0.05
-Nodes (55): mockRepository, mockDb, LeaveRequest, memoryCancelStore, memoryDecideStore, memorySubmitStore, createPostgresDecideStore(), createPostgresSubmitStore() (+47 more)
+### Community 11 - "dashboard/page.tsx"
+Cohesion: 0.13
+Nodes (31): ApprovalsPage(), metadata, DashboardPage(), metadata, StatCard(), Loading(), metadata, NotificationsPage() (+23 more)
 
 ### Community 12 - "Step 3: Review"
 Cohesion: 0.18
@@ -226,8 +236,8 @@ Cohesion: 0.22
 Nodes (8): Application Code, Caching, Database & I/O, Frontend / API (if applicable), Infrastructure, Required Output Format (follow this every run), Review Checklist, Step 1: Discover Repo Performance Context (MANDATORY — do this before anything else)
 
 ### Community 19 - "e2e/helpers.ts"
-Cohesion: 0.12
-Nodes (28): OPERATIONS, create(), daysFromToday(), enlargeText(), expectNoHorizontalOverflow(), expectNotUnderHeader(), expectSelectsNotClipped(), expectTapTargets() (+20 more)
+Cohesion: 0.05
+Nodes (59): OPERATIONS, create(), daysFromToday(), enlargeText(), expectNoHorizontalOverflow(), expectNotUnderHeader(), expectSelectsNotClipped(), expectTapTargets() (+51 more)
 
 ### Community 20 - "Review Checklist"
 Cohesion: 0.22
@@ -249,9 +259,9 @@ Nodes (8): API & Network, Application Code, Caching, Database & I/O, Infrastruct
 Cohesion: 0.25
 Nodes (7): 1 — Implement exactly what the plan says, 2 — The knowledge graph stays current automatically, 3 — Stay in scope, 4 — When done, /apply, Prerequisite, Steps
 
-### Community 25 - "contract.test.ts"
-Cohesion: 0.08
-Nodes (35): AccrualResultSchema, AuditEventSchema, AuditRequestRecordSchema, BalanceSummarySchema, CancelLeaveRequestResultSchema, DecideLeaveRequestResultSchema, DecideWarningSchema, EmployeeAuditHistorySchema (+27 more)
+### Community 25 - "leave-requests/index.ts"
+Cohesion: 0.14
+Nodes (22): POST, NO_STORE, POST, decideLeaveRequestAction(), cancelLeaveRequestAction(), submitLeaveRequestAction(), API additions (planned), isAppError() (+14 more)
 
 ### Community 26 - "Steps"
 Cohesion: 0.25
@@ -261,9 +271,9 @@ Nodes (7): 1 — Orient with your knowledge graph (if one exists), 2 — Load co
 Cohesion: 0.25
 Nodes (7): 1 — Blast radius check, 2 — Write the implementation blueprint, 3 — State constraints, 4 — Stop and wait, /plan, Prerequisite, Steps
 
-### Community 28 - "mock/store.ts"
-Cohesion: 0.06
-Nodes (31): accrualRuns, auditLog, BALANCE_ROWS, LAST_ACCRUAL_AT, LEAVE_TYPE_IDS, leaveBalances, leavePolicies, leaveTypes (+23 more)
+### Community 28 - "vitest"
+Cohesion: 0.05
+Nodes (46): accrualRuns, auditLog, BALANCE_ROWS, LAST_ACCRUAL_AT, LEAVE_TYPE_IDS, leaveBalances, leavePolicies, leaveRequests (+38 more)
 
 ### Community 29 - ".prettierrc.json"
 Cohesion: 0.25
@@ -285,109 +295,105 @@ Nodes (5): 1 — Resolve the target, 2 — Delegate to the pr-verifier agent, 3 
 Cohesion: 0.50
 Nodes (3): uvx, nexus, nexus-mcp
 
-### Community 36 - "db/helpers.ts"
-Cohesion: 0.09
-Nodes (34): B30 — PGlite lifecycle and CI memory (2026-11-26), leaveRequests, AUDIT_LOG_LIMIT, @electric-sql/pglite, insertOldRequest(), track, insertPending(), MIA_REPORTS (+26 more)
-
-### Community 37 - "propose-dialog.tsx"
-Cohesion: 0.12
-Nodes (43): AuditPage(), metadata, one(), forgotPasswordAction(), LoginState, ALL_EMPLOYEES, AuditFilters(), AuditFiltersProps (+35 more)
-
-### Community 38 - "api/errors.ts"
-Cohesion: 0.20
-Nodes (13): POST, cancelLeaveRequestAction(), submitLeaveRequestAction(), API additions (planned), ERROR_STATUS, ErrorCode, isAppError(), ActionResult (+5 more)
-
-### Community 39 - "session.ts"
-Cohesion: 0.27
-Nodes (9): Session, RequestIdSchema, Logger, failureToError(), settle(), ResolutionDeps, ResolutionView, getResolutionDeps (+1 more)
-
-### Community 40 - "data/types.ts"
-Cohesion: 0.08
-Nodes (23): AUDIT_ACTIONS, AuditEvent, AuditHistoryFilter, AuditRequestRecord, CancelLeaveRequestResult, DecideLeaveRequestResult, DecideWarning, Decision (+15 more)
-
-### Community 41 - "AppError"
-Cohesion: 0.21
-Nodes (26): GET, GET, POST, POST, POST, POST, POST, POST (+18 more)
-
-### Community 42 - "decide.test.ts"
-Cohesion: 0.08
-Nodes (27): ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port, Consequences, Context, Decision, Options considered, Security-scoped queries: assert the scope structurally (from TASK-013), SqlClient, SqlRow (+19 more)
-
-### Community 43 - "login/actions.ts"
-Cohesion: 0.21
-Nodes (19): Security rules, ConfirmQuery, GET, setPasswordAction(), SetPasswordState, endSessionAction(), loginAction(), logoutAction() (+11 more)
-
-### Community 44 - "cn"
-Cohesion: 0.10
-Nodes (33): setThemeAction(), THEME_LABEL, UserMenu(), UserMenuProps, STATUS_META, Avatar(), AvatarBadge(), AvatarFallback() (+25 more)
-
-### Community 45 - "local-scripts.test.ts"
-Cohesion: 0.13
-Nodes (29): LOCAL_HOSTS, listAllAuthUsers(), LOCAL_DEV_PASSWORD, main(), planSeed(), pushArgs(), assertLocal(), exitWith() (+21 more)
-
-### Community 46 - "Prove the test can fail (from TASK-010)"
-Cohesion: 0.08
-Nodes (25): "Authorize before any database access" — prove it with a repository spy (from TASK-015), Browser e2e recipe (from TASK-016), Changing tooling versions: diff the resolved config, measure before thresholding (from TASK-021), Cross-cutting invariants: matrix + writer registry (from TASK-018), Defense in depth for "exactly once" writes (from TASK-014), Fail-closed configuration: test build time and runtime separately (from TASK-019), Headless browser tests with Radix overlays, Local dev tooling: local-only by construction, hosted only by explicit flag (from TASK-054) (+17 more)
-
-### Community 48 - "LeaveTrack UI — Design System"
+### Community 36 - "LeaveTrack UI — Design System"
 Cohesion: 0.12
 Nodes (15): Backlog, Color tokens, Components, Core, Dark theme (TASK-047), Iconography, Layout & breakpoints, Leave types (+7 more)
 
-### Community 50 - "account-actions.test.ts"
+### Community 37 - "resolutions/types.ts"
 Cohesion: 0.15
-Nodes (12): LEGACY_SESSION_COOKIES, SESSION_COOKIE, sessionCookieOptions(), mockAuthProvider, NOT_LINKED_MESSAGE, WritableJar, state, fakeJar() (+4 more)
+Nodes (16): MockRecovery, MockResolution, MockResolutionEvent, monthlyDeduction(), OPEN_RESOLUTION_STATUSES, RESOLUTION_EVENT_ACTIONS, ResolutionEventAction, ResolutionGroup (+8 more)
+
+### Community 38 - "openapi.test.ts"
+Cohesion: 0.16
+Nodes (12): SessionTiming, ResolutionExpiryResult, AuditParamsSchema, AuditQuerySchema, ListQuerySchema, zod, Doc, EXCLUDED (+4 more)
+
+### Community 39 - "data/types.ts"
+Cohesion: 0.07
+Nodes (25): AccrualResult, AccrualRun, AUDIT_ACTIONS, AuditAction, AuditEntryView, AuditEvent, AuditFilter, AuditHistoryFilter (+17 more)
+
+### Community 40 - "resolution-card.tsx"
+Cohesion: 0.20
+Nodes (22): DecisionDialog(), confirm(), handleOpenChange(), DecisionDialogProps, COPY, ProposeDialog(), confirm(), ProposeDialogProps (+14 more)
+
+### Community 41 - "auth.spec.ts"
+Cohesion: 0.15
+Nodes (18): acceptInvite(), admin, anon, DEV_NOTICE_TEXT, env, noSession, sql, assertTestEmail() (+10 more)
+
+### Community 42 - "roles.ts"
+Cohesion: 0.09
+Nodes (30): Security rules, TypeScript, proxyCookieIO(), canAccess(), isPublicPath(), isRole(), matches(), MAX_REDIRECT_LENGTH (+22 more)
+
+### Community 43 - "store.test.ts"
+Cohesion: 0.26
+Nodes (11): getRateLimitStore(), createMemoryRateLimitStore(), globalForRateLimit, memoryRateLimitStore, createPostgresRateLimitStore(), BUCKET_SECONDS, bucketStart(), RateLimitStore (+3 more)
+
+### Community 44 - "cn"
+Cohesion: 0.07
+Nodes (56): dynamic, ForgotPasswordPage(), metadata, setThemeAction(), AppShell(), AppShellProps, Brand(), MobileNav() (+48 more)
+
+### Community 45 - "local-only.mjs"
+Cohesion: 0.13
+Nodes (26): listAllAuthUsers(), LOCAL_DEV_PASSWORD, main(), planSeed(), pushArgs(), assertLocal(), exitWith(), isLocalUrl() (+18 more)
+
+### Community 46 - "Prove the test can fail (from TASK-010)"
+Cohesion: 0.08
+Nodes (24): "Authorize before any database access" — prove it with a repository spy (from TASK-015), Browser e2e recipe (from TASK-016), Changing tooling versions: diff the resolved config, measure before thresholding (from TASK-021), Cross-cutting invariants: matrix + writer registry (from TASK-018), Defense in depth for "exactly once" writes (from TASK-014), Fail-closed configuration: test build time and runtime separately (from TASK-019), Headless browser tests with Radix overlays, Local dev tooling: local-only by construction, hosted only by explicit flag (from TASK-054) (+16 more)
+
+### Community 48 - "resolution-visibility.test.ts"
+Cohesion: 0.06
+Nodes (38): resetMockDb(), writeResolutionResponse(), memoryResolutionStore, createPostgresResolutionStore(), earliestRecoveryStart(), memory(), Backend, HR (+30 more)
+
+### Community 50 - "provider.ts"
+Cohesion: 0.11
+Nodes (20): LEGACY_SESSION_COOKIES, SESSION_COOKIE, sessionCookieOptions(), EmailLinkType, mockAuthProvider, NO_PROVIDER_SESSION, ProviderResult, renewSessionToken() (+12 more)
 
 ### Community 52 - "balance-ledger.test.ts"
-Cohesion: 0.06
-Nodes (52): Database, applyRecoveries(), memoryAccrualStore, currentPeriod(), monthsToAccrue(), nextPeriod(), createPostgresAccrualStore(), AccrualDeps (+44 more)
+Cohesion: 0.07
+Nodes (44): applyRecoveries(), memoryAccrualStore, currentPeriod(), monthsToAccrue(), nextPeriod(), applyRecoveries(), createPostgresAccrualStore(), MAX_CATCH_UP_MONTHS (+36 more)
 
 ### Community 53 - "Database"
 Cohesion: 0.08
 Nodes (24): Accrual job (TASK-017), API documentation (TASK-057), Approvals (TASK-026), Balance history (TASK-029), Database, Day 1 hand-off notes, Environment, HR audit (TASK-015) (+16 more)
 
-### Community 57 - "notifications/types.ts"
-Cohesion: 0.13
-Nodes (21): append(), writeRequestCancelledMemory(), writeRequestDecidedMemory(), writeRequestSubmittedMemory(), writeResolutionProposedMemory(), writeResolutionResponseMemory(), cancelledKey(), decidedKey() (+13 more)
+### Community 57 - "AppError"
+Cohesion: 0.20
+Nodes (27): GET, POST, GET, POST, POST, POST, POST, POST (+19 more)
 
 ### Community 58 - "accrual/route.ts"
-Cohesion: 0.17
-Nodes (11): GET, handler(), POST, GET, handler, POST, getAccrualDeps(), isCronAuthorized() (+3 more)
+Cohesion: 0.26
+Nodes (9): GET, handler(), POST, GET, handler, POST, getAccrualDeps(), isCronAuthorized() (+1 more)
 
-### Community 59 - "openapi.test.ts"
-Cohesion: 0.16
-Nodes (12): SessionTiming, ResolutionExpiryResult, AuditParamsSchema, AuditQuerySchema, ListQuerySchema, zod, Doc, EXCLUDED (+4 more)
+### Community 59 - "idle-session-guard.tsx"
+Cohesion: 0.09
+Nodes (43): AuthenticatedLayout(), metadata, RootLayout(), viewport, CancelRequestButton(), AcceptButton(), ACTIVITY_EVENTS, IdleSessionGuard() (+35 more)
 
-### Community 60 - "lib/format.ts"
-Cohesion: 0.18
-Nodes (36): ApprovalQueue(), ApprovalQueueProps, BalanceHint(), ActionBadge(), AuditTable(), EmptyState(), EmptyStateProps, LeaveTypeBadge() (+28 more)
+### Community 60 - "formatDays"
+Cohesion: 0.22
+Nodes (32): ApprovalQueue(), ApprovalQueueProps, BalanceHint(), ActionBadge(), AuditTable(), ACTION_LABEL, actor(), balanceChange() (+24 more)
 
 ### Community 61 - "repository.ts"
-Cohesion: 0.06
-Nodes (30): availableForRequest(), buildBalanceSummaries(), PendingRange, byId(), toView(), typeOf(), userName(), createPostgresRepository() (+22 more)
+Cohesion: 0.14
+Nodes (16): Database, availableForRequest(), buildBalanceSummaries(), PendingRange, utcDay(), utcMonthBounds(), withinUtcDays(), byId() (+8 more)
 
-### Community 62 - "Button"
-Cohesion: 0.19
-Nodes (17): AppError(), ForbiddenPage(), metadata, NotFound(), NotificationBell(), StatusScreen(), StatusScreenProps, NotificationList() (+9 more)
+### Community 62 - "login/actions.ts"
+Cohesion: 0.15
+Nodes (24): GET, setPasswordAction(), SetPasswordState, dynamic, metadata, SetPasswordPage(), forgotPasswordAction(), ForgotPasswordState (+16 more)
 
 ### Community 63 - "Steps"
 Cohesion: 0.25
 Nodes (7): 1 — Inspect changes, 2 — Stage deliberately, 3 — Write the commit message, 4 — Confirm, /commit, Steps, When to use
 
-### Community 64 - "vitest"
-Cohesion: 0.13
-Nodes (13): isPublicPath(), isRole(), matches(), MAX_REDIRECT_LENGTH, NEVER_REDIRECT_TO, PUBLIC_PATHS, REDIRECT_BASES, REDIRECT_GUARDS (+5 more)
+### Community 64 - "db/helpers.ts"
+Cohesion: 0.19
+Nodes (18): B30 — PGlite lifecycle and CI memory (2026-11-26), built(), closeAfterEachTest(), closeAll(), createTestDb(), migratedDb(), MIGRATION_FILES, MIGRATIONS (+10 more)
 
-### Community 65 - "resolution-card.tsx"
+### Community 66 - "notifications/types.ts"
 Cohesion: 0.14
-Nodes (36): CancelRequestButton(), AcceptButton(), appliedText(), proposalText(), ResolutionCard(), ACTIVITY_EVENTS, IdleSessionGuard(), IdleSessionGuardProps (+28 more)
+Nodes (20): append(), writeRequestCancelledMemory(), writeRequestDecidedMemory(), writeRequestSubmittedMemory(), writeResolutionResponseMemory(), cancelledKey(), decidedKey(), NOTIFICATION_TYPES (+12 more)
 
-### Community 66 - "auth.spec.ts"
-Cohesion: 0.15
-Nodes (18): acceptInvite(), admin, anon, DEV_NOTICE_TEXT, env, noSession, sql, assertTestEmail() (+10 more)
-
-### Community 67 - "theme.ts"
-Cohesion: 0.18
-Nodes (12): metadata, RootLayout(), viewport, Toaster(), htmlClassFor(), parseTheme(), THEME_COOKIE, THEME_COOKIE_MAX_AGE (+4 more)
+### Community 67 - "resolutions/page.tsx"
+Cohesion: 0.20
+Nodes (12): declinedItems(), metadata, ResolutionsPage(), DeclinedItem, DeclinedReview(), ProposeMode, parseResolutionTab(), RESOLUTION_TABS (+4 more)
 
 ### Community 69 - "Revision v1.1 — EPIC 2 (2026-11-26)"
 Cohesion: 0.12
@@ -397,25 +403,25 @@ Nodes (15): API Design (selected), Architecture Document — LeaveTrack v1.0, Co
 Cohesion: 0.25
 Nodes (7): contrast(), css, dark, light, luminance(), PAIRS, systemDark
 
-### Community 71 - "provider.ts"
-Cohesion: 0.07
-Nodes (23): ForgotPasswordState, CookieIO, CookieToSet, SESSION_MAX_AGE_SECONDS, AuthProvider, EmailLinkType, NO_PROVIDER_SESSION, ProviderResult (+15 more)
+### Community 71 - "cookie-io.ts"
+Cohesion: 0.11
+Nodes (13): CookieIO, CookieJar, CookieToSet, SESSION_MAX_AGE_SECONDS, AuthProvider, noCookies, supabaseAccount, clearProviderCookies() (+5 more)
 
-### Community 72 - "app-shell.tsx"
-Cohesion: 0.10
-Nodes (30): AuthenticatedLayout(), dynamic, metadata, SetPasswordPage(), dynamic, ForgotPasswordPage(), metadata, AppShell() (+22 more)
+### Community 72 - "validation.ts"
+Cohesion: 0.17
+Nodes (10): days, DeclineResolutionSchema, FinalizeResolutionInput, FinalizeResolutionSchema, ProposeResolutionInput, ProposeResolutionSchema, ReproposeResolutionInput, ReproposeResolutionSchema (+2 more)
 
-### Community 74 - "decision-dialog.tsx"
-Cohesion: 0.23
-Nodes (16): DecisionDialog(), confirm(), handleOpenChange(), DecisionDialogProps, DeclineButton(), Dialog(), DialogContent(), DialogDescription() (+8 more)
+### Community 74 - "request-form.tsx"
+Cohesion: 0.09
+Nodes (58): AuditPage(), metadata, one(), loginAction(), LoginState, HIGHLIGHTS, LoginPage(), metadata (+50 more)
 
-### Community 75 - "leave-request.ts"
-Cohesion: 0.27
-Nodes (8): DecisionInput, DecisionSchema, LeaveRequestInput, LeaveRequestSchema, OVERLAP_MESSAGE, RejectReasonSchema, spanDays(), valid
+### Community 75 - "approval-routing.test.ts"
+Cohesion: 0.05
+Nodes (73): Backend standards, Implementation note (TASK-030), Time-shift probe: find tests that depend on today's date (from TASK-027), daysBefore(), todayUtc(), atomically(), LeaveRequest, LeaveTypeName (+65 more)
 
-### Community 76 - "leave-requests/index.ts"
-Cohesion: 0.14
-Nodes (17): POST, NO_STORE, decideLeaveRequestAction(), Driver, getSql(), globalForDb, wrap(), DecideDeps (+9 more)
+### Community 76 - "ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering"
+Cohesion: 0.29
+Nodes (6): ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering, Consequences, Context, Decision, Options considered, Policy changes vs catch-up
 
 ### Community 77 - "ref_node_path"
 Cohesion: 0.09
@@ -425,137 +431,165 @@ Nodes (13): RFC-4180, METRICS, rows, matches, previous, STATUSES, [taskId, statu
 Cohesion: 0.22
 Nodes (8): 0 — Run code review first, 1 — Gather context, 2 — Draft the PR, 3 — Push and open the PR, 4 — Output, /create-pr, Steps, When to use
 
-### Community 80 - "submit.ts"
-Cohesion: 0.29
-Nodes (12): Backlog (deferred, owner = Day 1 team), daysBefore(), todayUtc(), LeaveTypeName, toRequestView(), countDays(), CancelDeps, cancelLeaveRequest() (+4 more)
+### Community 80 - "/dev-tasks-planner"
+Cohesion: 0.12
+Nodes (17): APPLY — Generate the CSV(s) programmatically, Arguments, /dev-tasks-planner, EVALUATE — Read the source material and the real repo state, Every `Blocked` row cites the exact reason and states the fallback, Every `Done` row states its own Day-1 forward path, Every task cites the project's own established patterns by name, not generic prose, File structure and exact schema (+9 more)
 
 ### Community 81 - "ADR-LeaveTrack-E005 — Approval Routing: direct manager, HR for managers, HR peer for HR"
 Cohesion: 0.33
 Nodes (5): ADR-LeaveTrack-E005 — Approval Routing: direct manager, HR for managers, HR peer for HR, Consequences, Context, Decision, Implementation note (TASK-026)
 
 ### Community 82 - "ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions"
-Cohesion: 0.33
-Nodes (5): ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions, Consequences, Context, Decision, Implementation note (TASK-029)
+Cohesion: 0.22
+Nodes (6): ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions, Consequences, Context, Decision, Implementation note (TASK-029), RecoveryScheduleRow
 
-### Community 83 - "openapi.ts"
-Cohesion: 0.12
-Nodes (22): buildOpenApiDocument(), ComponentName, COMPONENTS, COOKIE, errors(), input(), JsonSchema, parameters() (+14 more)
+### Community 83 - "Button"
+Cohesion: 0.37
+Nodes (8): AppError(), ForbiddenPage(), metadata, NotFound(), StatusScreen(), StatusScreenProps, Button(), lucide-react
 
 ### Community 84 - "action-errors.test.ts"
 Cohesion: 0.20
 Nodes (8): getSession, input, service, appFiles, code(), files(), rel(), root
 
-### Community 85 - "next"
+### Community 85 - "getSql"
+Cohesion: 0.19
+Nodes (14): POST, markNotificationsReadAction(), AccrualDeps, Driver, getSql(), globalForDb, wrap(), getMarkReadDeps() (+6 more)
+
+### Community 88 - "AGENTS.md — LeaveTrack"
+Cohesion: 0.22
+Nodes (8): AGENTS.md — LeaveTrack, Frontend standards, Git conventions, Project, Quality gates (must pass before merge), Stack, Task tracking, Where things go
+
+### Community 89 - "sign-in-throttle.test.ts"
 Cohesion: 0.17
-Nodes (13): POST, markNotificationsReadAction(), getMarkReadDeps(), createPostgresNotificationReadStore(), markNotificationsRead(), MarkReadDeps, MarkReadSchema, memoryNotificationReadStore (+5 more)
+Nodes (15): clientIp(), digest(), isSignInThrottled(), MAX_FAILURES_PER_EMAIL, MAX_FAILURES_PER_IP, recordSignInFailure(), SIGN_IN_WINDOW_SECONDS, signInKeys (+7 more)
 
-### Community 87 - "USER_IDS"
-Cohesion: 0.12
-Nodes (24): renewSessionToken(), getSessionSecret(), isClaims(), MAX_TOKEN_LENGTH, newSessionId(), renewClaims(), SessionClaims, sign() (+16 more)
+### Community 90 - "api/errors.ts"
+Cohesion: 0.20
+Nodes (7): ERROR_STATUS, ErrorCode, BY_CONSTRAINT, BY_SQLSTATE, DbError, OK, runMonthlyAccrual
 
-### Community 88 - "repo-hygiene.test.ts"
-Cohesion: 0.67
-Nodes (3): git(), ignored(), root
-
-### Community 89 - "e2e-supabase-harness.test.ts"
-Cohesion: 0.18
-Nodes (10): accessTokenFromCookies(), TEST_EMAIL_DOMAIN, testEmail(), assertPortFree(), probePort(), local, @supabase/ssr, harnessDir (+2 more)
-
-### Community 90 - "request-form.tsx"
-Cohesion: 0.16
-Nodes (19): EMPTY, localToday(), RequestForm(), RequestFormProps, shiftLocalDate(), FormControl(), FormDescription(), FormField() (+11 more)
-
-### Community 91 - "login/page.tsx"
-Cohesion: 0.13
-Nodes (17): HIGHLIGHTS, LoginPage(), metadata, NOTICES, signedOutNotice(), SignedOutBroadcast(), DEV_LOGIN_HOSTS, DevAccount (+9 more)
+### Community 91 - "instrumentation.ts"
+Cohesion: 0.38
+Nodes (3): register(), assertEnvOrExit(), register()
 
 ### Community 92 - "balance-writers.test.ts"
 Cohesion: 0.31
 Nodes (8): appFiles, files(), MOCK_FIELD, normalise(), root, Table, writersOf(), writesTable()
 
-### Community 93 - "expire.test.ts"
-Cohesion: 0.06
-Nodes (48): applyRecoveries(), toNumber(), writeResolutionProposed(), clampAmounts(), fromCents(), recoverySchedule(), toCents(), assertNoOpen() (+40 more)
+### Community 94 - "resolutions/postgres-store.ts"
+Cohesion: 0.21
+Nodes (8): writeResolutionProposed(), applyAmounts(), Context, event(), insertProposal(), lockContext(), Locked, SplitInput
 
-### Community 94 - "/dev-tasks-planner"
-Cohesion: 0.12
-Nodes (17): APPLY — Generate the CSV(s) programmatically, Arguments, /dev-tasks-planner, EVALUATE — Read the source material and the real repo state, Every `Blocked` row cites the exact reason and states the fallback, Every `Done` row states its own Day-1 forward path, Every task cites the project's own established patterns by name, not generic prose, File structure and exact schema (+9 more)
+### Community 96 - "openapi.ts"
+Cohesion: 0.18
+Nodes (16): buildOpenApiDocument(), ComponentName, COMPONENTS, COOKIE, errors(), input(), JsonSchema, parameters() (+8 more)
 
-### Community 95 - "LeaveRequestView"
-Cohesion: 0.29
-Nodes (4): LeaveRequestView, TeamRequestView, balancesFor(), reads()
+### Community 97 - "e2e-supabase-harness.test.ts"
+Cohesion: 0.18
+Nodes (10): accessTokenFromCookies(), TEST_EMAIL_DOMAIN, testEmail(), assertPortFree(), probePort(), local, @supabase/ssr, harnessDir (+2 more)
 
-### Community 96 - "Retro — Day 0 scaffold (2026-11-24)"
-Cohesion: 0.33
-Nodes (5): Coverage baseline (TASK-021, 2026-11-26), EPIC 2 planning (2026-11-26), Fixed in VALIDATE, Retro — Day 0 scaffold (2026-11-24), What went well
-
-### Community 97 - "sign-in-throttle.test.ts"
-Cohesion: 0.12
-Nodes (26): clientIp(), digest(), isSignInThrottled(), MAX_FAILURES_PER_EMAIL, MAX_FAILURES_PER_IP, recordSignInFailure(), SIGN_IN_WINDOW_SECONDS, signInKeys (+18 more)
-
-### Community 98 - "repositories.ts"
-Cohesion: 0.06
-Nodes (57): AGENTS.md — LeaveTrack, Frontend standards, Git conventions, Project, Quality gates (must pass before merge), Stack, Task tracking, Where things go (+49 more)
-
-### Community 99 - "ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering"
-Cohesion: 0.29
-Nodes (6): ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering, Consequences, Context, Decision, Options considered, Policy changes vs catch-up
-
-### Community 100 - "with-error-handler.ts"
+### Community 98 - "lib/format.ts"
 Cohesion: 0.14
-Nodes (18): ASSETS, dynamic, GET, dynamic, GET, dynamic, GET, dynamic (+10 more)
+Nodes (25): BalancePage(), metadata, NotificationBell(), NotificationList(), Props, RecoverySchedule(), appliedText(), proposalText() (+17 more)
 
-### Community 102 - "local-env.test.ts"
+### Community 99 - "/scaffold"
+Cohesion: 0.25
+Nodes (7): APPLY — Generate the Complete Boilerplate, Ecosystem reference, EVALUATE — Understand the Architecture and Design, PLAN — Boilerplate + UI Shell + Project Rules, Prerequisites, /scaffold, VALIDATE — Validate Infrastructure + Design Fidelity
+
+### Community 100 - "next"
 Cohesion: 0.11
-Nodes (10): dir, script, run(), SECRET_VALUES, stub, LOCAL_STATUS, makeStub(), dir (+2 more)
+Nodes (21): ASSETS, dynamic, GET, dynamic, GET, dynamic, GET, notFound() (+13 more)
+
+### Community 102 - "local-scripts.test.ts"
+Cohesion: 0.15
+Nodes (9): dir, script, run(), SECRET_VALUES, stub, stub, LOCAL_STATUS, makeStub() (+1 more)
 
 ### Community 103 - "invite-user.mjs"
-Cohesion: 0.27
-Nodes (7): @supabase/supabase-js, Email, inviteUser(), main(), MESSAGES, hostOf(), USER
+Cohesion: 0.24
+Nodes (8): postgres, @supabase/supabase-js, Email, inviteUser(), main(), MESSAGES, hostOf(), USER
 
-### Community 104 - "env.ts"
-Cohesion: 0.08
-Nodes (24): notFound(), POST(), tokenMatches(), register(), globalForSession, DEPLOYED_APP_ENVS, DEPLOYED_VERCEL_ENVS, EnvSchema (+16 more)
+### Community 104 - "recoverySchedule"
+Cohesion: 0.57
+Nodes (5): clampAmounts(), fromCents(), recoverySchedule(), toCents(), applyAmounts()
 
 ### Community 105 - "Coding Standards — LeaveTrack"
-Cohesion: 0.18
-Nodes (10): API route handlers, Coding Standards — LeaveTrack, Dependencies, Hard-won rules (from Day 0 VALIDATE), Logging, Next.js 16, Testing, TypeScript (+2 more)
+Cohesion: 0.20
+Nodes (9): API route handlers, Coding Standards — LeaveTrack, Dependencies, Hard-won rules (from Day 0 VALIDATE), Logging, Next.js 16, Testing, UI (+1 more)
 
-### Community 109 - "Notifier"
+### Community 106 - "repositories.ts"
+Cohesion: 0.05
+Nodes (44): users, mockRepository, createPostgresRepository(), UserRow, LeaveRepository, selectRepository(), AUDIT_LOG_LIMIT, BalanceSummary (+36 more)
+
+### Community 107 - "session.ts"
+Cohesion: 0.49
+Nodes (5): Session, failureToError(), settle(), ResolutionDeps, ResolutionView
+
+### Community 108 - "leave-request.ts"
 Cohesion: 0.24
-Nodes (8): Backend standards, ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox, Consequences, Context, Decision, Implementation note (TASK-030), atomically(), Notifier
+Nodes (9): DecisionInput, DecisionSchema, LeaveRequestInput, LeaveRequestSchema, MAX_LENGTH_MESSAGE, OVERLAP_MESSAGE, RejectReasonSchema, spanDays() (+1 more)
+
+### Community 109 - "independence.test.ts"
+Cohesion: 0.20
+Nodes (10): ANA, BEN, Harness, HARNESSES, notifier, postgresHarness(), Snapshot, submit() (+2 more)
+
+### Community 110 - "ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port"
+Cohesion: 0.33
+Nodes (5): ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port, Consequences, Context, Decision, Options considered
 
 ### Community 111 - "Project Instructions"
 Cohesion: 0.22
 Nodes (8): Codebase Exploration, Completion Summary, Graphify Integration, Implementation Guidelines, Project Context, Project Instructions, Project-Specific Decisions, Testing and Validation
 
-### Community 112 - "/scaffold"
-Cohesion: 0.25
-Nodes (7): APPLY — Generate the Complete Boilerplate, Ecosystem reference, EVALUATE — Understand the Architecture and Design, PLAN — Boilerplate + UI Shell + Project Rules, Prerequisites, /scaffold, VALIDATE — Validate Infrastructure + Design Fidelity
+### Community 112 - "ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox"
+Cohesion: 0.29
+Nodes (4): ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox, Consequences, Context, Decision
 
-### Community 118 - "respond.test.ts"
+### Community 113 - "dev-accounts.ts"
+Cohesion: 0.25
+Nodes (9): DEV_LOGIN_HOSTS, DevAccount, devLoginAccountsEnabled(), isDevLoginHost(), LOCAL_DEV_PASSWORD, RawEnv, ROLE_ORDER, ON (+1 more)
+
+### Community 114 - "contract.test.ts"
 Cohesion: 0.08
-Nodes (24): resetMockDb(), memory(), memoryBackend(), memory(), memoryHarness(), memory(), Actor, Backend (+16 more)
+Nodes (33): AccrualResultSchema, AuditEventSchema, AuditRequestRecordSchema, CancelLeaveRequestResultSchema, DecideLeaveRequestResultSchema, DecideWarningSchema, EmployeeAuditHistorySchema, epochSeconds (+25 more)
+
+### Community 115 - "set-task-status.test.ts"
+Cohesion: 0.29
+Nodes (3): dir, root, script
+
+### Community 116 - "resolutions/memory-store.ts"
+Cohesion: 0.19
+Nodes (12): writeResolutionProposedMemory(), assertNoOpen(), event(), insertProposal(), cents(), checkSplit(), ExpireResult, Failure (+4 more)
+
+### Community 118 - "ADR-LeaveTrack-E004 — Real Authentication: Supabase Auth with signed sessions"
+Cohesion: 0.33
+Nodes (5): ADR-LeaveTrack-E004 — Real Authentication: Supabase Auth with signed sessions, Consequences, Context, Decision, Options considered
+
+### Community 119 - "repo-hygiene.test.ts"
+Cohesion: 0.67
+Nodes (3): git(), ignored(), root
+
+### Community 120 - "next.config.ts"
+Cohesion: 0.50
+Nodes (3): csp, nextConfig, securityHeaders
 
 ## Knowledge Gaps
-- **774 isolated node(s):** `@commitlint/config-conventional`, `uvx`, `nexus-mcp`, `semi`, `singleQuote` (+769 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 949 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **13 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **779 isolated node(s):** `@commitlint/config-conventional`, `uvx`, `nexus-mcp`, `semi`, `singleQuote` (+774 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 958 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `session-renewal.test.ts`, `package.json`, `notifications.test.ts`, `contract.test.ts`, `mock/store.ts`, `db/helpers.ts`, `api/errors.ts`, `session.ts`, `data/types.ts`, `decide.test.ts`, `local-scripts.test.ts`, `account-actions.test.ts`, `balance-ledger.test.ts`, `accrual/route.ts`, `openapi.test.ts`, `lib/format.ts`, `repository.ts`, `resolution-card.tsx`, `theme.ts`, `tokens.test.ts`, `provider.ts`, `leave-request.ts`, `leave-requests/index.ts`, `ref_node_path`, `action-errors.test.ts`, `USER_IDS`, `repo-hygiene.test.ts`, `e2e-supabase-harness.test.ts`, `login/page.tsx`, `balance-writers.test.ts`, `expire.test.ts`, `sign-in-throttle.test.ts`, `with-error-handler.ts`, `local-env.test.ts`, `invite-user.mjs`, `env.ts`, `respond.test.ts`?**
-  _High betweenness centrality (0.141) - this node is a cross-community bridge._
-- **Why does `next` connect `next` to `session-renewal.test.ts`, `package.json`, `contract.test.ts`, `mock/store.ts`, `propose-dialog.tsx`, `api/errors.ts`, `session.ts`, `AppError`, `login/actions.ts`, `account-actions.test.ts`, `accrual/route.ts`, `lib/format.ts`, `repository.ts`, `Button`, `vitest`, `theme.ts`, `app-shell.tsx`, `leave-requests/index.ts`, `USER_IDS`, `login/page.tsx`, `repositories.ts`, `with-error-handler.ts`, `env.ts`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
-- **Why does `cn()` connect `cn` to `resolution-card.tsx`, `repositories.ts`, `propose-dialog.tsx`, `app-shell.tsx`, `Coding Standards — LeaveTrack`, `decision-dialog.tsx`, `request-form.tsx`, `lib/format.ts`, `Button`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `vitest` connect `vitest` to `env.ts`, `package.json`, `e2e/helpers.ts`, `leave-requests/index.ts`, `openapi.test.ts`, `roles.ts`, `store.test.ts`, `resolution-visibility.test.ts`, `provider.ts`, `balance-ledger.test.ts`, `idle-session-guard.tsx`, `repository.ts`, `db/helpers.ts`, `tokens.test.ts`, `cookie-io.ts`, `approval-routing.test.ts`, `ref_node_path`, `action-errors.test.ts`, `sign-in-throttle.test.ts`, `api/errors.ts`, `instrumentation.ts`, `balance-writers.test.ts`, `login-redirect.test.ts`, `e2e-supabase-harness.test.ts`, `lib/format.ts`, `next`, `local-scripts.test.ts`, `invite-user.mjs`, `recoverySchedule`, `repositories.ts`, `leave-request.ts`, `independence.test.ts`, `dev-accounts.ts`, `contract.test.ts`, `set-task-status.test.ts`, `repo-hygiene.test.ts`?**
+  _High betweenness centrality (0.140) - this node is a cross-community bridge._
+- **Why does `next` connect `next` to `package.json`, `dashboard/page.tsx`, `e2e/helpers.ts`, `leave-requests/index.ts`, `vitest`, `roles.ts`, `cn`, `provider.ts`, `AppError`, `accrual/route.ts`, `idle-session-guard.tsx`, `formatDays`, `login/actions.ts`, `resolutions/page.tsx`, `cookie-io.ts`, `request-form.tsx`, `Button`, `getSql`, `api/errors.ts`, `lib/format.ts`, `session.ts`, `contract.test.ts`, `next.config.ts`?**
+  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `cn()` connect `cn` to `lib/format.ts`, `resolutions/page.tsx`, `resolution-card.tsx`, `Coding Standards — LeaveTrack`, `request-form.tsx`, `dashboard/page.tsx`, `Button`, `idle-session-guard.tsx`, `formatDays`?**
+  _High betweenness centrality (0.033) - this node is a cross-community bridge._
 - **What connects `@commitlint/config-conventional`, `uvx`, `nexus-mcp` to the rest of the system?**
-  _774 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _779 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Business Requirements Document — LeaveTrack v1.0` be split into smaller, more focused modules?**
   _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
+- **Should `env.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.10822510822510822 - nodes in this community are weakly interconnected._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.06060606060606061 - nodes in this community are weakly interconnected._
-- **Should `Architecture Document — LeaveTrack v1.0` be split into smaller, more focused modules?**
-  _Cohesion score 0.1 - nodes in this community are weakly interconnected._

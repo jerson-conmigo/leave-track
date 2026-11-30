@@ -12,7 +12,10 @@ export const metadata: Metadata = { title: "My requests" };
 
 export default async function MyRequestsPage() {
   const session = await requireSession();
-  const requests = await repository.listMyRequests(session.userId);
+  const [requests, overdrawn] = await Promise.all([
+    repository.listMyRequests(session.userId),
+    repository.listOverdrawnRequestIds(session.userId), // TASK-036: own rows only
+  ]);
 
   return (
     <>
@@ -28,7 +31,11 @@ export default async function MyRequestsPage() {
           </Button>
         }
       />
-      <RequestList requests={requests} onCancel={cancelLeaveRequestAction} />
+      <RequestList
+        requests={requests}
+        onCancel={cancelLeaveRequestAction}
+        overdrawnIds={new Set(overdrawn)}
+      />
     </>
   );
 }

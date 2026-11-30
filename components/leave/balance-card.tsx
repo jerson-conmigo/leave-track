@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import { LEAVE_TYPE_META } from "@/components/leave/leave-type-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -92,6 +93,15 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
             ) : pending > 0 ? (
               <p className="mt-1 text-xs text-status-pending-foreground">
                 {formatDays(pending)} pending approval
+              </p>
+            ) : null}
+            {confirmed !== null && confirmed < 0 ? (
+              // TASK-036: text + icon, never colour alone (WCAG 1.4.1).
+              <p className="mt-3 flex items-start gap-1.5 text-sm font-medium text-status-rejected-foreground">
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  Below zero by {formatDays(-confirmed)}. HR will agree with you how to resolve it.
+                </span>
               </p>
             ) : null}
             {variant === "full" ? (

@@ -124,6 +124,11 @@ export const POST = withErrorHandler(async (req) => {
 - Every security rule gets a test: scoping (manager sees only reports), 403 on non-reports,
   no hard delete, accrual idempotency.
 - A bug fix lands with the test that would have caught it.
+- **e2e axe after an action:** a success toast (sonner) is still on screen and fails
+  colour-contrast on its empty `data-title` div — reload (or wait for it to go) before
+  `seriousA11yViolations`, so the scan covers the state under test (TASK-036).
+- **Events sharing a timestamp:** rows written in one transaction share `now()`; never assert
+  their order by position — look them up by a distinguishing field (TASK-036, B44).
 
 ## Dependencies
 

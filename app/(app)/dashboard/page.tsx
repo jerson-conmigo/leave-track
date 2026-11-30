@@ -4,10 +4,12 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { BalanceCard } from "@/components/leave/balance-card";
 import { RequestList } from "@/components/leave/request-list";
+import { ResolutionBanner } from "@/components/resolutions/resolution-banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
+import { formatTimeLeft } from "@/lib/format";
 import { cancelLeaveRequestAction } from "@/app/(app)/requests/actions";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -44,13 +46,15 @@ function StatCard(props: {
 
 export default async function DashboardPage() {
   const session = await requireSession();
-  const [balances, requests, team, stats] = await Promise.all([
+  const [balances, requests, team, stats, resolution, overdrawn] = await Promise.all([
     repository.getBalances(session.userId),
     repository.listMyRequests(session.userId),
     session.role === "manager"
       ? repository.listTeamRequests(session.userId, { status: "pending" })
       : null,
     session.role === "hr_admin" ? repository.getOrgStats() : null,
+    repository.getMyResolution(session.userId), // TASK-036: own rows only
+    repository.listOverdrawnRequestIds(session.userId),
   ]);
   const firstName = session.name.split(" ")[0];
 
@@ -67,6 +71,12 @@ export default async function DashboardPage() {
             </Link>
           </Button>
         }
+      />
+
+      <ResolutionBanner
+        resolution={resolution}
+        balances={balances}
+        timeLeft={resolution ? formatTimeLeft(resolution.respondBy) : null}
       />
 
       {team || stats ? (
@@ -146,6 +156,7 @@ export default async function DashboardPage() {
           requests={requests.slice(0, 3)}
           label="Recent leave requests"
           onCancel={cancelLeaveRequestAction}
+          overdrawnIds={new Set(overdrawn)}
         />
       </section>
     </>

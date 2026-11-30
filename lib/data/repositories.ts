@@ -1,5 +1,11 @@
 import "server-only";
-import type { ResolutionGroup, ResolutionQueueRow, ResolutionView } from "@/lib/resolutions/types";
+import type {
+  RecoveryScheduleRow,
+  ResolutionEventView,
+  ResolutionGroup,
+  ResolutionQueueRow,
+  ResolutionView,
+} from "@/lib/resolutions/types";
 import type { Notification } from "@/lib/notifications/types";
 import { getSql } from "@/lib/db/postgres";
 import { logger } from "@/lib/logger";
@@ -67,6 +73,18 @@ export interface LeaveRepository {
   listResolutions(group: ResolutionGroup): Promise<ResolutionView[]>;
   /** TASK-033: the employee's OWN latest resolution (open, or closed in the last 30 days). */
   getMyResolution(userId: string): Promise<ResolutionView | null>;
+  /**
+   * TASK-036 (US-12 AC3): the user's OWN recovery schedule rows (accepted/finalized
+   * resolutions), by period. MUST filter `WHERE r.user_id = :userId` in SQL.
+   */
+  getMyRecoverySchedule(userId: string): Promise<RecoveryScheduleRow[]>;
+  /**
+   * TASK-036: ids of the user's OWN approved requests whose approval took that balance below
+   * zero (the approval ledger row's balance_after < 0) — the request-list annotation.
+   */
+  listOverdrawnRequestIds(userId: string): Promise<string[]>;
+  /** TASK-036 (HR only, AC2): resolution events for /audit, newest first, capped. */
+  listResolutionEvents(filter: AuditFilter): Promise<ResolutionEventView[]>;
 }
 
 function selectRepository(): LeaveRepository {

@@ -88,3 +88,16 @@ const monthFmt = new Intl.DateTimeFormat("en-US", {
 export function formatMonth(period: string): string {
   return plain(monthFmt.format(new Date(toUtc(period))));
 }
+
+/**
+ * TASK-036: time left to respond, for the proposal countdown. Computed on the SERVER at
+ * request time and passed down as text, so it can never differ between server and client
+ * render (hydration #418). Whole days are rounded down; under a day says so.
+ */
+export function formatTimeLeft(deadlineIso: string, now: Date = new Date()): string {
+  const ms = Date.parse(deadlineIso) - now.getTime();
+  if (ms <= 0) return "deadline passed";
+  const days = Math.floor(ms / 86_400_000);
+  if (days === 0) return "less than a day left";
+  return `${days} ${days === 1 ? "day" : "days"} left`;
+}

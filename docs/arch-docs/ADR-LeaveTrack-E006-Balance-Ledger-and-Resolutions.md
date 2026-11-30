@@ -82,3 +82,9 @@ written by an accept that landed after its month was claimed is applied at the n
 deducts its stored amount (never the current rate) with one balance + ledger statement (`source = 'recovery'`,
 negative delta, `source_key = 'recovery:<resolution>:<period>'`), sets `applied_at` and writes a system
 `recovery_applied` event; rows are locked (`FOR UPDATE`) and applied one at a time in (period, resolution) order.
+
+TASK-036 built visibility (US-12 AC3): read-only repository methods, scoped in SQL and parity-tested —
+`getMyRecoverySchedule` (own accepted/finalized schedules), `listOverdrawnRequestIds` (own approved requests
+whose `approval:<id>` ledger row has `balance_after < 0`) and `listResolutionEvents` (HR /audit, a separate
+section with the request log's filters and cap; one mapper normalises `details` per action, and the reason
+column wins over `details.reason`). The countdown is computed on the server at request time.

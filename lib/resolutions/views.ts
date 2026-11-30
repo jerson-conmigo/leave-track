@@ -4,6 +4,8 @@ import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
 import {
   type MockResolution,
   monthlyDeduction,
+  type ResolutionEventAction,
+  type ResolutionEventView,
   type ResolutionView,
 } from "@/lib/resolutions/types";
 
@@ -106,5 +108,45 @@ export function toMemoryResolutionView(r: MockResolution, now = new Date()): Res
     responseReason: r.responseReason,
     finalReason: r.finalReason,
     expired: r.status === "proposed" && Date.parse(r.respondBy) <= now.getTime(),
+  };
+}
+
+/**
+ * TASK-036 — ONE mapping from a balance_resolution_events row to ResolutionEventView, shared
+ * by both repositories. `details` shapes differ per action (see the stores); the reason lives
+ * in the `reason` column (Postgres) or in `details.reason` (memory) — the column wins.
+ */
+export function toResolutionEventView(e: {
+  id: string;
+  resolutionId: string;
+  employeeName: string;
+  leaveType: LeaveTypeName;
+  action: ResolutionEventAction;
+  actorName: string | null;
+  balanceBefore: number | null;
+  balanceAfter: number | null;
+  details: Record<string, unknown>;
+  reason: string | null;
+  occurredAt: string;
+}): ResolutionEventView {
+  const d = e.details;
+  const num = (v: unknown) => (typeof v === "number" ? v : v == null ? null : toNumber(v));
+  const split = (d.applied ?? d) as { unpaidDays?: unknown; recoveryDays?: unknown };
+  const isRecovery = e.action === "recovery_applied";
+  return {
+    id: e.id,
+    resolutionId: e.resolutionId,
+    employeeName: e.employeeName,
+    leaveType: e.leaveType,
+    action: e.action,
+    actorName: e.actorName,
+    balanceBefore: e.balanceBefore,
+    balanceAfter: e.balanceAfter,
+    unpaidDays: isRecovery ? null : num(split.unpaidDays),
+    recoveryDays: isRecovery ? null : num(split.recoveryDays),
+    deductedDays: isRecovery ? num(d.amount) : null,
+    period: isRecovery && typeof d.period === "string" ? d.period : null,
+    reason: e.reason ?? (typeof d.reason === "string" ? d.reason : null),
+    occurredAt: e.occurredAt,
   };
 }

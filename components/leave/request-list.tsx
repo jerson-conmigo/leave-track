@@ -1,4 +1,4 @@
-import { CalendarPlus, ListChecks } from "lucide-react";
+import { CalendarPlus, ListChecks, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/leave/empty-state";
 import { LeaveTypeBadge } from "@/components/leave/leave-type-badge";
@@ -24,7 +24,25 @@ type RequestListProps = {
   label?: string;
   emptyTitle?: string;
   emptyDescription?: string;
+  /** TASK-036: approved requests whose approval took the balance below zero — annotated. */
+  overdrawnIds?: ReadonlySet<string>;
 };
+
+/** TASK-036 — the overdrawn-approval note, linking to the resolution on /balance. */
+function OverdrawnNote() {
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-status-rejected-foreground">
+      <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+      <span>This approval took your balance below zero.</span>
+      <Link
+        href="/balance"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline md:min-h-0"
+      >
+        See resolution
+      </Link>
+    </p>
+  );
+}
 
 /** An employee's own requests: stacked cards below md, a table from md up. */
 export function RequestList({
@@ -33,6 +51,7 @@ export function RequestList({
   label = "My leave requests",
   emptyTitle = "No leave requests yet",
   emptyDescription = "When you request time off, it shows up here with its approval status.",
+  overdrawnIds,
 }: RequestListProps) {
   if (requests.length === 0) {
     return (
@@ -71,6 +90,7 @@ export function RequestList({
                 : ""}
               {r.status === "pending" && r.awaiting ? ` · Awaiting ${r.awaiting}` : ""}
             </p>
+            {overdrawnIds?.has(r.id) ? <OverdrawnNote /> : null}
             {onCancel && r.cancellable ? (
               <div className="mt-3">
                 <CancelRequestButton request={r} onCancel={onCancel} />
@@ -112,6 +132,7 @@ export function RequestList({
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={r.status} />
+                  {overdrawnIds?.has(r.id) ? <OverdrawnNote /> : null}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {r.status === "pending" && r.awaiting

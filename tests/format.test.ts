@@ -5,6 +5,7 @@ import {
   formatDateTime,
   formatDayNumber,
   formatDays,
+  formatTimeLeft,
   initials,
 } from "@/lib/format";
 
@@ -61,5 +62,18 @@ describe("formatDayNumber", () => {
     expect(formatDayNumber(0.25)).toBe("0.25");
     expect(formatDayNumber(11)).toBe("11");
     expect(formatDays(1.5)).toBe(`${formatDayNumber(1.5)} days`);
+  });
+});
+
+describe("formatTimeLeft (TASK-036 countdown)", () => {
+  const now = new Date("2026-12-01T10:00:00Z");
+  it.each([
+    ["2026-12-04T10:00:00Z", "3 days left"],
+    ["2026-12-02T12:00:00Z", "1 day left"],
+    ["2026-12-01T22:00:00Z", "less than a day left"],
+    ["2026-12-01T10:00:00Z", "deadline passed"],
+    ["2026-11-30T10:00:00Z", "deadline passed"],
+  ])("%s → %s", (deadline, expected) => {
+    expect(formatTimeLeft(deadline, now)).toBe(expected);
   });
 });

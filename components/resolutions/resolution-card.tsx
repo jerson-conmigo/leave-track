@@ -30,7 +30,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatDays, formatMonth } from "@/lib/format";
-import type { ResolutionView } from "@/lib/resolutions/types";
+import type { RecoveryScheduleRow, ResolutionView } from "@/lib/resolutions/types";
+import { RecoverySchedule } from "@/components/resolutions/recovery-schedule";
 import { ResponseReasonSchema } from "@/lib/resolutions/validation";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,17 @@ function appliedText(r: ResolutionView): string {
  * TASK-033 (US-10) — the employee's resolution on /balance: accept or decline before the
  * deadline; read-only once it has passed or been answered. UX only — the server decides.
  */
-export function ResolutionCard({ resolution: r }: { resolution: ResolutionView }) {
+export function ResolutionCard({
+  resolution: r,
+  timeLeft,
+  schedule = [],
+}: {
+  resolution: ResolutionView;
+  /** TASK-036: countdown text computed on the server (formatTimeLeft) — never on the client. */
+  timeLeft?: string;
+  /** TASK-036: this resolution's recovery months (applied and upcoming). */
+  schedule?: RecoveryScheduleRow[];
+}) {
   const open = r.status === "proposed" && !r.expired;
   return (
     <section
@@ -90,7 +101,10 @@ export function ResolutionCard({ resolution: r }: { resolution: ResolutionView }
           </p>
           {open ? (
             <>
-              <p className="text-sm font-medium">Please respond by {formatDate(r.respondBy)}.</p>
+              <p className="text-sm font-medium">
+                Please respond by {formatDate(r.respondBy)}
+                {timeLeft ? ` (${timeLeft})` : ""}.
+              </p>
               <div className="flex flex-wrap gap-2">
                 <AcceptButton r={r} />
                 <DeclineButton r={r} />
@@ -122,6 +136,9 @@ export function ResolutionCard({ resolution: r }: { resolution: ResolutionView }
           This resolution is closed ({r.status}).
         </p>
       )}
+      {(r.status === "accepted" || r.status === "finalized") && schedule.length > 0 ? (
+        <RecoverySchedule rows={schedule} />
+      ) : null}
     </section>
   );
 }

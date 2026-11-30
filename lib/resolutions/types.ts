@@ -102,3 +102,48 @@ export const RESOLUTION_GROUP_STATUSES: Record<ResolutionGroup, ResolutionStatus
   declined: ["declined"],
   history: ["accepted", "expired", "withdrawn", "superseded", "finalized"],
 };
+
+/** TASK-036 — one month of an employee's recovery schedule (balance page, US-12 AC3). */
+export type RecoveryScheduleRow = {
+  resolutionId: string;
+  leaveType: LeaveTypeName;
+  period: string; // YYYY-MM-01
+  amount: number;
+  appliedAt: string | null; // null = upcoming
+};
+
+export const RESOLUTION_EVENT_ACTIONS = [
+  "proposed",
+  "accepted",
+  "declined",
+  "expired",
+  "withdrawn",
+  "superseded",
+  "finalized",
+  "recovery_applied",
+  "reminder_sent",
+] as const;
+export type ResolutionEventAction = (typeof RESOLUTION_EVENT_ACTIONS)[number];
+
+/**
+ * TASK-036 — one balance_resolution_events row for the HR audit report (AC2). `actorName`
+ * null = the system (expiry, accrual). Amounts are normalised from `details`: for proposed
+ * the proposal, for accepted/expired/finalized what was APPLIED, for recovery_applied the
+ * month's deduction.
+ */
+export type ResolutionEventView = {
+  id: string;
+  resolutionId: string;
+  employeeName: string;
+  leaveType: LeaveTypeName;
+  action: ResolutionEventAction;
+  actorName: string | null;
+  balanceBefore: number | null;
+  balanceAfter: number | null;
+  unpaidDays: number | null;
+  recoveryDays: number | null;
+  deductedDays: number | null;
+  period: string | null; // the recovery month (recovery_applied)
+  reason: string | null;
+  occurredAt: string;
+};

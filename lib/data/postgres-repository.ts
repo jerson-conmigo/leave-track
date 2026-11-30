@@ -1,8 +1,9 @@
 import { availableForRequest, buildBalanceSummaries } from "@/lib/data/balance";
-import { RESOLUTION_GROUP_STATUSES } from "@/lib/resolutions/types";
+import { RESOLUTION_GROUP_STATUSES, type ResolutionEventAction } from "@/lib/resolutions/types";
 import {
   RESOLUTION_VIEW_SQL,
   type ResolutionViewRow,
+  toResolutionEventView,
   toResolutionView,
 } from "@/lib/resolutions/views";
 import type { Notification } from "@/lib/notifications/types";
@@ -478,6 +479,95 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         [userId],
       );
       return row ? toResolutionView(row) : null;
+    },
+
+    // TASK-036 (US-12 AC3): own rows only — scoped in SQL by the resolution's user.
+    async getMyRecoverySchedule(userId) {
+      const rows = await sql.query<{
+        resolution_id: string;
+        type_name: LeaveTypeName;
+        period: string;
+        amount: unknown;
+        applied_at: unknown;
+      }>(
+        `select rc.resolution_id, t.name type_name, rc.period::text period, rc.amount,
+                rc.applied_at
+           from balance_recoveries rc
+           join balance_resolutions r on r.id = rc.resolution_id
+           join leave_types t on t.id = r.leave_type_id
+          where r.user_id = $1 and r.status in ('accepted', 'finalized')
+          order by rc.period, rc.resolution_id`,
+        [userId],
+      );
+      return rows.map((r) => ({
+        resolutionId: r.resolution_id,
+        leaveType: r.type_name,
+        period: r.period,
+        amount: toNumber(r.amount),
+        appliedAt: r.applied_at === null ? null : toIso(r.applied_at),
+      }));
+    },
+
+    // TASK-036: own approved requests whose approval ledger row went below zero.
+    async listOverdrawnRequestIds(userId) {
+      const rows = await sql.query<{ id: string }>(
+        `select lr.id
+           from balance_ledger l
+           join leave_requests lr on lr.id = l.leave_request_id
+          where l.user_id = $1 and l.source = 'approval' and l.balance_after < 0
+            and lr.user_id = $1 and lr.status = 'approved' and not lr.is_deleted
+          order by lr.id`,
+        [userId],
+      );
+      return rows.map((r) => r.id);
+    },
+
+    // TASK-036 (AC2): HR audit — every resolution event, same filters and cap as listAudit.
+    async listResolutionEvents(filter) {
+      const rows = await sql.query<{
+        id: string;
+        resolution_id: string;
+        employee_name: string;
+        type_name: LeaveTypeName;
+        action: ResolutionEventAction;
+        actor_name: string | null;
+        balance_before: unknown;
+        balance_after: unknown;
+        details: Record<string, unknown>;
+        reason: string | null;
+        occurred_at: unknown;
+      }>(
+        `select e.id, e.resolution_id, u.name employee_name, t.name type_name, e.action,
+                act.name actor_name, e.balance_before, e.balance_after, e.details, e.reason,
+                e.occurred_at
+           from balance_resolution_events e
+           join balance_resolutions r on r.id = e.resolution_id
+           join users u on u.id = r.user_id
+           join leave_types t on t.id = r.leave_type_id
+           left join users act on act.id = e.actor_id
+          where ($1::uuid is null or r.user_id = $1::uuid)
+            and ($2::date is null or (e.occurred_at at time zone 'UTC')::date >= $2::date)
+            and ($3::date is null or (e.occurred_at at time zone 'UTC')::date <= $3::date)
+          order by e.occurred_at desc, e.id
+          limit $4`,
+        [filter.employeeId ?? null, filter.from ?? null, filter.to ?? null, AUDIT_LOG_LIMIT],
+      );
+      const n = (v: unknown) => (v === null ? null : toNumber(v));
+      return rows.map((e) =>
+        toResolutionEventView({
+          id: e.id,
+          resolutionId: e.resolution_id,
+          employeeName: e.employee_name,
+          leaveType: e.type_name,
+          action: e.action,
+          actorName: e.actor_name,
+          balanceBefore: n(e.balance_before),
+          balanceAfter: n(e.balance_after),
+          details: e.details ?? {},
+          reason: e.reason,
+          occurredAt: toIso(e.occurred_at),
+        }),
+      );
     },
 
     // TASK-030: every statement is scoped to the recipient in SQL (AC3).

@@ -3,8 +3,10 @@ import {
   expect,
   expectNoHorizontalOverflow,
   expectTapTargets,
+  expectVisibleFocus,
   seriousA11yViolations,
   signInAs,
+  tabUntil,
   test,
   USERS,
 } from "./helpers";
@@ -217,4 +219,116 @@ test("mobile: the card and the declined review have no overflow, 44px targets, n
   await reopen.click();
   await page.keyboard.press("Escape");
   await expect(reopen).toBeFocused();
+});
+
+// ── TASK-036 (US-12 AC3): visibility — banner, countdown, schedule, annotation, audit ────────
+/** First day of next month (UTC) — the earliest recovery start (TASK-032 validation). */
+function nextMonth(): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+}
+
+async function checkPage(page: Page) {
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+}
+
+test("deficit: dashboard banner and the overdrawn-request note, keyboard reachable (AC3)", async ({
+  context,
+  page,
+}) => {
+  await samInDeficit(context, page);
+  await signInAs(context, "employee", SAM);
+  await page.goto("/dashboard");
+  await expect(page.getByText("Your Vacation balance is below zero")).toBeVisible();
+  await expect(page.getByText("Vacation: 1.25 days below zero")).toBeVisible();
+  const balanceLink = page.getByRole("link", { name: "See your balance" });
+  await tabUntil(page, balanceLink);
+  await expectVisibleFocus(balanceLink);
+  await checkPage(page);
+
+  await page.goto("/requests");
+  await expect(page.getByText("This approval took your balance below zero.").first()).toBeVisible();
+  const note = page.getByRole("link", { name: "See resolution" }).first();
+  await tabUntil(page, note);
+  await expectVisibleFocus(note);
+  await checkPage(page);
+
+  await page.goto("/balance");
+  await expect(page.getByText("Below zero by 1.25 days.")).toBeVisible();
+  await checkPage(page);
+});
+
+test("open proposal → countdown on the dashboard and /balance; accepted → recovery schedule (AC1, AC3)", async ({
+  context,
+  page,
+}) => {
+  await samInDeficit(context, page);
+  await signInAs(context, "hr_admin", USERS.carla);
+  const res = await page.request.post("/api/resolutions", {
+    data: {
+      userId: SAM,
+      leaveTypeId: VACATION,
+      unpaidDays: 0.25,
+      recoveryDays: 1,
+      recoveryStartPeriod: nextMonth(),
+      recoveryMonths: 1,
+    },
+  });
+  expect(res.status()).toBe(201);
+
+  await signInAs(context, "employee", SAM);
+  await page.goto("/dashboard");
+  const countdown = /\((\d+ days?|less than a day) left\)/;
+  await expect(page.getByText(/Action needed: your Vacation balance/)).toBeVisible();
+  await expect(page.getByText(countdown).first()).toBeVisible();
+  const review = page.getByRole("link", { name: "Review the proposal" });
+  await tabUntil(page, review);
+  await expectVisibleFocus(review);
+  await checkPage(page);
+
+  await page.goto("/balance");
+  const card = page.getByRole("region", { name: "Negative balance resolution" });
+  await expect(card).toContainText(countdown);
+  await card.getByRole("button", { name: "Accept" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Accept resolution" }).click();
+  await expect(page.locator("[data-sonner-toast]")).toContainText("Resolution accepted");
+  await expect(card).toContainText("0.25 days converted to Unpaid");
+  const schedule = card.getByRole("list", { name: "Recovery schedule" });
+  await expect(schedule).toContainText("1 day");
+  await expect(schedule).toContainText("Upcoming");
+  await expect(card).toContainText("1 day still to be deducted from your monthly accruals.");
+  await page.reload(); // the success toast is not part of the state under test
+  await expect(card.getByRole("list", { name: "Recovery schedule" })).toBeVisible();
+  await checkPage(page);
+});
+
+test("HR audit lists resolution events with actor, amounts and reason (AC2)", async ({
+  context,
+  page,
+}) => {
+  await samInDeficit(context, page);
+  await signInAs(context, "hr_admin", USERS.carla);
+  const res = await page.request.post("/api/resolutions", {
+    data: { userId: SAM, leaveTypeId: VACATION, unpaidDays: 1.25, recoveryDays: 0 },
+  });
+  expect(res.status()).toBe(201);
+  const { data } = (await res.json()) as { data: { resolution: { id: string } } };
+
+  await signInAs(context, "employee", SAM);
+  const decline = await page.request.post(`/api/resolutions/${data.resolution.id}/decline`, {
+    data: { reason: "Recover it instead" },
+  });
+  expect(decline.status()).toBe(200);
+
+  await signInAs(context, "hr_admin", USERS.carla);
+  await page.goto("/audit");
+  const section = page.getByRole("region", { name: "Resolution events" });
+  await expect(section).toContainText("Proposed");
+  await expect(section).toContainText("Declined");
+  await expect(section).toContainText("Recover it instead");
+  await expect(section).toContainText("Carla Diaz");
+  await expect(section).toContainText("1.25 days to Unpaid");
+  await checkPage(page);
 });
