@@ -131,6 +131,7 @@ describe("structure: every test file that creates databases is reviewed and clos
   // A new database per test → must use closeAfterEachTest (B30).
   const PER_TEST = [
     "tests/accrual/concurrency.test.ts",
+    "tests/accrual/recovery.test.ts", // TASK-035
     "tests/accrual/run.test.ts",
     "tests/data/audit.test.ts",
     "tests/data/balance-ledger.test.ts",

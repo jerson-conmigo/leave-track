@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "lib/data/types.ts": {
-    "mtime": 1795870807.1576898,
-    "seen": 1795870813.253396,
-    "ast_hash": "2744f3e636bfa8cdf776d124e0ca94bc",
+    "mtime": 1796006246.8986747,
+    "seen": 1796006250.9656498,
+    "ast_hash": "431631ec6faf593b9a0d6d2dd770c473",
     "semantic_hash": ""
   },
   "lib/data/mock/fixtures.ts": {
@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1795880264.7461412,
-    "seen": 1795880274.1701791,
-    "ast_hash": "6e71cc6687dacb63cbfd1d46c3bb1ab8",
+    "mtime": 1796006429.4463289,
+    "seen": 1796006437.312717,
+    "ast_hash": "aac4e9cee7bd3973b1fb2d45dbfaf861",
     "semantic_hash": ""
   },
   "knowledge/design-system.md": {
@@ -744,15 +744,15 @@
     "semantic_hash": ""
   },
   "knowledge/rules/coding-standards.md": {
-    "mtime": 1795678128.563517,
-    "seen": 1795678130.6029298,
-    "ast_hash": "534d0298f27efd1fd5427c004959f0cc",
+    "mtime": 1796006867.5230997,
+    "seen": 1796006872.046997,
+    "ast_hash": "76eda141da2322b00f7acc997d61f9c2",
     "semantic_hash": ""
   },
   "knowledge/retros/2026-11-24-day0-scaffold.md": {
-    "mtime": 1795880563.6233099,
-    "seen": 1795880569.065567,
-    "ast_hash": "00977488dbca2d447f7f65b3b2aaa149",
+    "mtime": 1796006867.8408458,
+    "seen": 1796006872.0469701,
+    "ast_hash": "3cc8d51882d53a67050d1e099675a6cc",
     "semantic_hash": ""
   },
   "tests/db/schema.test.ts": {
@@ -1044,9 +1044,9 @@
     "semantic_hash": ""
   },
   "lib/accrual/memory-store.ts": {
-    "mtime": 1795846992.0770435,
-    "seen": 1795847020.416834,
-    "ast_hash": "6555b69f93ef4e7b874cbb25aa63da27",
+    "mtime": 1796006403.82081,
+    "seen": 1796006416.096879,
+    "ast_hash": "bf880d13785d394864e2d635ecbe77d1",
     "semantic_hash": ""
   },
   "lib/accrual/periods.ts": {
@@ -1056,21 +1056,21 @@
     "semantic_hash": ""
   },
   "lib/accrual/postgres-store.ts": {
-    "mtime": 1795846960.2477508,
-    "seen": 1795847020.416853,
-    "ast_hash": "ea16dc63a882817e703a5605ed3e51c7",
+    "mtime": 1796006387.1128192,
+    "seen": 1796006393.968854,
+    "ast_hash": "465f86f1f67931a0e01e174bba8a34b1",
     "semantic_hash": ""
   },
   "lib/accrual/run.ts": {
-    "mtime": 1795665542.206207,
-    "seen": 1795665546.15922,
-    "ast_hash": "3ec6273a5790b33dd6ca947ce6262d08",
+    "mtime": 1796006290.020053,
+    "seen": 1796006293.342688,
+    "ast_hash": "3c4dcaa36a628f9db7ce21a99e10972e",
     "semantic_hash": ""
   },
   "lib/accrual/store.ts": {
-    "mtime": 1795665541.7648447,
-    "seen": 1795665546.1592278,
-    "ast_hash": "dcd74cff95cbd6fd8b2b94b429e176e0",
+    "mtime": 1796006246.8984547,
+    "seen": 1796006250.965149,
+    "ast_hash": "ce5065dfb838495b1dfe137078ea3501",
     "semantic_hash": ""
   },
   "lib/data/decimal.ts": {
@@ -1110,9 +1110,9 @@
     "semantic_hash": ""
   },
   "tests/accrual/run.test.ts": {
-    "mtime": 1795694334.4448571,
-    "seen": 1795694340.503947,
-    "ast_hash": "b1fe478ee0bbaea91b0dc411d4f1edec",
+    "mtime": 1796006293.5576065,
+    "seen": 1796006299.306068,
+    "ast_hash": "d0a5ed56551bd3a892fd441cf28aed21",
     "semantic_hash": ""
   },
   "tests/accrual/concurrency.test.ts": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E006-Balance-Ledger-and-Resolutions.md": {
-    "mtime": 1795880264.7463598,
-    "seen": 1795880274.170294,
-    "ast_hash": "842d8a255dfadfaf3523adc6da71b7cb",
+    "mtime": 1796006429.408144,
+    "seen": 1796006437.31291,
+    "ast_hash": "1f5d1c85c81c8272407d150c6a35dd85",
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E007-Notification-Outbox.md": {
@@ -1464,9 +1464,9 @@
     "semantic_hash": ""
   },
   "tests/db/pglite-lifecycle.test.ts": {
-    "mtime": 1795879938.7612252,
-    "seen": 1795879954.788115,
-    "ast_hash": "3a45498f80e52f1326a0a82e51cc665a",
+    "mtime": 1796006589.6955407,
+    "seen": 1796006655.472144,
+    "ast_hash": "442143999aa3c01e2507b1951b01fc40",
     "semantic_hash": ""
   },
   "e2e-supabase/identities.ts": {
@@ -1566,9 +1566,9 @@
     "semantic_hash": ""
   },
   "lib/api/schemas.ts": {
-    "mtime": 1795879869.336105,
-    "seen": 1795879885.982286,
-    "ast_hash": "79ab0cd0d09af35389ff9082a524228b",
+    "mtime": 1796006246.8988855,
+    "seen": 1796006250.965207,
+    "ast_hash": "14300c9e4cb42792785f847fab8b778b",
     "semantic_hash": ""
   },
   "lib/api/openapi.ts": {
@@ -1854,9 +1854,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1795872390.3622997,
-    "seen": 1795872483.153384,
-    "ast_hash": "87e6bc714e1e3a8bbb285a8c49001a4e",
+    "mtime": 1796006057.9542077,
+    "seen": 1796006086.2229362,
+    "ast_hash": "8ed5bbbfaa4eb4e0a55a71708b488b63",
     "semantic_hash": ""
   },
   "lib/leave-requests/cancel.ts": {
@@ -2133,6 +2133,12 @@
     "mtime": 1795879963.5766027,
     "seen": 1795879973.648909,
     "ast_hash": "d3a6636d30b4c086e757eadcd4a40979",
+    "semantic_hash": ""
+  },
+  "tests/accrual/recovery.test.ts": {
+    "mtime": 1796006403.8026898,
+    "seen": 1796006416.098679,
+    "ast_hash": "adc291242b3b58f88b8769d197a8a384",
     "semantic_hash": ""
   }
 }

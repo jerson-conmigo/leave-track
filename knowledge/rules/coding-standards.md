@@ -88,6 +88,9 @@ export const POST = withErrorHandler(async (req) => {
 - **Scheduled jobs:** write the idempotency ledger row and the effect in ONE transaction; assume
   duplicate, overlapping and missed invocations (Vercel Cron is best-effort, never retried);
   catch up missed periods with a sanity cap; record an audit snapshot of the inputs used.
+  When a job consumes rows scheduled for a period (e.g. `balance_recoveries`), select
+  `period <= claimed` and `applied_at is null`, not `period = claimed`: a row written after its
+  month was already claimed is then applied at the next claim instead of silently skipped (TASK-035).
 - **Never bind a parameter as a custom enum.** Send enums as text and cast inside SQL —
   `($3::text)::public.request_status` — and read them back as `::text`. A `$n::public.<enum>`
   parameter makes postgres.js issue a type-lookup query mid-statement (extra round trips; on a

@@ -75,3 +75,10 @@ one re-proposal and HR's binding final decision.
 TASK-034 built the expiry (§5): a daily job claims due proposals with `FOR UPDATE SKIP LOCKED`, converts the
 clamped deficit entirely to Unpaid (recovery needs consent), closes them as expired and notifies the employee and
 HR; cron auth is shared with accrual (lib/jobs/cron-auth.ts).
+
+TASK-035 built recovery deductions (§4): after each month's accrual credit, in the same transaction that claims
+the month, the job applies every unapplied `balance_recoveries` row with `period <= the claimed month` (so a row
+written by an accept that landed after its month was claimed is applied at the next claim, never lost). Each row
+deducts its stored amount (never the current rate) with one balance + ledger statement (`source = 'recovery'`,
+negative delta, `source_key = 'recovery:<resolution>:<period>'`), sets `applied_at` and writes a system
+`recovery_applied` event; rows are locked (`FOR UPDATE`) and applied one at a time in (period, resolution) order.

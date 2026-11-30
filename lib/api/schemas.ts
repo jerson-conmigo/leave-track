@@ -138,6 +138,11 @@ export const AccrualResultSchema = z.object({
       period: isoDate.describe("Month accrued, YYYY-MM-01 (UTC)"),
       usersAccrued: z.number(),
       daysAccrued: z.number(),
+      recoveriesApplied: z
+        .number()
+        .int()
+        .describe("Scheduled recovery deductions applied this month (TASK-035)"),
+      daysRecovered: z.number().describe("Total days deducted by those recoveries"),
     }),
   ),
   upToDate: z.boolean(),

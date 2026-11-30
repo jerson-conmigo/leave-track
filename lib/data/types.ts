@@ -268,7 +268,13 @@ export type AccrualRun = {
 
 /** Result of one accrual job invocation. */
 export type AccrualResult = {
-  accrued: { period: string; usersAccrued: number; daysAccrued: number }[];
+  accrued: {
+    period: string;
+    usersAccrued: number;
+    daysAccrued: number;
+    recoveriesApplied: number;
+    daysRecovered: number;
+  }[];
   upToDate: boolean;
   catchUp: boolean;
 };

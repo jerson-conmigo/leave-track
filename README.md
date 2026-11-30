@@ -172,9 +172,13 @@ Design: ADR-LeaveTrack-E003.
   for manual review. Cron runs only on production deployments.
 - **Manual run:**
   `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/jobs/accrual`
-  → `{ accrued: [{ period, usersAccrued, daysAccrued }], upToDate, catchUp }`.
+  → `{ accrued: [{ period, usersAccrued, daysAccrued, recoveriesApplied, daysRecovered }], upToDate, catchUp }`.
 - **Audit:** each accrued month is a row in `accrual_runs` with `trigger` (`cron` for GET,
   `manual` for POST), `users_accrued`, exact `days_accrued` and a `rates` snapshot.
+- **Recovery deductions (TASK-035):** in the same transaction, after each month's credit, every
+  accepted negative-balance recovery due by that month is deducted at its agreed amount (a
+  `recovery` ledger row plus a `recovery_applied` resolution event), exactly once per period,
+  including catch-up. A failure rolls back the month's accrual and its deductions together.
 - **Policy changes and catch-up:** there is no policy history yet (backlog B24), so catch-up
   applies the **current** rate to every missed month. If a rate changed during a gap, compare
   the run's `rates` snapshot with the rate that was in effect and post a manual adjustment
