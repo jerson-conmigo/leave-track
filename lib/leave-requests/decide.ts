@@ -3,7 +3,7 @@ import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import type { DecideLeaveRequestResult, DecideWarning } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
-import { countDays, formatDayNumber } from "@/lib/format";
+import { formatDayNumber } from "@/lib/format";
 import type { Notifier } from "@/lib/leave-requests/notifier";
 import type { DecideStore } from "@/lib/leave-requests/store";
 import { logger } from "@/lib/logger";
@@ -50,7 +50,6 @@ export async function decideLeaveRequest(
     actorId: session.userId,
     decision,
     reason,
-    daysFor: countDays,
   });
 
   if (!outcome.ok) {

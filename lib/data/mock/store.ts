@@ -2,6 +2,7 @@ import {
   accrualRuns,
   auditLog,
   leaveBalances,
+  holidays,
   leavePolicyVersions,
   leaveRequests,
   leaveTypes,
@@ -10,6 +11,7 @@ import {
 import type { LeaveBalance, LedgerEntry } from "@/lib/data/types";
 import type { Notification, OutboxEntry } from "@/lib/notifications/types";
 import type { MockRecovery, MockResolution, MockResolutionEvent } from "@/lib/resolutions/types";
+import type { PayrollRecord, WorkRequest, WorkRequestEvent } from "@/lib/work-requests/types";
 
 /** TASK-029: one opening ledger row per fixture balance (as the migration and seed backfill). */
 function openingLedger(balances: readonly LeaveBalance[]): LedgerEntry[] {
@@ -34,6 +36,12 @@ function createMockDb() {
     leaveBalances: structuredClone(leaveBalances),
     // TASK-039: effective-dated policy versions — the only source of accrual rates.
     leavePolicyVersions: structuredClone(leavePolicyVersions),
+    // TASK-038: the holiday calendar (sample rows; HR-managed).
+    holidays: structuredClone(holidays),
+    // TASK-038 Phase B: holiday / rest day work requests, their history and payroll records.
+    workRequests: [] as WorkRequest[],
+    workRequestEvents: [] as WorkRequestEvent[],
+    payrollRecords: [] as PayrollRecord[],
     leaveRequests: structuredClone(leaveRequests),
     auditLog: structuredClone(auditLog),
     accrualRuns: structuredClone(accrualRuns),
@@ -48,7 +56,12 @@ function createMockDb() {
     balanceResolutions: [] as MockResolution[],
     balanceResolutionEvents: [] as MockResolutionEvent[],
     balanceRecoveries: [] as MockRecovery[], // TASK-033
-    appSettings: [{ key: "resolution_response_days", value: 3 }] as {
+    appSettings: [
+      { key: "resolution_response_days", value: 3 },
+      // TASK-038 B: a SAMPLE CTO conversion for local dev only (mirrors supabase/seed.sql); real
+      // environments have none until HR confirms one (migration 20261216000000).
+      { key: "cto_hours_per_day", value: 8 },
+    ] as {
       key: string;
       value: number;
     }[],

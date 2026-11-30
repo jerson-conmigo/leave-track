@@ -49,7 +49,7 @@ const CASES: [string, () => Promise<unknown>, string, number][] = [
     "end before start (CHECK)",
     () =>
       raise(
-        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason) values ($1, $2, '2027-02-10', '2027-02-01', 'x')`,
+        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, days, day_count_rule) values ($1, $2, '2027-02-10', '2027-02-01', 'x', -8, 'calendar')`,
         [ANA, VACATION],
       ),
     "VALIDATION_ERROR",

@@ -31,8 +31,9 @@ beforeEach(async () => {
 
 const insertPending = (userId: string, leaveTypeId: string, start: string, end: string) =>
   db.query<{ id: string }>(
-    `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason)
-     values ($1, $2, $3, $4, 'test') returning id`,
+    `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, days,
+                                 day_count_rule)
+     values ($1, $2, $3, $4, 'test', $4::date - $3::date + 1, 'calendar') returning id`,
     [userId, leaveTypeId, start, end],
   );
 
@@ -43,12 +44,13 @@ describe("AC1 — current balance per leave type, as of the last accrual run", (
       ["Vacation", 11.25, 1.25],
       ["Sick", 5, 1],
       ["Unpaid", null, null],
+      ["CTO", 0, null], // TASK-038 B: tracked, never accrued — no policy, no rows yet
     ]);
   });
 
   it("dates tracked balances by the latest accrual_runs.ran_at", async () => {
     const balances = await repo.getBalances(USER_IDS.ana);
-    expect(balances.map((b) => b.asOf)).toEqual([ACCRUAL_AT, ACCRUAL_AT, null]);
+    expect(balances.map((b) => b.asOf)).toEqual([ACCRUAL_AT, ACCRUAL_AT, null, null]); // CTO: none
     await db.query(
       `insert into accrual_runs (period, ran_at) values ('2026-12-01', '2026-12-01T02:00:00Z')`,
     );
@@ -69,7 +71,7 @@ describe("AC1 — current balance per leave type, as of the last accrual run", (
     track(fresh.db);
     await fresh.db.exec(`truncate accrual_runs`);
     const balances = await createPostgresRepository(fresh.sql).getBalances(USER_IDS.ana);
-    expect(balances.map((b) => b.asOf)).toEqual([null, null, null]);
+    expect(balances.map((b) => b.asOf)).toEqual([null, null, null, null]);
   });
 });
 
@@ -167,8 +169,8 @@ async function seedMiasTeam() {
   // TASK-027: a historical row — inserted through the seed's escape hatch (test fixture).
   await asHistorical(db, (tx) =>
     tx.query(
-      `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, status, decided_by, decided_at)
-       values ($1, $2, '2026-06-01', '2026-06-01', 'old', 'approved', $3, now())`,
+      `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, status, decided_by, decided_at, days, day_count_rule)
+       values ($1, $2, '2026-06-01', '2026-06-01', 'old', 'approved', $3, now(), 1, 'calendar')`,
       [MIA_REPORTS[0], Sick, MIA],
     ),
   );

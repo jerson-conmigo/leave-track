@@ -11,11 +11,11 @@ function toUtc(isoDate: string): number {
 }
 
 /**
- * Inclusive calendar-day count between two YYYY-MM-DD dates.
- * NOTE: business-day vs calendar-day counting is an open Day 1 decision
- * (TASK-011); this helper is the single place to change it.
+ * Inclusive CALENDAR-day span between two YYYY-MM-DD dates. TASK-038 (D9): leave is counted in
+ * BUSINESS days (lib/calendar/business-days.ts) and stored on the request at submission; this
+ * span is only for the calendar-based 90-day maximum and for pre-TASK-038 (calendar) requests.
  */
-export function countDays(startDate: string, endDate: string): number {
+export function calendarDays(startDate: string, endDate: string): number {
   const diff = Math.round((toUtc(endDate) - toUtc(startDate)) / DAY_MS);
   return diff < 0 ? 0 : diff + 1;
 }

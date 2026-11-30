@@ -17,7 +17,7 @@ import {
 import type { DecideStore, SubmitStore } from "@/lib/leave-requests/store";
 import { submitLeaveRequest } from "@/lib/leave-requests/submit";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
-import { future } from "../support/dates";
+import { future, workingDays } from "../support/dates";
 
 /**
  * TASK-018 / US-08 — every balance writer (submit, approve, reject, accrual) touches
@@ -90,6 +90,7 @@ async function memoryHarness(): Promise<Harness> {
     name: "Study leave" as LeaveTypeName,
     tracksBalance: false,
     maxBackdateDays: 0,
+    accrues: true,
   });
   return {
     label: "memory",
@@ -137,8 +138,14 @@ describe.each(HARNESSES.map((f) => [f.name.replace("Harness", ""), f]))(
     it("AC2 — Unpaid is never blocked by a balance check: 90 days (the maximum), nothing accrued, still submitted and approved", async () => {
       const h = await makeHarness();
       const before = await h.snapshot(USER_IDS.ana);
-      const res = await submit(h, Unpaid, future("2027-05-01"), future("2027-07-29")); // 90 days (TASK-027 maximum)
-      expect(res.request).toMatchObject({ status: "pending", leaveType: "Unpaid", days: 90 });
+      const [from, to] = [future("2027-05-01"), future("2027-07-29")]; // 90 CALENDAR days (maximum)
+      const res = await submit(h, Unpaid, from, to);
+      // TASK-038: the 90-day maximum is calendar; the stored count is business days.
+      expect(res.request).toMatchObject({
+        status: "pending",
+        leaveType: "Unpaid",
+        days: workingDays(from, to),
+      });
       expect(res.warnings).toEqual([]);
       const decided = await decide(h, res.request.id, { decision: "approve" });
       expect(decided.request.status).toBe("approved");
@@ -152,20 +159,23 @@ describe.each(HARNESSES.map((f) => [f.name.replace("Harness", ""), f]))(
         const h = await makeHarness();
         const start = await h.snapshot(USER_IDS.ana);
 
-        // (a) submit, deliberately above any balance (12 days)
-        const sub = await submit(h, type.id, future("2027-05-03"), future("2027-05-14"));
+        // (a) submit, deliberately above any balance (3 calendar weeks → at least 14 working days)
+        const [from, to] = [future("2027-05-03"), future("2027-05-23")];
+        const n = workingDays(from, to); // TASK-038: the count stored and deducted
+        expect(n).toBeGreaterThan(12);
+        const sub = await submit(h, type.id, from, to);
         expect(sub.request.status).toBe("pending"); // never blocked
         expect(await h.snapshot(USER_IDS.ana)).toEqual(start); // submit writes no balance
         expect(sub.warnings.map((w) => w.code)).toEqual(type.tracked ? ["EXCEEDS_BALANCE"] : []);
 
-        // (b) approve → only this type changes, by exactly −12, and only if tracked
+        // (b) approve → only this type changes, by exactly −n, and only if tracked
         const dec = await decide(h, sub.request.id, { decision: "approve" });
         const afterApprove = await h.snapshot(USER_IDS.ana);
         for (const t of TYPES) {
-          if (t.id === type.id && t.tracked) expect(afterApprove[t.name]).toBe(start[t.name]! - 12);
+          if (t.id === type.id && t.tracked) expect(afterApprove[t.name]).toBe(start[t.name]! - n);
           else expect(afterApprove[t.name]).toBe(start[t.name]);
         }
-        expect(dec.warnings.length > 0).toBe(type.tracked && start[type.name]! - 12 < 0);
+        expect(dec.warnings.length > 0).toBe(type.tracked && start[type.name]! - n < 0);
 
         // (c) reject another request of the same type → nothing changes
         const sub2 = await submit(h, type.id, future("2027-06-07"), future("2027-06-08"));

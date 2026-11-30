@@ -23,9 +23,36 @@ export const SEED = readFileSync(path.join(root, "supabase/seed.sql"), "utf8");
  * policies CTE for the pre-TASK-039 insert; identical to SEED for any later schema.
  */
 const POLICY_VERSIONS_MIGRATION = "20261213000000_policy_versions.sql";
+const BUSINESS_DAYS_MIGRATION = "20261214000000_business_days.sql";
+/** The seed's request insert as it was before TASK-038 (no stored day count). */
+const LEGACY_REQUESTS_INSERT = `insert into public.leave_requests
+  (id, user_id, leave_type_id, start_date, end_date, reason, status, decided_by, decided_at, decision_reason, created_at)
+values
+  ('20000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000101', '10000000-0000-4000-8000-000000000001', '2026-12-21', '2026-12-31', 'Year-end holiday with family', 'pending',  null, null, null, '2026-11-18T09:12:00Z'),
+  ('20000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000101', '10000000-0000-4000-8000-000000000002', '2026-10-06', '2026-10-07', 'Flu',                          'approved', '00000000-0000-4000-8000-000000000011', '2026-10-06T10:02:00Z', null, '2026-10-06T07:40:00Z'),
+  ('20000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000101', '10000000-0000-4000-8000-000000000001', '2026-08-10', '2026-08-14', 'Summer trip',                  'approved', '00000000-0000-4000-8000-000000000011', '2026-07-21T08:15:00Z', null, '2026-07-20T14:30:00Z'),
+  ('20000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000102', '10000000-0000-4000-8000-000000000001', '2026-12-01', '2026-12-05', 'Visiting parents',             'pending',  null, null, null, '2026-11-19T11:05:00Z'),
+  ('20000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000102', '10000000-0000-4000-8000-000000000003', '2026-11-30', '2026-11-30', 'Moving apartments',            'pending',  null, null, null, '2026-11-20T16:45:00Z'),
+  ('20000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000103', '10000000-0000-4000-8000-000000000001', '2026-11-16', '2026-11-20', 'Conference + rest days',       'rejected', '00000000-0000-4000-8000-000000000011', '2026-11-03T09:00:00Z', 'Overlaps the Q4 release freeze — please pick another week', '2026-11-02T13:20:00Z'),
+  ('20000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000104', '10000000-0000-4000-8000-000000000001', '2027-01-04', '2027-01-08', 'Ski week',                     'pending',  null, null, null, '2026-11-21T08:30:00Z'),
+  ('20000000-0000-4000-8000-000000000008', '00000000-0000-4000-8000-000000000105', '10000000-0000-4000-8000-000000000002', '2026-11-19', '2026-11-19', 'Dentist appointment',          'approved', '00000000-0000-4000-8000-000000000012', '2026-11-19T08:10:00Z', null, '2026-11-19T06:55:00Z'),
+  ('20000000-0000-4000-8000-000000000009', '00000000-0000-4000-8000-000000000106', '10000000-0000-4000-8000-000000000001', '2026-12-14', '2026-12-16', 'Long weekend',                 'pending',  null, null, null, '2026-11-22T10:00:00Z'),
+  ('20000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', '2026-12-28', '2026-12-31', 'Holidays',                     'pending',  null, null, null, '2026-11-15T12:00:00Z')
+on conflict (id) do nothing;`;
 export function seedFor(upTo: string): string {
-  if (upTo > POLICY_VERSIONS_MIGRATION) return SEED;
-  return SEED.replace(
+  let seed = SEED;
+  // TASK-038: before leave_requests.days existed, the requests were inserted without it.
+  if (upTo <= BUSINESS_DAYS_MIGRATION) {
+    seed = seed.replace(/-- requests:begin[\s\S]*?-- requests:end/, LEGACY_REQUESTS_INSERT);
+    seed = seed.replace(/-- holidays:begin[\s\S]*?-- holidays:end/, "");
+  }
+  // TASK-038 B: the CTO sample setting needs the confirmation rule of 20261216 (and its key's
+  // range check from 20261215); older schemas don't get it.
+  if (upTo <= "20261216000000_work_request_guards.sql") {
+    seed = seed.replace(/-- cto:begin[\s\S]*?-- cto:end/, "");
+  }
+  if (upTo > POLICY_VERSIONS_MIGRATION) return seed;
+  return seed.replace(
     /-- policies:begin[\s\S]*?-- policies:end/,
     `policies as (
   insert into public.leave_policies (user_id, leave_type_id, accrual_per_month)

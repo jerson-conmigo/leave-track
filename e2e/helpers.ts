@@ -301,5 +301,8 @@ export function future(reference: string): string {
   const offset = Math.round(
     (Date.parse(`${reference}T00:00:00Z`) - Date.parse("2027-01-01T00:00:00Z")) / DAY_MS,
   );
-  return daysFromToday(60 + offset);
+  // TASK-038: keep the reference date's weekday (business-day counts), as tests/support/dates.ts.
+  const base = new Date(`${daysFromToday(60)}T00:00:00Z`).getUTCDay();
+  const shift = (new Date("2027-01-01T00:00:00Z").getUTCDay() - base + 7) % 7;
+  return daysFromToday(60 + shift + offset);
 }

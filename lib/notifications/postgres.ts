@@ -18,7 +18,7 @@ export async function writeRequestSubmitted(tx: SqlClient, requestId: string): P
               jsonb_build_object(
                 'requestId', r.id, 'requesterId', u.id, 'requesterName', u.name,
                 'leaveType', t.name, 'startDate', r.start_date::text, 'endDate', r.end_date::text,
-                'days', r.end_date - r.start_date + 1)
+                'days', r.days)
          from leave_requests r
          join users u on u.id = r.user_id
          join leave_types t on t.id = r.leave_type_id
@@ -44,7 +44,7 @@ export async function writeRequestDecided(tx: SqlClient, requestId: string): Pro
               jsonb_build_object(
                 'requestId', r.id, 'decision', r.status::text, 'leaveType', t.name,
                 'startDate', r.start_date::text, 'endDate', r.end_date::text,
-                'days', r.end_date - r.start_date + 1,
+                'days', r.days,
                 'decidedByName', d.name, 'reason', r.decision_reason)
          from leave_requests r
          join leave_types t on t.id = r.leave_type_id
@@ -77,7 +77,7 @@ export async function writeRequestCancelled(
               jsonb_build_object(
                 'requestId', r.id, 'requesterId', u.id, 'requesterName', u.name,
                 'leaveType', t.name, 'startDate', r.start_date::text, 'endDate', r.end_date::text,
-                'days', r.end_date - r.start_date + 1, 'wasApproved', $2::boolean)
+                'days', r.days, 'wasApproved', $2::boolean)
          from leave_requests r
          join users u on u.id = r.user_id
          join leave_types t on t.id = r.leave_type_id
@@ -163,6 +163,57 @@ export async function writeResolutionResponse(
      select id, recipient_id, $2 || ':' || $1::text || ':' || recipient_id, payload from n
      returning id`,
     [resolutionId, type, audience],
+  );
+  return rows.length;
+}
+
+/**
+ * TASK-038 Phase B — "worked on a holiday / rest day" → everyone who may decide the employee's
+ * requests (public.can_decide). Runs on the caller's transaction.
+ */
+export async function writeWorkRequestSubmitted(tx: SqlClient, id: string): Promise<number> {
+  const rows = await tx.query<{ id: string }>(
+    `with n as (
+       insert into notifications (recipient_id, type, payload)
+       select a.id, 'work_request.submitted',
+              jsonb_build_object(
+                'workRequestId', w.id, 'requesterId', u.id, 'requesterName', u.name,
+                'workDate', w.work_date::text, 'classification', w.classification,
+                'hours', w.hours, 'compensation', w.compensation)
+         from work_requests w
+         join users u on u.id = w.user_id
+         join users a on public.can_decide(a.id, w.user_id)
+        where w.id = $1
+       returning id, recipient_id, payload
+     )
+     insert into notification_outbox (notification_id, recipient_id, idempotency_key, payload)
+     select id, recipient_id, 'work_request.submitted:' || $1::text || ':' || recipient_id, payload
+       from n
+     returning id`,
+    [id],
+  );
+  return rows.length;
+}
+
+/** TASK-038 Phase B — "your work request was decided" → the employee. */
+export async function writeWorkRequestDecided(tx: SqlClient, id: string): Promise<number> {
+  const rows = await tx.query<{ id: string }>(
+    `with n as (
+       insert into notifications (recipient_id, type, payload)
+       select w.user_id, 'work_request.decided',
+              jsonb_build_object(
+                'workRequestId', w.id, 'workDate', w.work_date::text, 'decision', w.status,
+                'compensation', w.compensation, 'ctoDays', w.cto_days,
+                'decidedByName', d.name, 'reason', w.decision_reason)
+         from work_requests w
+         join users d on d.id = w.decided_by
+        where w.id = $1 and w.status in ('approved', 'rejected')
+       returning id, recipient_id, payload
+     )
+     insert into notification_outbox (notification_id, recipient_id, idempotency_key, payload)
+     select id, recipient_id, 'work_request.decided:' || $1::text, payload from n
+     returning id`,
+    [id],
   );
   return rows.length;
 }

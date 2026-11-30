@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  countDays,
+  calendarDays,
   formatDateRange,
   formatDateTime,
   formatDayNumber,
@@ -9,19 +9,19 @@ import {
   initials,
 } from "@/lib/format";
 
-describe("countDays", () => {
+describe("calendarDays", () => {
   it("counts inclusive calendar days", () => {
-    expect(countDays("2026-12-21", "2026-12-31")).toBe(11);
-    expect(countDays("2026-11-30", "2026-11-30")).toBe(1);
+    expect(calendarDays("2026-12-21", "2026-12-31")).toBe(11);
+    expect(calendarDays("2026-11-30", "2026-11-30")).toBe(1);
   });
 
   it("is safe across DST and month boundaries", () => {
-    expect(countDays("2026-03-07", "2026-03-09")).toBe(3);
-    expect(countDays("2026-02-27", "2026-03-02")).toBe(4);
+    expect(calendarDays("2026-03-07", "2026-03-09")).toBe(3);
+    expect(calendarDays("2026-02-27", "2026-03-02")).toBe(4);
   });
 
   it("returns 0 for an inverted range", () => {
-    expect(countDays("2026-12-31", "2026-12-21")).toBe(0);
+    expect(calendarDays("2026-12-31", "2026-12-21")).toBe(0);
   });
 });
 

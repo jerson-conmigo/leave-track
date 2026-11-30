@@ -111,7 +111,7 @@ export function createPostgresAccrualStore(sql: SqlClient): AccrualStore {
                select r.user_id, r.leave_type_id, r.accrual_per_month
                  from public.policy_rates_at($1::date) r
                  join leave_types t on t.id = r.leave_type_id
-                where t.tracks_balance and r.accrual_per_month > 0
+                where t.tracks_balance and t.accrues and r.accrual_per_month > 0
              ), upserted as (
                insert into leave_balances (user_id, leave_type_id, balance, updated_at)
                select p.user_id, p.leave_type_id, p.accrual_per_month, now()
@@ -146,7 +146,7 @@ export function createPostgresAccrualStore(sql: SqlClient): AccrualStore {
                         ) order by p.user_id, p.leave_type_id), '[]'::jsonb) rates
                    from public.policy_rates_at($2::date) p
                    join leave_types t on t.id = p.leave_type_id
-                  where t.tracks_balance and p.accrual_per_month > 0
+                  where t.tracks_balance and t.accrues and p.accrual_per_month > 0
                ) s
               where r.id = $1
              returning r.users_accrued, r.days_accrued::text`,

@@ -147,7 +147,7 @@ mappings for every new named constraint. Server actions mirror the routes.
 | D6  | After a decline HR may re-propose once; after a second decline HR makes a binding final decision with a reason. |
 | D7  | Resolution expiry runs daily; the deadline is also enforced on every read/response.         |
 | D8  | Response deadline configurable 1–14 days (default 3), fixed on each proposal.               |
-| D9  | **Open:** calendar vs business days (needs a holidays source). TASK-038 is Blocked on it.   |
+| D9  | **Decided (TASK-038):** business days — Mon–Fri minus HR-maintained Philippine national and company holidays (one region); stored per request at submission; pre-D9 requests keep calendar counts; 90-day maximum stays calendar. ADR-LeaveTrack-E008. |
 | D10 | Maximum request length 90 days; past start dates only for Sick, at most 30 days back (built: TASK-027). |
 | D11 | Employees may cancel approved leave before its start date; the manager is notified.         |
 | D12 | In-app notifications first; email through a provider REST API (Resend), no SDK.             |
@@ -169,6 +169,8 @@ mappings for every new named constraint. Server actions mirror the routes.
 
 ### Open Questions (updated)
 
-- D9 (calendar vs business days) — blocks TASK-038.
+- D9 — decided (business days, ADR-LeaveTrack-E008). TASK-038 Phase B built Holiday / Rest Day
+  Work Requests (CTO and cash, ADR-LeaveTrack-E009); its defaults D-1…D-9 await HR/payroll
+  confirmation.
 - The v1.0 question on mid-year policy changes is answered by `leave_policy_versions` (TASK-039,
   built): effective-dated, append-only, and resolved per month by accrual and every reader.

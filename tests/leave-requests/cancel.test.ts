@@ -25,6 +25,8 @@ import type { CancelStore, DecideStore, SubmitStore } from "@/lib/leave-requests
 import { submitLeaveRequest } from "@/lib/leave-requests/submit";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
 import { daysFromToday as d } from "../support/dates";
+import { calendarDays } from "@/lib/format";
+import { isWeekend } from "@/lib/calendar/business-days";
 
 /**
  * TASK-028 (US-16 AC3–AC4, BR-13) — withdraw a pending request / cancel approved leave, on BOTH
@@ -109,8 +111,10 @@ async function postgres(): Promise<Backend> {
     },
     async legacyApproved(u, t, start, end, days) {
       const [r] = await q<{ id: string }>(
-        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, status, decided_by, decided_at)
-         values ($1, $2, $3, $4, 'legacy', 'approved', $5, now()) returning id`,
+        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, status,
+                                     decided_by, decided_at, days, day_count_rule)
+         values ($1, $2, $3, $4, 'legacy', 'approved', $5, now(), $4::date - $3::date + 1,
+                 'calendar') returning id`,
         [u, t, start, end, ben],
       );
       await db.query(
@@ -166,6 +170,8 @@ async function memory(): Promise<Backend> {
         decisionReason: null,
         isDeleted: false,
         createdAt: now,
+        days: calendarDays(start, end), // TASK-038: a pre-D9 request (calendar count)
+        dayCountRule: "calendar",
       });
       const bal = mockDb.leaveBalances.find((x) => x.userId === u && x.leaveTypeId === t)!;
       bal.balance -= days;
@@ -200,12 +206,22 @@ describe.each<[string, () => Promise<Backend>]>([
   beforeEach(async () => {
     b = await make();
   });
-  const submit = (userId: string, type: string, start: number, end: number) =>
-    submitLeaveRequest(
+  // TASK-038: a single FUTURE day moves to the next weekday (a weekend has no working day);
+  // ranges are kept as written (every range used here spans a working day).
+  const submit = (userId: string, type: string, start: number, end: number) => {
+    let shift = 0;
+    while (start === end && start > 0 && isWeekend(d(start + shift))) shift++;
+    return submitLeaveRequest(
       { userId },
-      { leaveTypeId: type, startDate: d(start), endDate: d(end), reason: "Family visit" },
+      {
+        leaveTypeId: type,
+        startDate: d(start + shift),
+        endDate: d(end + shift),
+        reason: "Family visit",
+      },
       { store: b.submitStore, notifier },
     );
+  };
   const approve = (id: string, actor = ben) =>
     decideLeaveRequest(
       { userId: actor, role: ROLE[actor] },
@@ -285,7 +301,8 @@ describe.each<[string, () => Promise<Backend>]>([
   });
 
   it("AC3: started (today) or past approved leave can't be cancelled (409); rejected or cancelled neither", async () => {
-    const { request: today } = await submit(ana, Vacation, 0, 0);
+    // TASK-038: 3-day windows always contain a working day, whatever weekday the suite runs on.
+    const { request: today } = await submit(ana, Vacation, 0, 2);
     await approve(today.id);
     const views = await b.repo.listMyRequests(ana);
     expect(views.find((r) => r.id === today.id)?.cancellable).toBe(false); // started: no button
@@ -294,12 +311,12 @@ describe.each<[string, () => Promise<Backend>]>([
       status: 409,
       message: "Leave that has already started can't be cancelled.",
     });
-    const { request: past } = await submit(ana, Sick, -5, -5);
+    const { request: past } = await submit(ana, Sick, -5, -3);
     await approve(past.id);
     await expect(cancel(past.id)).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await b.status(today.id)).toBe("approved");
 
-    const { request: rej } = await submit(ana, Vacation, 80, 80);
+    const { request: rej } = await submit(ana, Vacation, 80, 82);
     await decideLeaveRequest(
       { userId: ben, role: "manager" },
       rej.id,
@@ -327,7 +344,7 @@ describe.each<[string, () => Promise<Backend>]>([
   });
 
   it("AC4: 'not yours' wins over 'started' (never reveal another person's request state)", async () => {
-    const { request } = await submit(ana, Vacation, 0, 0);
+    const { request } = await submit(ana, Vacation, 0, 2);
     await approve(request.id);
     await expect(cancel(request.id, jordan)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });

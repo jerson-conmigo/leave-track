@@ -17,9 +17,10 @@ import {
   type ResolutionEventAction,
 } from "@/lib/resolutions/types";
 import { toMemoryResolutionView, toResolutionEventView } from "@/lib/resolutions/views";
-import { countDays } from "@/lib/format";
+
 import { currentPeriod } from "@/lib/accrual/periods";
 import { ratesAt } from "@/lib/policies/rates";
+import type { WorkRequest, WorkRequestView } from "@/lib/work-requests/types";
 
 // Same array instances as mockDb, so in-memory writes are visible to every read.
 const { auditLog, leaveBalances, leavePolicyVersions, leaveRequests, leaveTypes, users } = mockDb;
@@ -59,6 +60,30 @@ function toView(r: LeaveRequest): LeaveRequestView {
 
 const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) =>
   b.createdAt.localeCompare(a.createdAt);
+
+/** TASK-038 Phase B — work request read model (mirrors listWorkRequests in SQL). */
+function workRequestViews(keep: (w: WorkRequest) => boolean): WorkRequestView[] {
+  return mockDb.workRequests
+    .filter(keep)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+    .map((w) => {
+      const p = mockDb.payrollRecords.find((x) => x.workRequestId === w.id);
+      return {
+        ...w,
+        employeeName: userName(w.userId) ?? "Unknown",
+        decidedByName: userName(w.decidedBy),
+        payroll: p
+          ? {
+              id: p.id,
+              status: p.status,
+              processedAt: p.processedAt,
+              processedByName: userName(p.processedBy),
+              payrollReference: p.payrollReference,
+            }
+          : null,
+      };
+    });
+}
 
 /** In-memory implementation of LeaveRepository over fixtures.ts. Read-only. */
 export const mockRepository: LeaveRepository = {
@@ -145,7 +170,7 @@ export const mockRepository: LeaveRepository = {
         leaveType: typeOf(request.leaveTypeId).name,
         startDate: request.startDate,
         endDate: request.endDate,
-        days: countDays(request.startDate, request.endDate),
+        days: request.days, // TASK-038: stored at submission
         action: entry.action,
         actorName: userName(entry.actorId) ?? "Unknown",
         occurredAt: entry.occurredAt,
@@ -228,6 +253,55 @@ export const mockRepository: LeaveRepository = {
       }));
   },
 
+  // TASK-038 Phase B — mirrors the SQL scoping (own / can_decide / all), newest first.
+  async listMyWorkRequests(userId) {
+    return workRequestViews((w) => w.userId === userId);
+  },
+  async listTeamWorkRequests(approverId, opts) {
+    return workRequestViews(
+      (w) =>
+        canDecide(users, approverId, w.userId) &&
+        (opts?.status !== "pending" || w.status === "pending"),
+    );
+  },
+  async listAllWorkRequests() {
+    return workRequestViews(() => true);
+  },
+  async listWorkRequestEvents(workRequestId) {
+    return (
+      mockDb.workRequestEvents
+        .filter((e) => e.workRequestId === workRequestId)
+        // Stable sort: events in the same millisecond keep their write order (separate
+        // transactions in Postgres always differ in occurred_at).
+        .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
+        .map((e) => ({ ...e, actorName: userName(e.actorId) }))
+    );
+  },
+  async listPayrollRecords() {
+    return [...mockDb.payrollRecords]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+      .map((p) => ({
+        ...p,
+        employeeName: userName(p.userId) ?? "Unknown",
+        processedByName: userName(p.processedBy),
+      }));
+  },
+
+  async listHolidays() {
+    return [...mockDb.holidays]
+      .sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          a.createdAt.localeCompare(b.createdAt) ||
+          a.id.localeCompare(b.id),
+      )
+      .map((h) => ({
+        ...h,
+        createdByName: userName(h.createdBy),
+        removedByName: userName(h.removedBy),
+      }));
+  },
+
   async getPolicyCalendar(now = new Date()) {
     const period = currentPeriod(now);
     return {
@@ -271,29 +345,35 @@ export const mockRepository: LeaveRepository = {
 
   // TASK-032: mirrors the SQL (tracked, balance < 0, no open resolution).
   async listResolutionQueue() {
-    return mockDb.leaveBalances
-      .filter((b) => b.balance < 0 && typeOf(b.leaveTypeId).tracksBalance)
-      .filter(
-        (b) =>
-          !mockDb.balanceResolutions.some(
-            (r) =>
-              r.userId === b.userId &&
-              r.leaveTypeId === b.leaveTypeId &&
-              (OPEN_RESOLUTION_STATUSES as readonly string[]).includes(r.status),
-          ),
-      )
-      .map((b) => ({
-        userId: b.userId,
-        userName: userName(b.userId) ?? "Unknown",
-        leaveTypeId: b.leaveTypeId,
-        leaveType: typeOf(b.leaveTypeId).name,
-        balance: b.balance,
-        deficit: -b.balance,
-        accrualPerMonth:
-          ratesNow().find((p) => p.userId === b.userId && p.leaveTypeId === b.leaveTypeId)
-            ?.accrualPerMonth ?? 0,
-      }))
-      .sort((a, b) => a.balance - b.balance || a.userName.localeCompare(b.userName));
+    return (
+      mockDb.leaveBalances
+        // TASK-038 (D-6): CTO (non-accruing) balances are never resolved.
+        .filter(
+          (b) =>
+            b.balance < 0 && typeOf(b.leaveTypeId).tracksBalance && typeOf(b.leaveTypeId).accrues,
+        )
+        .filter(
+          (b) =>
+            !mockDb.balanceResolutions.some(
+              (r) =>
+                r.userId === b.userId &&
+                r.leaveTypeId === b.leaveTypeId &&
+                (OPEN_RESOLUTION_STATUSES as readonly string[]).includes(r.status),
+            ),
+        )
+        .map((b) => ({
+          userId: b.userId,
+          userName: userName(b.userId) ?? "Unknown",
+          leaveTypeId: b.leaveTypeId,
+          leaveType: typeOf(b.leaveTypeId).name,
+          balance: b.balance,
+          deficit: -b.balance,
+          accrualPerMonth:
+            ratesNow().find((p) => p.userId === b.userId && p.leaveTypeId === b.leaveTypeId)
+              ?.accrualPerMonth ?? 0,
+        }))
+        .sort((a, b) => a.balance - b.balance || a.userName.localeCompare(b.userName))
+    );
   },
 
   async listResolutions(group) {

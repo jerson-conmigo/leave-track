@@ -1,6 +1,6 @@
 import { daysBefore, todayUtc } from "@/lib/data/dates";
 import { appendLedger, atomically, mockDb } from "@/lib/data/mock/store";
-import { countDays } from "@/lib/format";
+import { calendarDays } from "@/lib/format";
 import { MAX_REQUEST_DAYS } from "@/lib/validation/leave-request";
 import type { LeaveRequest } from "@/lib/data/types";
 import { canDecide, hasApprover } from "@/lib/leave-requests/approver";
@@ -71,7 +71,7 @@ export const memorySubmitStore: SubmitStore = {
             r.status === "pending" &&
             !r.isDeleted,
         )
-        .map((r) => ({ startDate: r.startDate, endDate: r.endDate })),
+        .map((r) => ({ days: r.days })),
     };
   },
 
@@ -79,12 +79,19 @@ export const memorySubmitStore: SubmitStore = {
     return overlaps(userId, startDate, endDate);
   },
 
+  async getHolidayDates(startDate, endDate) {
+    return mockDb.holidays
+      .filter((h) => h.removedAt === null && h.date >= startDate && h.date <= endDate)
+      .map((h) => h.date)
+      .sort();
+  },
+
   async insertRequestWithAudit(input) {
     // TASK-026 AC3: nothing is written when nobody may decide the request (mirrors SQL).
     if (!hasApprover(mockDb.users, input.userId)) return null;
     // TASK-027: the database's backstops, mirrored (same SQLSTATE + constraint name, so
     // lib/db/errors.ts toAppError maps them exactly like Postgres errors).
-    if (countDays(input.startDate, input.endDate) > MAX_REQUEST_DAYS) {
+    if (calendarDays(input.startDate, input.endDate) > MAX_REQUEST_DAYS) {
       throw dbError("23514", "leave_requests_max_length");
     }
     const type = mockDb.leaveTypes.find((t) => t.id === input.leaveTypeId);
@@ -127,7 +134,7 @@ export const memorySubmitStore: SubmitStore = {
  * checks, so the update, decrement and audit row land together or not at all.
  */
 export const memoryDecideStore: DecideStore = {
-  async decideWithAudit({ requestId, actorId, decision, reason, daysFor }) {
+  async decideWithAudit({ requestId, actorId, decision, reason }) {
     const request = mockDb.leaveRequests.find((r) => r.id === requestId);
     if (!request || request.isDeleted) return { ok: false, reason: "not_found" };
     if (request.userId === actorId) return { ok: false, reason: "own_request" };
@@ -149,7 +156,7 @@ export const memoryDecideStore: DecideStore = {
     const actor = mockDb.users.find((u) => u.id === actorId)!;
     const status = decision === "approve" ? "approved" : "rejected";
     const now = new Date().toISOString();
-    const days = daysFor(request.startDate, request.endDate);
+    const days = request.days; // TASK-038: stored at submission, never recounted
 
     // One all-or-nothing section: status, balance + ledger, audit row and the notification.
     const balanceAfter = atomically((): number | null => {
@@ -219,7 +226,7 @@ export const memoryDecideStore: DecideStore = {
  * (parity-tested), all-or-nothing via `atomically`.
  */
 export const memoryCancelStore: CancelStore = {
-  async cancelWithAudit({ requestId, actorId, today, daysFor }) {
+  async cancelWithAudit({ requestId, actorId, today }) {
     const request = mockDb.leaveRequests.find((r) => r.id === requestId);
     if (!request || request.isDeleted) return { ok: false, reason: "not_found" };
     if (request.userId !== actorId) return { ok: false, reason: "not_yours" };
@@ -242,7 +249,7 @@ export const memoryCancelStore: CancelStore = {
       let restored: number | null = null;
       if (wasApproved && leaveType.tracksBalance) {
         const approval = mockDb.balanceLedger.find((e) => e.sourceKey === `approval:${request.id}`);
-        const credit = approval ? -approval.delta : daysFor(request.startDate, request.endDate);
+        const credit = approval ? -approval.delta : request.days;
         let bal = mockDb.leaveBalances.find(
           (b) => b.userId === request.userId && b.leaveTypeId === request.leaveTypeId,
         );

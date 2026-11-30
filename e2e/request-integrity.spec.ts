@@ -61,7 +61,8 @@ test("an overlapping request is refused in the form with a clear message (AC1)",
 test("more than 90 days is refused before submitting (AC3)", async ({ context, page }) => {
   await signInAs(context, "employee", USERS.ana);
   await fillForm(page, /Unpaid/, daysFromToday(70), daysFromToday(70 + 90));
-  await expect(page.getByText("91 days requested")).toBeVisible();
+  // TASK-038: the preview counts working days; the 90-day maximum is calendar-based.
+  await expect(page.getByText(/days requested \(working days/)).toBeVisible();
   await submit(page);
   await expect(page.getByText("A request can be at most 90 days.")).toBeVisible();
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
@@ -76,7 +77,8 @@ test("a Vacation starting yesterday is refused by the server (AC3)", async ({ co
 
 test("Sick leave starting 30 days ago is accepted (AC4)", async ({ context, page }) => {
   await signInAs(context, "employee", USERS.jordan);
-  await fillForm(page, /Sick/, daysFromToday(-30), daysFromToday(-29));
+  // TASK-038: a 3-day window always contains a working day, whatever weekday it is today.
+  await fillForm(page, /Sick/, daysFromToday(-30), daysFromToday(-28));
   await submit(page);
   await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent for approval");
 });

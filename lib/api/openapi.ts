@@ -3,6 +3,12 @@ import {
   AccrualResultSchema,
   NudgeResultSchema,
   PolicyVersionSchema,
+  HolidayListSchema,
+  PayrollRecordResultSchema,
+  WorkRequestDecisionResultSchema,
+  WorkRequestListSchema,
+  WorkRequestResultSchema,
+  HolidayResultSchema,
   SchedulePolicyResultSchema,
   WithdrawPolicyResultSchema,
   ResolutionExpiryResultSchema,
@@ -34,6 +40,12 @@ import {
   ReproposeResolutionSchema,
 } from "@/lib/resolutions/validation";
 import { SchedulePolicySchema } from "@/lib/policies/validation";
+import { AddHolidaySchema } from "@/lib/holidays/validation";
+import {
+  DecideWorkRequestSchema,
+  ProcessPayrollSchema,
+  SubmitWorkRequestSchema,
+} from "@/lib/work-requests/validation";
 import pkg from "../../package.json";
 
 /**
@@ -66,6 +78,12 @@ const COMPONENTS = {
   ResolutionExpiryResult: ResolutionExpiryResultSchema,
   NudgeResult: NudgeResultSchema,
   PolicyVersion: PolicyVersionSchema,
+  HolidayResult: HolidayResultSchema,
+  WorkRequestResult: WorkRequestResultSchema,
+  WorkRequestDecisionResult: WorkRequestDecisionResultSchema,
+  WorkRequestList: WorkRequestListSchema,
+  PayrollRecordResult: PayrollRecordResultSchema,
+  HolidayList: HolidayListSchema,
   SchedulePolicyResult: SchedulePolicyResultSchema,
   WithdrawPolicyResult: WithdrawPolicyResultSchema,
   SessionTiming: SessionTimingSchema,
@@ -323,6 +341,191 @@ export function buildOpenApiDocument() {
             ...errors([400, 401, 403, 404, 409, 500], {
               403: "FORBIDDEN — not an HR Admin, or your own balance.",
               409: "CONFLICT — an open resolution already exists, or the balance is no longer below zero.",
+            }),
+          },
+        },
+      },
+      "/api/holidays": {
+        get: {
+          tags: ["Holidays"],
+          operationId: "listHolidays",
+          summary: "The holiday calendar",
+          description:
+            "Every signed-in user. Leave is counted in business days (TASK-038): Monday to " +
+            "Friday, minus the live holidays listed here (one region). Removed holidays are " +
+            "included, marked with `removedAt`.",
+          security: COOKIE,
+          responses: {
+            ...success(200, "The calendar, by date.", ref("HolidayList")),
+            ...errors([401, 500]),
+          },
+        },
+        post: {
+          tags: ["Holidays"],
+          operationId: "addHoliday",
+          summary: "Add a national or company holiday",
+          description:
+            "HR Admins only. National holidays come from the year's official proclamation " +
+            "(`regular` or `special_non_working`); `company` for the company's own. One holiday " +
+            "per date. Affects requests submitted from now on only — every existing request " +
+            "keeps the day count stored at its submission.",
+          security: COOKIE,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(AddHolidaySchema) } },
+          },
+          responses: {
+            ...success(201, "Added.", ref("HolidayResult")),
+            ...errors([400, 401, 403, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin.",
+              409: "CONFLICT — there's already a holiday on that date.",
+            }),
+          },
+        },
+      },
+      "/api/holidays/{id}/remove": {
+        post: {
+          tags: ["Holidays"],
+          operationId: "removeHoliday",
+          summary: "Remove a holiday before its date",
+          description:
+            "HR Admins only, and only before the holiday's date. It stays listed as removed; " +
+            "requests already submitted keep their stored day counts.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Holiday id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Removed.", ref("HolidayResult")),
+            ...errors([401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin.",
+              409: "CONFLICT — it has already started or passed, or was already removed.",
+            }),
+          },
+        },
+      },
+      "/api/work-requests": {
+        get: {
+          tags: ["Work requests"],
+          operationId: "listMyWorkRequests",
+          summary: "Your holiday / rest day work requests",
+          description: "The signed-in employee's own requests, newest first.",
+          security: COOKIE,
+          responses: {
+            ...success(200, "Your work requests.", ref("WorkRequestList")),
+            ...errors([401, 500]),
+          },
+        },
+        post: {
+          tags: ["Work requests"],
+          operationId: "submitWorkRequest",
+          summary: "Ask for CTO or cash for weekend / rest day / holiday work",
+          description:
+            "The day type (rest day, regular / special non-working / company holiday, or a rest " +
+            "day that is also a holiday) is derived by the server from the weekday and the " +
+            "holiday calendar — never sent. An ordinary working day, a future date or one more " +
+            "than 60 days ago is refused. One pending or approved request per date. No pay is " +
+            "calculated: HR/payroll decide the treatment.",
+          security: COOKIE,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(SubmitWorkRequestSchema) } },
+          },
+          responses: {
+            ...success(201, "Submitted.", ref("WorkRequestResult")),
+            ...errors([400, 401, 409, 500], {
+              409: "CONFLICT — a live request for that date, or no approver assigned.",
+            }),
+          },
+        },
+      },
+      "/api/work-requests/{id}/decision": {
+        post: {
+          tags: ["Work requests"],
+          operationId: "decideWorkRequest",
+          summary: "Approve or reject a work request",
+          description:
+            "Whoever may decide the employee's requests (the same rule as leave approvals), " +
+            "never the employee. CTO approval credits the CTO balance once (hours ÷ the HR " +
+            "setting `cto_hours_per_day`); cash approval creates one payroll record.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Work request id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(DecideWorkRequestSchema) } },
+          },
+          responses: {
+            ...success(200, "Decided.", ref("WorkRequestDecisionResult")),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — your own request.",
+              409: "CONFLICT — already decided, or the CTO setting is missing.",
+            }),
+          },
+        },
+      },
+      "/api/work-requests/{id}/cancel": {
+        post: {
+          tags: ["Work requests"],
+          operationId: "cancelWorkRequest",
+          summary: "Withdraw your pending work request",
+          description: "Only the employee, only while pending. Nothing is credited or recorded.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Work request id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Withdrawn.", ref("WorkRequestResult")),
+            ...errors([401, 403, 404, 409, 500], { 409: "CONFLICT — no longer pending." }),
+          },
+        },
+      },
+      "/api/payroll-records/{id}/processed": {
+        post: {
+          tags: ["Work requests"],
+          operationId: "processPayrollRecord",
+          summary: "Mark a cash compensation record processed",
+          description:
+            "HR Admins only, never their own record, once. Optional payroll reference. Nothing " +
+            "is calculated or paid by LeaveTrack.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Payroll record id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          requestBody: {
+            required: false,
+            content: { "application/json": { schema: input(ProcessPayrollSchema) } },
+          },
+          responses: {
+            ...success(200, "Processed.", ref("PayrollRecordResult")),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or your own record.",
+              409: "CONFLICT — already processed.",
             }),
           },
         },

@@ -7,6 +7,11 @@ import type {
   ResolutionView,
 } from "@/lib/resolutions/types";
 import type { Notification } from "@/lib/notifications/types";
+import type {
+  PayrollRecordView,
+  WorkRequestEventView,
+  WorkRequestView,
+} from "@/lib/work-requests/types";
 import { getSql } from "@/lib/db/postgres";
 import { logger } from "@/lib/logger";
 import { mockRepository } from "@/lib/data/mock/repository";
@@ -17,6 +22,7 @@ import type {
   AuditHistoryFilter,
   BalanceSummary,
   EmployeeAuditHistory,
+  HolidayView,
   LeaveRequestView,
   LeaveType,
   OrgStats,
@@ -65,6 +71,24 @@ export interface LeaveRepository {
   listPolicyVersions(userId: string, leaveTypeId: string): Promise<PolicyVersionView[]>;
   /** TASK-039: the current UTC month and whether it has been accrued (no changes into it). */
   getPolicyCalendar(now?: Date): Promise<PolicyCalendar>;
+  /**
+   * TASK-038: the holiday calendar (live and removed), by date. Every signed-in user may read it
+   * (the request form's preview); only HR Admins change it (lib/holidays).
+   */
+  listHolidays(): Promise<HolidayView[]>;
+  /** TASK-038 Phase B: the employee's OWN work requests, newest first (scoped in SQL). */
+  listMyWorkRequests(userId: string): Promise<WorkRequestView[]>;
+  /** TASK-038 Phase B: work requests the approver may decide (public.can_decide), newest first. */
+  listTeamWorkRequests(
+    approverId: string,
+    opts?: { status?: "pending" },
+  ): Promise<WorkRequestView[]>;
+  /** TASK-038 Phase B (HR only): every work request, newest first. */
+  listAllWorkRequests(): Promise<WorkRequestView[]>;
+  /** TASK-038 Phase B: one work request's append-only history, oldest first. */
+  listWorkRequestEvents(workRequestId: string): Promise<WorkRequestEventView[]>;
+  /** TASK-038 Phase B (HR only): cash compensation records, newest first. */
+  listPayrollRecords(): Promise<PayrollRecordView[]>;
   /** `now` defines "this month" (UTC); injectable for tests. */
   getOrgStats(now?: Date): Promise<OrgStats>;
   /**

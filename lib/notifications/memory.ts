@@ -1,5 +1,4 @@
 import { mockDb } from "@/lib/data/mock/store";
-import { countDays } from "@/lib/format";
 import { canDecide } from "@/lib/leave-requests/approver";
 import {
   cancelledKey,
@@ -58,7 +57,7 @@ export function writeRequestSubmittedMemory(requestId: string, now: string): num
           leaveType: type.name,
           startDate: r.startDate,
           endDate: r.endDate,
-          days: countDays(r.startDate, r.endDate),
+          days: r.days,
         },
         readAt: null,
         createdAt: now,
@@ -86,7 +85,7 @@ export function writeRequestDecidedMemory(requestId: string, now: string): numbe
         leaveType: type.name,
         startDate: r.startDate,
         endDate: r.endDate,
-        days: countDays(r.startDate, r.endDate),
+        days: r.days,
         decidedByName: decider.name,
         reason: r.decisionReason,
       },
@@ -121,7 +120,7 @@ export function writeRequestCancelledMemory(
           leaveType: type.name,
           startDate: r.startDate,
           endDate: r.endDate,
-          days: countDays(r.startDate, r.endDate),
+          days: r.days,
           wasApproved,
         },
         readAt: null,
@@ -247,4 +246,59 @@ export function writeResolutionResponseMemory(
     }
   }
   return recipients.length;
+}
+
+/** TASK-038 Phase B — mirrors writeWorkRequestSubmitted (canDecide = SQL can_decide). */
+export function writeWorkRequestSubmittedMemory(id: string, now: string): number {
+  const w = mockDb.workRequests.find((x) => x.id === id)!;
+  const requester = mockDb.users.find((u) => u.id === w.userId)!;
+  const recipients = mockDb.users.filter((a) => canDecide(mockDb.users, a.id, w.userId));
+  for (const a of recipients) {
+    append(
+      {
+        id: crypto.randomUUID(),
+        recipientId: a.id,
+        type: "work_request.submitted",
+        payload: {
+          workRequestId: w.id,
+          requesterId: requester.id,
+          requesterName: requester.name,
+          workDate: w.workDate,
+          classification: w.classification,
+          hours: w.hours,
+          compensation: w.compensation,
+        },
+        readAt: null,
+        createdAt: now,
+      },
+      `work_request.submitted:${w.id}:${a.id}`,
+    );
+  }
+  return recipients.length;
+}
+
+/** TASK-038 Phase B — mirrors writeWorkRequestDecided. */
+export function writeWorkRequestDecidedMemory(id: string, now: string): number {
+  const w = mockDb.workRequests.find((x) => x.id === id)!;
+  if (w.status !== "approved" && w.status !== "rejected") return 0;
+  append(
+    {
+      id: crypto.randomUUID(),
+      recipientId: w.userId,
+      type: "work_request.decided",
+      payload: {
+        workRequestId: w.id,
+        workDate: w.workDate,
+        decision: w.status,
+        compensation: w.compensation,
+        ctoDays: w.ctoDays,
+        decidedByName: mockDb.users.find((u) => u.id === w.decidedBy)!.name,
+        reason: w.decisionReason,
+      },
+      readAt: null,
+      createdAt: now,
+    },
+    `work_request.decided:${w.id}`,
+  );
+  return 1;
 }

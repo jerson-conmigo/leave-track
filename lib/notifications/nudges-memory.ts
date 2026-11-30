@@ -1,5 +1,4 @@
 import { mockDb } from "@/lib/data/mock/store";
-import { countDays } from "@/lib/format";
 import { canDecide } from "@/lib/leave-requests/approver";
 import {
   ACCRUAL_DUE_BY_DAY,
@@ -55,7 +54,7 @@ export const memoryNudgeStore: NudgeStore = {
               leaveType: type.name,
               startDate: r.startDate,
               endDate: r.endDate,
-              days: countDays(r.startDate, r.endDate),
+              days: r.days,
               pendingDays: Math.floor((now.getTime() - Date.parse(r.createdAt)) / DAY_MS),
             },
             readAt: null,

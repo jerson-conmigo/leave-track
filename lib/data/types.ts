@@ -13,7 +13,8 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const AUDIT_ACTIONS = ["submitted", "approved", "rejected", "cancelled"] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export const LEAVE_TYPE_NAMES = ["Vacation", "Sick", "Unpaid"] as const;
+/** TASK-038 Phase B: "CTO" — compensatory time off, credited only by approved work requests. */
+export const LEAVE_TYPE_NAMES = ["Vacation", "Sick", "Unpaid", "CTO"] as const;
 export type LeaveTypeName = (typeof LEAVE_TYPE_NAMES)[number];
 
 /* ── Table rows ─────────────────────────────────────────────────────────── */
@@ -32,6 +33,11 @@ export type LeaveType = {
   tracksBalance: boolean;
   /** TASK-027: how many days before today a request of this type may start (Sick 30, others 0). */
   maxBackdateDays: number;
+  /**
+   * TASK-038 Phase B: false = never accrues (no policy, no monthly accrual) — CTO, whose balance
+   * comes only from approved work requests. Logic keys on this attribute, never on the name.
+   */
+  accrues: boolean;
 };
 
 /**
@@ -75,7 +81,31 @@ export type LeaveRequest = {
   createdAt: string;
   /** TASK-028: set when the requester withdrew or cancelled it. */
   cancelledAt?: string | null;
+  /**
+   * TASK-038: the day count FIXED at submission — business days for new requests, the calendar
+   * span for requests that existed before D9 (backfilled). Never recalculated; every reader
+   * (balances, approval delta, notifications, audit) uses it.
+   */
+  days: number;
+  dayCountRule: DayCountRule;
 };
+
+export type DayCountRule = "calendar" | "business";
+
+/** TASK-038 — one entry of the holiday calendar (HR-managed; one region). */
+export const HOLIDAY_KINDS = ["regular", "special_non_working", "company"] as const;
+export type HolidayKind = (typeof HOLIDAY_KINDS)[number];
+export type Holiday = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  name: string;
+  kind: HolidayKind;
+  createdBy: string | null; // null = seeded sample
+  createdAt: string;
+  removedAt: string | null;
+  removedBy: string | null;
+};
+export type HolidayView = Holiday & { createdByName: string | null; removedByName: string | null };
 
 export type AuditLogEntry = {
   id: string;
@@ -93,6 +123,7 @@ export const LEDGER_SOURCES = [
   "cancellation",
   "recovery",
   "conversion",
+  "compensation", // TASK-038 Phase B: a CTO credit from an approved work request
 ] as const;
 export type LedgerSource = (typeof LEDGER_SOURCES)[number];
 

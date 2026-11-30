@@ -13,6 +13,7 @@ import type { LeaveRepository } from "@/lib/data/repositories";
 import {
   AUDIT_LOG_LIMIT,
   type AuditAction,
+  type HolidayKind,
   type LeaveType,
   type LeaveTypeName,
   type RequestStatus,
@@ -21,7 +22,19 @@ import {
 } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
 import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
-import { countDays } from "@/lib/format";
+import {
+  PAYROLL_COLUMNS,
+  type PayrollRow,
+  toPayrollRecord,
+  toWorkRequest,
+  WORK_REQUEST_COLUMNS,
+  type WorkRequestRow,
+} from "@/lib/work-requests/postgres-store";
+import type {
+  PayrollRecord,
+  WorkRequestEventView,
+  WorkRequestView,
+} from "@/lib/work-requests/types";
 
 type UserRow = { id: string; name: string; email: string; role: Role; manager_id: string | null };
 const USER_COLUMNS = `id, name, email, role::text, manager_id`;
@@ -47,15 +60,58 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       name: LeaveTypeName;
       tracks_balance: boolean;
       max_backdate_days: number;
+      accrues: boolean;
     }>(
-      `select id, name, tracks_balance, max_backdate_days from leave_types
-       order by array_position(array['Vacation', 'Sick', 'Unpaid'], name), name`,
+      `select id, name, tracks_balance, max_backdate_days, accrues from leave_types
+       order by array_position(array['Vacation', 'Sick', 'Unpaid', 'CTO'], name), name`,
     );
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
       tracksBalance: r.tracks_balance,
       maxBackdateDays: r.max_backdate_days,
+      accrues: r.accrues,
+    }));
+  }
+
+  /** TASK-038 Phase B — work requests matching `where` (parameterised), newest first. */
+  async function listWorkRequests(where: string, params: unknown[]): Promise<WorkRequestView[]> {
+    const rows = await sql.query<
+      WorkRequestRow & {
+        employee_name: string;
+        decided_by_name: string | null;
+        payroll_id: string | null;
+        payroll_status: PayrollRecord["status"] | null;
+        payroll_processed_at: unknown;
+        payroll_processed_by_name: string | null;
+        payroll_reference: string | null;
+      }
+    >(
+      `select ${WORK_REQUEST_COLUMNS}, u.name employee_name, d.name decided_by_name,
+              p.id payroll_id, p.status payroll_status, p.processed_at payroll_processed_at,
+              pb.name payroll_processed_by_name, p.payroll_reference
+         from work_requests w
+         join users u on u.id = w.user_id
+         left join users d on d.id = w.decided_by
+         left join payroll_compensation_records p on p.work_request_id = w.id
+         left join users pb on pb.id = p.processed_by
+        where ${where}
+        order by w.created_at desc, w.id`,
+      params,
+    );
+    return rows.map((r) => ({
+      ...toWorkRequest(r),
+      employeeName: r.employee_name,
+      decidedByName: r.decided_by_name,
+      payroll: r.payroll_id
+        ? {
+            id: r.payroll_id,
+            status: r.payroll_status!,
+            processedAt: r.payroll_processed_at == null ? null : toIso(r.payroll_processed_at),
+            processedByName: r.payroll_processed_by_name,
+            payrollReference: r.payroll_reference,
+          }
+        : null,
     }));
   }
 
@@ -96,8 +152,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
             where user_id = $1`,
           [userId, currentPeriod(new Date())],
         ),
-        sql.query<{ leave_type_id: string; start_date: string; end_date: string }>(
-          `select leave_type_id, start_date::text, end_date::text from leave_requests
+        sql.query<{ leave_type_id: string; start_date: string; end_date: string; days: number }>(
+          `select leave_type_id, start_date::text, end_date::text, days from leave_requests
            where user_id = $1 and status = 'pending' and not is_deleted`,
           [userId],
         ),
@@ -119,6 +175,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           leaveTypeId: p.leave_type_id,
           startDate: p.start_date,
           endDate: p.end_date,
+          days: p.days,
         })),
         lastAccrualAt: accrual?.ran_at == null ? null : toIso(accrual.ran_at),
       });
@@ -131,6 +188,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         type_name: LeaveTypeName;
         start_date: string;
         end_date: string;
+        days: number; // TASK-038: stored at submission
         reason: string;
         status: RequestStatus;
         created_at: unknown;
@@ -138,7 +196,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         decided_by_name: string | null;
         awaiting: string | null;
       }>(
-        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.reason,
+        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
                 r.status::text, r.created_at, r.decided_at, d.name decided_by_name,
                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting
          from leave_requests r
@@ -154,6 +212,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
             id: r.id,
             startDate: r.start_date,
             endDate: r.end_date,
+            days: r.days,
             reason: r.reason,
             status: r.status,
             createdAt: toIso(r.created_at),
@@ -185,6 +244,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           tracks_balance: boolean;
           start_date: string;
           end_date: string;
+          days: number; // TASK-038: stored at submission
           reason: string;
           status: RequestStatus;
           created_at: unknown;
@@ -195,7 +255,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           awaiting: string | null;
         }>(
           `select r.id, r.user_id, r.leave_type_id, t.name type_name, t.tracks_balance,
-                  r.start_date::text, r.end_date::text, r.reason, r.status::text,
+                  r.start_date::text, r.end_date::text, r.days, r.reason, r.status::text,
                   r.created_at, r.decided_at, d.name decided_by_name,
                   u.name employee_name, u.email employee_email,
                   case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting
@@ -220,8 +280,9 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           leave_type_id: string;
           start_date: string;
           end_date: string;
+          days: number; // TASK-038: stored at submission
         }>(
-          `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text
+          `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text, r.days
            from leave_requests r
            where public.can_decide($1, r.user_id) and r.status = 'pending' and not r.is_deleted`,
           [approverId],
@@ -233,6 +294,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
             id: r.id,
             startDate: r.start_date,
             endDate: r.end_date,
+            days: r.days,
             reason: r.reason,
             status: r.status,
             createdAt: toIso(r.created_at),
@@ -258,6 +320,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
               leaveTypeId: p.leave_type_id,
               startDate: p.start_date,
               endDate: p.end_date,
+              days: p.days,
             })),
           request: { id: r.id, leaveTypeId: r.leave_type_id },
         }),
@@ -273,12 +336,13 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         type_name: LeaveTypeName;
         start_date: string;
         end_date: string;
+        days: number; // TASK-038: stored at submission
         action: AuditAction;
         actor_name: string;
         occurred_at: unknown;
       }>(
         `select a.id, r.id request_id, e.name employee_name, t.name type_name,
-                r.start_date::text, r.end_date::text, a.action::text, act.name actor_name,
+                r.start_date::text, r.end_date::text, r.days, a.action::text, act.name actor_name,
                 a.occurred_at
            from audit_log a
            join leave_requests r on r.id = a.leave_request_id
@@ -300,7 +364,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         leaveType: r.type_name,
         startDate: r.start_date,
         endDate: r.end_date,
-        days: countDays(r.start_date, r.end_date),
+        days: r.days, // TASK-038: stored at submission
         action: r.action,
         actorName: r.actor_name,
         occurredAt: toIso(r.occurred_at),
@@ -322,6 +386,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         type_name: LeaveTypeName;
         start_date: string;
         end_date: string;
+        days: number; // TASK-038: stored at submission
         reason: string;
         status: RequestStatus;
         created_at: unknown;
@@ -331,7 +396,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         decision_reason: string | null;
         awaiting: string | null;
       }>(
-        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.reason,
+        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
                 r.status::text, r.created_at, r.decided_at, r.decided_by,
                 d.name decided_by_name, r.decision_reason,
                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting
@@ -375,6 +440,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
               id: r.id,
               startDate: r.start_date,
               endDate: r.end_date,
+              days: r.days,
               reason: r.reason,
               status: r.status,
               createdAt: toIso(r.created_at),
@@ -503,6 +569,100 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       }));
     },
 
+    // TASK-038 Phase B — work requests (scoped in SQL) and payroll records.
+    async listMyWorkRequests(userId) {
+      return listWorkRequests(`w.user_id = $1`, [userId]);
+    },
+    async listTeamWorkRequests(approverId, opts) {
+      return listWorkRequests(
+        `public.can_decide($1, w.user_id)${opts?.status === "pending" ? ` and w.status = 'pending'` : ""}`,
+        [approverId],
+      );
+    },
+    async listAllWorkRequests() {
+      return listWorkRequests(`true`, []);
+    },
+    async listWorkRequestEvents(workRequestId) {
+      const rows = await sql.query<{
+        id: string;
+        work_request_id: string;
+        action: WorkRequestEventView["action"];
+        actor_id: string | null;
+        actor_name: string | null;
+        details: Record<string, unknown>;
+        reason: string | null;
+        occurred_at: unknown;
+      }>(
+        `select e.id, e.work_request_id, e.action, e.actor_id, a.name actor_name, e.details,
+                e.reason, e.occurred_at
+           from work_request_events e left join users a on a.id = e.actor_id
+          where e.work_request_id = $1
+          order by e.occurred_at, e.id`,
+        [workRequestId],
+      );
+      return rows.map((e) => ({
+        id: e.id,
+        workRequestId: e.work_request_id,
+        action: e.action,
+        actorId: e.actor_id,
+        actorName: e.actor_name,
+        details: e.details ?? {},
+        reason: e.reason,
+        occurredAt: toIso(e.occurred_at),
+      }));
+    },
+    async listPayrollRecords() {
+      const rows = await sql.query<
+        PayrollRow & { employee_name: string; processed_by_name: string | null }
+      >(
+        `select ${PAYROLL_COLUMNS}, u.name employee_name, pb.name processed_by_name
+           from payroll_compensation_records p
+           join users u on u.id = p.user_id
+           left join users pb on pb.id = p.processed_by
+          order by p.created_at desc, p.id`,
+      );
+      return rows.map((r) => ({
+        ...toPayrollRecord(r),
+        employeeName: r.employee_name,
+        processedByName: r.processed_by_name,
+      }));
+    },
+
+    // TASK-038: the holiday calendar with who added / removed each entry.
+    async listHolidays() {
+      const rows = await sql.query<{
+        id: string;
+        holiday_date: string;
+        name: string;
+        kind: HolidayKind;
+        created_by: string | null;
+        created_at: unknown;
+        removed_at: unknown;
+        removed_by: string | null;
+        created_by_name: string | null;
+        removed_by_name: string | null;
+      }>(
+        `select h.id, h.holiday_date::text, h.name, h.kind, h.created_by, h.created_at,
+                h.removed_at, h.removed_by, c.name created_by_name, r.name removed_by_name
+           from holidays h
+           left join users c on c.id = h.created_by
+           left join users r on r.id = h.removed_by
+          order by h.holiday_date, h.created_at, h.id`,
+      );
+      return rows.map((h) => ({
+        id: h.id,
+        date: h.holiday_date,
+        name: h.name,
+        kind: h.kind,
+        createdBy: h.created_by,
+        createdAt: toIso(h.created_at),
+        removedAt: h.removed_at === null ? null : toIso(h.removed_at),
+        removedBy: h.removed_by,
+        createdByName: h.created_by_name,
+        removedByName: h.removed_by_name,
+      }));
+    },
+
     async getPolicyCalendar(now = new Date()) {
       const period = currentPeriod(now);
       const [row] = await sql.query<{ accrued: boolean }>(
@@ -529,7 +689,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            join leave_types t on t.id = b.leave_type_id
            left join public.policy_rates_at($1::date) p
              on p.user_id = b.user_id and p.leave_type_id = b.leave_type_id
-          where t.tracks_balance and b.balance < 0
+          where t.tracks_balance and t.accrues and b.balance < 0 -- TASK-038: never CTO (D-6)
             and not exists (select 1 from balance_resolutions r
                              where r.user_id = b.user_id and r.leave_type_id = b.leave_type_id
                                and r.status in ('proposed', 'declined'))

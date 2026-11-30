@@ -28,6 +28,7 @@ export const memoryPolicyStore: PolicyStore = {
     const type = mockDb.leaveTypes.find((t) => t.id === input.leaveTypeId);
     if (!user || !type) return { ok: false, reason: "not_found" };
     if (!type.tracksBalance) return { ok: false, reason: "untracked" };
+    if (!type.accrues) return { ok: false, reason: "not_accruing" }; // TASK-038 CTO
     if (
       mockDb.leavePolicyVersions.some(
         (v) =>

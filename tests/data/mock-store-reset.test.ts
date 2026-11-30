@@ -17,6 +17,8 @@ describe("resetMockDb", () => {
       startDate: future("2027-03-01"),
       endDate: future("2027-03-02"),
       reason: "Leak?",
+      days: 2,
+      dayCountRule: "business",
     });
     mockDb.leaveBalances[0]!.balance = -99;
     expect(await mockRepository.listMyRequests(USER_IDS.ana)).toHaveLength(fresh.length + 1);

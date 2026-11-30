@@ -18,6 +18,9 @@ export const NOTIFICATION_TYPES = [
   "request.reminder",
   "resolution.reminder",
   "accrual.missed",
+  // TASK-038 Phase B: holiday / rest day work requests
+  "work_request.submitted",
+  "work_request.decided",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -67,7 +70,31 @@ export type Notification =
   | NotificationBase<"resolution.expired", ResolutionExpiredPayload>
   | NotificationBase<"request.reminder", RequestReminderPayload>
   | NotificationBase<"resolution.reminder", ResolutionReminderPayload>
-  | NotificationBase<"accrual.missed", AccrualMissedPayload>;
+  | NotificationBase<"accrual.missed", AccrualMissedPayload>
+  | NotificationBase<"work_request.submitted", WorkRequestSubmittedPayload>
+  | NotificationBase<"work_request.decided", WorkRequestDecidedPayload>;
+
+/** TASK-038 Phase B — to whoever may decide it: an employee asks for holiday/rest-day work pay. */
+export type WorkRequestSubmittedPayload = {
+  workRequestId: string;
+  requesterId: string;
+  requesterName: string;
+  workDate: string;
+  classification: string; // WorkClassification
+  hours: number;
+  compensation: "cto" | "cash";
+};
+
+/** TASK-038 Phase B — to the employee: their work request was decided. */
+export type WorkRequestDecidedPayload = {
+  workRequestId: string;
+  workDate: string;
+  decision: "approved" | "rejected";
+  compensation: "cto" | "cash";
+  ctoDays: number | null;
+  decidedByName: string;
+  reason: string | null;
+};
 
 /** TASK-037 — to the CURRENT approver(s): a request has waited more than 3 days. */
 export type RequestReminderPayload = RequestSubmittedPayload & {

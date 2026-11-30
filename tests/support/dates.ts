@@ -1,8 +1,11 @@
+import { businessDays } from "@/lib/calendar/business-days";
+import { holidays } from "@/lib/data/mock/fixtures";
+
 /**
  * TASK-027 — request dates that never go stale. Since the past-start rule (US-16), a request
  * dated "2027-03-01" in a test becomes invalid once that day passes. Tests write REQUEST dates as
  * readable reference dates and wrap them: `future("2027-03-01")` moves the date to the same place
- * relative to (today + 60 days, UTC) as it has relative to 2027-01-01. Spacing between dates is
+ * relative to (today + 60–66 days, UTC, on the anchor's weekday) as it has relative to 2027-01-01. Spacing between dates is
  * preserved exactly (day counts, overlaps), and the result always lies after the seed's fixed
  * rows (latest: 2027-01-08). Use for request start/end dates only — not timestamps, accrual months
  * or audit filters.
@@ -22,5 +25,24 @@ export function future(reference: string, now: Date = new Date()): string {
     (Date.parse(`${reference}T00:00:00Z`) - Date.parse(`${REFERENCE_ANCHOR}T00:00:00Z`)) / DAY_MS,
   );
   if (!Number.isFinite(offset)) throw new Error(`future(): not a date: ${reference}`);
-  return daysFromToday(60 + offset, now);
+  // TASK-038: leave is counted in business days, so a mapped date keeps its REFERENCE weekday
+  // ("2027-03-01" stays a Monday). One shift (0–6 days) for every date in a run: spacing between
+  // dates is unchanged, and counts no longer depend on the weekday the suite runs on.
+  const base = Date.parse(`${daysFromToday(60, now)}T00:00:00Z`);
+  const anchorDay = new Date(`${REFERENCE_ANCHOR}T00:00:00Z`).getUTCDay();
+  const shift = (anchorDay - new Date(base).getUTCDay() + 7) % 7;
+  return daysFromToday(60 + shift + offset, now);
+}
+
+/**
+ * TASK-038: the business days of [start, end] — the SAME rule the app stores at submission, with
+ * the seeded sample holidays (fixtures === seed). Use it for expectations on date-relative ranges,
+ * whose weekdays shift with the day the suite runs.
+ */
+export function workingDays(start: string, end: string): number {
+  return businessDays(
+    start,
+    end,
+    holidays.filter((h) => h.removedAt === null).map((h) => h.date),
+  );
 }

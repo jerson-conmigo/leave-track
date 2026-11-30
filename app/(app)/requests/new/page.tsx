@@ -10,9 +10,10 @@ export const metadata: Metadata = { title: "New request" };
 
 export default async function NewRequestPage() {
   const session = await requireSession();
-  const [leaveTypes, balances] = await Promise.all([
+  const [leaveTypes, balances, holidays] = await Promise.all([
     repository.listLeaveTypes(),
     repository.getBalances(session.userId),
+    repository.listHolidays(), // TASK-038: the form's business-day preview
   ]);
 
   return (
@@ -27,6 +28,7 @@ export default async function NewRequestPage() {
             leaveTypes={leaveTypes}
             balances={balances}
             onSubmit={submitLeaveRequestAction}
+            holidays={holidays.filter((h) => h.removedAt === null).map((h) => h.date)}
           />
         </CardContent>
       </Card>

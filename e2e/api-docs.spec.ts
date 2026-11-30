@@ -23,6 +23,14 @@ const OPERATIONS = [
   "GET /api/jobs/notifications", // TASK-037
   "POST /api/jobs/notifications", // TASK-037
   "POST /api/policies", // TASK-039
+  "GET /api/holidays", // TASK-038
+  "POST /api/holidays", // TASK-038
+  "POST /api/holidays/{id}/remove", // TASK-038
+  "GET /api/work-requests", // TASK-038 B
+  "POST /api/work-requests", // TASK-038 B
+  "POST /api/work-requests/{id}/decision", // TASK-038 B
+  "POST /api/work-requests/{id}/cancel", // TASK-038 B
+  "POST /api/payroll-records/{id}/processed", // TASK-038 B
   "POST /api/policies/versions/{id}/withdraw", // TASK-039
   "POST /api/resolutions/{id}/accept", // TASK-033
   "POST /api/resolutions/{id}/decline", // TASK-033

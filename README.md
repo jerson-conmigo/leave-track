@@ -269,11 +269,46 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
 
 - You can't request days that overlap one of your own pending or approved requests (any leave
   type). Rejected and withdrawn requests don't count.
-- A request can be at most **90 days**.
+- A request can be at most **90 calendar days**.
 - Requests can't start in the past — except **Sick** leave, up to 30 days back. "Today" is the
   UTC date; the date pickers hint the allowed window.
 - The database enforces all three (so two simultaneous submissions can't both get through); the
   app shows a clear message. The seed loads historical rows through a seed-only setting.
+
+### Working days and holidays (TASK-038)
+
+- Leave is counted in **working days**: Monday to Friday, minus holidays. The form shows the
+  count as you pick dates; a range with no working day (only a weekend or holidays) is refused.
+- The count is saved with the request when you submit, and everything afterwards — your balance,
+  the approval, a cancellation, notifications, the audit report — uses that saved number.
+  Requests made before this change keep their original (calendar-day) counts.
+- **Holidays** (HR Admins only): add each year's Philippine national holidays from the official
+  proclamation (regular or special non-working) and any company holidays. A holiday can be
+  removed only before its date; it stays listed. Changes apply to requests submitted afterwards.
+  The seeded holidays are **samples** for development only.
+- API: `GET /api/holidays` (signed in), `POST /api/holidays` and
+  `POST /api/holidays/{id}/remove` (HR). Design: ADR-LeaveTrack-E008.
+
+### Holiday / rest day work (TASK-038 Phase B)
+
+- **Holiday work** (everyone): if you worked on a weekend, rest day or holiday, ask for **paid time
+  off (CTO)** or **cash compensation**. Pick the date and the day type is filled in from the
+  holiday calendar (you can't choose it); an ordinary working day is refused. One request per
+  date; you can withdraw it while it's pending. Dates up to 60 days back, never in the future.
+- Your approver decides on **Approvals** (a reason is required to reject); nobody decides their own.
+  A decided or withdrawn request can never change again — the database refuses it.
+- **CTO:** approved hours ÷ `cto_hours_per_day` (an HR setting) are added once to a separate
+  **CTO** balance, used through a normal leave request; CTO can't go below zero, never accrues and
+  isn't part of negative-balance resolutions. **No value ships with the app:** until an HR Admin
+  confirms one (recorded with who set it), CTO approvals are refused. Local dev data uses a
+  sample of 8. To set it before the TASK-040 settings page exists, see migration
+  `20261216000000_work_request_guards.sql`.
+- **Cash:** an approved request becomes a record on **Payroll** (HR Admins), marked processed with
+  an optional payroll reference. **LeaveTrack never calculates pay** — payroll applies the
+  treatment for the day type under the employee's terms.
+- API: `GET/POST /api/work-requests`, `POST /api/work-requests/{id}/decision`,
+  `POST /api/work-requests/{id}/cancel`, `POST /api/payroll-records/{id}/processed`.
+  Design: ADR-LeaveTrack-E009.
 
 ### Approvals (TASK-026)
 

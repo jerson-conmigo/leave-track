@@ -47,7 +47,7 @@ test.describe("balance page on mobile", () => {
         return { x: Math.round(b.left), w: Math.round(b.width) };
       }),
     );
-    expect(boxes).toHaveLength(3);
+    expect(boxes).toHaveLength(4); // Vacation, Sick, Unpaid, CTO (TASK-038 B)
     const content = await page.locator("main").evaluate((m) => {
       const cs = getComputedStyle(m);
       return m.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);

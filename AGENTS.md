@@ -78,7 +78,12 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
    `tracksBalance`, never on a type's name. Enforced by DB triggers (untracked types can't
    hold balances or policies) and `tests/leave-types/balance-writers.test.ts` — a new
    writer of `leave_balances` or `leave_policy_versions` must be reviewed and added to that
-   registry. **Accrual rates (TASK-039):** `leave_policy_versions` (effective-dated,
+   registry. **Day counts (TASK-038, ADR-E008):** a request's `days` is computed ONCE at
+   submission with `lib/calendar/business-days.ts` (Mon–Fri minus live holidays) and stored;
+   every reader uses `days` — never recount from `start_date`/`end_date` (only the calendar
+   90-day maximum uses the span). **CTO (TASK-038 B, ADR-E009):** credited only by approved work
+   requests (`compensation:<id>`, one statement with its balance row); the CTO type has
+   `accrues = false` — logic keys on that attribute, never on the name. **Accrual rates (TASK-039):** `leave_policy_versions` (effective-dated,
    append-only) is the ONLY source; resolve a month's rate with `public.policy_rates_at` /
    `policy_rate_at` (SQL) or `lib/policies/rates.ts` (memory) — never read a version row.
    Every `leave_balances` writer also writes ONE `balance_ledger` row in the same statement

@@ -64,6 +64,12 @@ export async function schedulePolicy(
     if (outcome.reason === "not_found") {
       throw new AppError("NOT_FOUND", "That employee or leave type doesn't exist.");
     }
+    if (outcome.reason === "not_accruing") {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "CTO is credited only by approved holiday / rest day work, so it has no accrual policy.",
+      );
+    }
     throw new AppError(
       "VALIDATION_ERROR",
       "This leave type doesn't track a balance, so it has no policy.",

@@ -71,6 +71,8 @@
   --leave-sick-subtle: hsl(346 72% 96%);
   --leave-unpaid: hsl(215 16% 40%);
   --leave-unpaid-subtle: hsl(215 20% 94%);
+  --leave-cto: hsl(300 50% 36%); /* TASK-038 Phase B (≥ 25° from role hues) */
+  --leave-cto-subtle: hsl(300 60% 96%);
   /* TASK-047: role accents (see the :root:has(...) override below) and the fixed brand colour. */
   --role-employee: hsl(174 72% 26%);
   --role-employee-foreground: hsl(0 0% 100%);
@@ -129,6 +131,8 @@
   --leave-sick-subtle: hsl(346 45% 17%);
   --leave-unpaid: hsl(215 16% 70%);
   --leave-unpaid-subtle: hsl(215 20% 18%);
+  --leave-cto: hsl(300 60% 80%);
+  --leave-cto-subtle: hsl(300 30% 18%);
   --role-employee: hsl(174 60% 42%);
   --role-employee-foreground: hsl(222 47% 8%);
   --role-employee-subtle: hsl(174 40% 18%);
@@ -181,6 +185,8 @@
     --leave-sick-subtle: hsl(346 45% 17%);
     --leave-unpaid: hsl(215 16% 70%);
     --leave-unpaid-subtle: hsl(215 20% 18%);
+    --leave-cto: hsl(300 60% 80%);
+    --leave-cto-subtle: hsl(300 30% 18%);
     --role-employee: hsl(174 60% 42%);
     --role-employee-foreground: hsl(222 47% 8%);
     --role-employee-subtle: hsl(174 40% 18%);
@@ -278,6 +284,8 @@
   --color-leave-sick-subtle: var(--leave-sick-subtle);
   --color-leave-unpaid: var(--leave-unpaid);
   --color-leave-unpaid-subtle: var(--leave-unpaid-subtle);
+  --color-leave-cto: var(--leave-cto);
+  --color-leave-cto-subtle: var(--leave-cto-subtle);
 }
 
 @layer base {

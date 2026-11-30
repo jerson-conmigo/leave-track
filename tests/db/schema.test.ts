@@ -35,7 +35,7 @@ const ARCH_TABLES = [
 /** Columns per ARCH-LeaveTrack-v1.0 › Data Model (+ approved additions). */
 const EXPECTED_COLUMNS: Record<string, string[]> = {
   users: ["id", "name", "email", "role", "manager_id", "created_at", "auth_user_id"],
-  leave_types: ["id", "name", "tracks_balance", "max_backdate_days"], // max_backdate_days: TASK-027
+  leave_types: ["id", "name", "tracks_balance", "max_backdate_days", "accrues"], // TASK-027, TASK-038 B
   leave_policy_versions: [
     "id",
     "user_id",
@@ -64,6 +64,8 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
     "created_at",
     "cancelled_at", // TASK-028
     "cancelled_by", // TASK-028
+    "days", // TASK-038: fixed at submission
+    "day_count_rule", // TASK-038
   ],
   audit_log: ["id", "leave_request_id", "actor_id", "action", "occurred_at"],
   accrual_runs: ["id", "period", "ran_at", "trigger", "users_accrued", "days_accrued", "rates"],
@@ -101,6 +103,18 @@ const EXPECTED_FKS: [string, string, string][] = [
   ["balance_ledger", "leave_type_id", "leave_types"],
   ["balance_ledger", "leave_request_id", "leave_requests"],
   ["balance_ledger", "actor_id", "users"],
+  // TASK-038: the holiday calendar
+  ["holidays", "created_by", "users"],
+  ["holidays", "removed_by", "users"],
+  // TASK-038 Phase B: work requests, their history and payroll records
+  ["work_requests", "user_id", "users"],
+  ["work_requests", "holiday_id", "holidays"],
+  ["work_requests", "decided_by", "users"],
+  ["work_request_events", "work_request_id", "work_requests"],
+  ["work_request_events", "actor_id", "users"],
+  ["payroll_compensation_records", "work_request_id", "work_requests"],
+  ["payroll_compensation_records", "user_id", "users"],
+  ["payroll_compensation_records", "processed_by", "users"],
   // TASK-030: notifications and the outbox
   ["notifications", "recipient_id", "users"],
   ["notification_outbox", "notification_id", "notifications"],
@@ -154,7 +168,7 @@ async function attempt(sql: string, params: unknown[] = []) {
 }
 
 const insertRequest = (overrides: Record<string, string | null>) => {
-  const row: Record<string, string | null> = {
+  const row: Record<string, string | number | null> = {
     user_id: ANA,
     leave_type_id: VACATION,
     start_date: future("2027-02-01"),
@@ -166,6 +180,14 @@ const insertRequest = (overrides: Record<string, string | null>) => {
     decision_reason: null,
     ...overrides,
   };
+  // TASK-038: a raw row is a calendar-counted one (days = the inclusive span), unless overridden.
+  if (!("days" in overrides)) {
+    row.days =
+      Math.round(
+        (Date.parse(String(row.end_date)) - Date.parse(String(row.start_date))) / 86_400_000,
+      ) + 1;
+    row.day_count_rule = "calendar";
+  }
   const cols = Object.keys(row);
   return attempt(
     `insert into leave_requests (${cols.join(",")}) values (${cols.map((_, i) => `$${i + 1}`).join(",")})`,
@@ -196,7 +218,7 @@ describe("AC1 — migration runs clean on an empty DB", () => {
   it("applies all migrations without error; only reference data is present", () => {
     expect(afterMigrations).toEqual({
       users: 0,
-      leave_types: 3,
+      leave_types: 4, // + CTO, reference data inserted by its migration (TASK-038 B)
       leave_policy_versions: 0,
       leave_balances: 0,
       leave_requests: 0,
@@ -210,7 +232,7 @@ describe("AC1 — migration runs clean on an empty DB", () => {
     expect(await counts()).toEqual(afterSeed);
     expect(afterSeed).toEqual({
       users: 9,
-      leave_types: 3,
+      leave_types: 4, // + CTO, reference data inserted by its migration (TASK-038 B)
       leave_policy_versions: 18,
       leave_balances: 18,
       leave_requests: 10,
@@ -237,6 +259,10 @@ describe("AC2 — all 6 tables exist with FKs matching the arch doc", () => {
         "balance_resolutions", // TASK-031
         "balance_recoveries", // TASK-031
         "balance_resolution_events", // TASK-031
+        "holidays", // TASK-038
+        "work_requests", // TASK-038 Phase B
+        "work_request_events", // TASK-038 Phase B
+        "payroll_compensation_records", // TASK-038 Phase B
       ].sort(),
     );
   });
@@ -544,7 +570,7 @@ describe("scoped visibility query shape (US-04)", () => {
 describe("US-08 database guard (generic on tracks_balance)", () => {
   const UNPAID = "10000000-0000-4000-8000-000000000003";
   const VACATION_ID = "10000000-0000-4000-8000-000000000001";
-  const STUDY = "10000000-0000-4000-8000-000000000004"; // a NEW untracked type
+  const STUDY = "10000000-0000-4000-8000-000000000009"; // a NEW untracked type (…04 is CTO)
 
   const expectGuard = (err: { code?: string; message: string } | null, constraint: string) => {
     expect(err?.code).toBe("23514");

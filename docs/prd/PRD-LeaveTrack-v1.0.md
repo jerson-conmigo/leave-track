@@ -113,6 +113,14 @@ Architecture: `docs/arch-docs/ARCH-LeaveTrack-v1.0.md` (Revision v1.1) and ADR-L
   employee; maximum length 90 calendar days; start dates in the past only for Sick leave, at
   most 30 days back. Pending requests can be withdrawn; approved leave can be cancelled by the
   employee before its start date (balance restored, manager notified).
+- **R-11 Day counting (D9, decided — TASK-038).** Leave is counted in **business days**: Monday
+  to Friday, excluding Philippine national holidays (regular and special non-working) and
+  company holidays, which HR maintains each year from the official proclamation (one region).
+  The count is computed once, when the request is submitted, and stored with the request; every
+  balance, approval, cancellation, notification and report uses that stored count. Requests that
+  existed before this rule keep their calendar-day counts. A request with no working day is
+  refused. The 90-day maximum stays calendar-based. _Pending (P-A1):_ the official holiday list
+  is HR's to enter each year; the holidays in development data are samples only.
 
 ### User Stories (EPIC 2)
 
@@ -185,6 +193,27 @@ so that I can plan around it.
 **US-18 — Policy and Settings Administration** _(BR-12)_
 - AC1: Given I am an HR Admin, when I change an accrual rate with an effective month, then the previous rate is kept and accrual uses the rate in effect for each month.
 - AC2: Given I change the response deadline, idle timeout or maximum request length, when I save, then the value is validated, audited and applies only to new proposals/sessions/requests.
+
+**US-25 — Holiday / Rest Day Work Requests** _(TASK-038 Phase B)_
+As an Employee who worked on a weekend, rest day or holiday, I want to ask for paid time off (CTO)
+or cash compensation, so that the extra work is recognised.
+- AC1: Given a work date, when I submit, then the day type (rest day, regular / special
+  non-working / company holiday, or a rest day that is also a holiday) is taken from the holiday
+  calendar — I don't choose it — and an ordinary working day is refused.
+- AC2: Given I already have a pending or approved request for that date, when I submit another,
+  then it is refused.
+- AC3: Given my approver approves a CTO request, then CTO days (hours ÷ the HR hours-per-day
+  setting) are added once to a separate CTO balance I can use through a normal leave request.
+- AC4: Given my approver approves a cash request, then one payroll record is created for HR, who
+  mark it processed; the app never calculates pay.
+- AC5: No one decides their own request; a rejection needs a reason; every step is kept in the
+  request's history.
+- _Production restriction:_ no hours-per-CTO-day value ships with the app; CTO approvals are
+  refused until HR sets and confirms it (D-1 — 8 hours is only a recommendation). _Pending
+  HR/payroll confirmation (B48):_ D-2 one rate for every day type, D-3 60 days back, D-4 one live
+  request per date, D-5 no CTO expiry, D-6 CTO excluded from resolutions and blocked below zero,
+  D-7 everyone eligible for both options, D-8 HR Admin processes cash, D-9 Saturday/Sunday rest
+  days with a combined classification. These are implemented defaults, not approved policy.
 
 **US-19 — User Administration** _(BR-14)_
 - AC1: Given I am an HR Admin, when I change a user's role, manager or active status, then the change is audited and takes effect on the user's next request.

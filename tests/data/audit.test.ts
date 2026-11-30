@@ -36,9 +36,9 @@ async function insertOldRequest() {
       (
         await tx.query<{ id: string }>(
           `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, status,
-                                     decided_by, decided_at, created_at)
+                                     decided_by, decided_at, created_at, days, day_count_rule)
          values ($1, $2, '2023-06-05', '2023-06-09', 'Old trip', 'approved', $3,
-                 '2023-05-21T09:00:00Z', '2023-05-20T09:00:00Z')
+                 '2023-05-21T09:00:00Z', '2023-05-20T09:00:00Z', 5, 'calendar')
          returning id`,
           [USER_IDS.ana, VACATION, USER_IDS.ben],
         )
@@ -189,8 +189,8 @@ describe("date filters — identical UTC semantics in Postgres and mock", () => 
       await tx.query(`set local time zone 'Pacific/Auckland'`); // still: session TZ must not matter
       return (
         await tx.query<{ id: string }>(
-          `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, created_at)
-           values ($1, $2, '2027-01-11', '2027-01-11', 'Boundary', '2026-11-25T23:30:00Z') returning id`,
+          `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, created_at, days, day_count_rule)
+           values ($1, $2, '2027-01-11', '2027-01-11', 'Boundary', '2026-11-25T23:30:00Z', 1, 'calendar') returning id`,
           [USER_IDS.diego, VACATION],
         )
       ).rows;

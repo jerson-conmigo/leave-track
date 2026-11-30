@@ -37,12 +37,14 @@ export function createPostgresPolicyStore(sql: SqlClient): PolicyStore {
   return {
     scheduleWithAudit(input) {
       return sql.transaction(async (tx) => {
-        const [ctx] = await tx.query<{ tracks_balance: boolean }>(
-          `select t.tracks_balance from users u, leave_types t where u.id = $1 and t.id = $2`,
+        const [ctx] = await tx.query<{ tracks_balance: boolean; accrues: boolean }>(
+          `select t.tracks_balance, t.accrues from users u, leave_types t
+            where u.id = $1 and t.id = $2`,
           [input.userId, input.leaveTypeId],
         );
         if (!ctx) return { ok: false, reason: "not_found" } as const;
         if (!ctx.tracks_balance) return { ok: false, reason: "untracked" } as const;
+        if (!ctx.accrues) return { ok: false, reason: "not_accruing" } as const; // TASK-038 CTO
         const [row] = await tx.query<VersionRow>(
           `insert into leave_policy_versions
              (user_id, leave_type_id, accrual_per_month, effective_from, created_by)

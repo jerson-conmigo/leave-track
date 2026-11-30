@@ -40,7 +40,9 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
             <CardTitle id={titleId} className="text-sm font-medium">
               {leaveType.name}
             </CardTitle>
-            {accrualPerMonth !== null ? (
+            {!leaveType.accrues ? (
+              <CardDescription className="text-xs">From approved holiday work</CardDescription>
+            ) : accrualPerMonth !== null ? (
               <CardDescription className="text-xs">
                 +{formatDays(accrualPerMonth)} / month
               </CardDescription>
@@ -104,7 +106,7 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
                 </span>
               </p>
             ) : null}
-            {variant === "full" ? (
+            {variant === "full" && leaveType.accrues ? (
               <p className="mt-3 text-xs text-muted-foreground">
                 {asOf ? `As of last accrual on ${formatDate(asOf)}` : "No accrual has run yet"}
               </p>

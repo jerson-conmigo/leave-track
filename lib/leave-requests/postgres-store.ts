@@ -1,4 +1,4 @@
-import type { LeaveRequest, LeaveTypeName, RequestStatus } from "@/lib/data/types";
+import type { DayCountRule, LeaveRequest, LeaveTypeName, RequestStatus } from "@/lib/data/types";
 import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
 import type { CancelStore, DecideStore, SubmitStore } from "@/lib/leave-requests/store";
 import {
@@ -20,10 +20,13 @@ type RequestRow = {
   decision_reason: string | null;
   is_deleted: boolean;
   created_at: unknown;
+  days: number;
+  day_count_rule: DayCountRule;
 };
 
 const REQUEST_COLUMNS = `id, user_id, leave_type_id, start_date::text, end_date::text, reason,
-  status::text, decided_by, decided_at, decision_reason, is_deleted, created_at`;
+  status::text, decided_by, decided_at, decision_reason, is_deleted, created_at, days,
+  day_count_rule`;
 
 function toLeaveRequest(r: RequestRow): LeaveRequest {
   return {
@@ -39,6 +42,8 @@ function toLeaveRequest(r: RequestRow): LeaveRequest {
     decisionReason: r.decision_reason,
     isDeleted: r.is_deleted,
     createdAt: toIso(r.created_at),
+    days: r.days,
+    dayCountRule: r.day_count_rule,
   };
 }
 
@@ -51,13 +56,18 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
         name: LeaveTypeName;
         tracks_balance: boolean;
         max_backdate_days: number;
-      }>(`select id, name, tracks_balance, max_backdate_days from leave_types where id = $1`, [id]);
+        accrues: boolean;
+      }>(
+        `select id, name, tracks_balance, max_backdate_days, accrues from leave_types where id = $1`,
+        [id],
+      );
       return row
         ? {
             id: row.id,
             name: row.name,
             tracksBalance: row.tracks_balance,
             maxBackdateDays: row.max_backdate_days,
+            accrues: row.accrues,
           }
         : null;
     },
@@ -105,14 +115,14 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
         `select balance from leave_balances where user_id = $1 and leave_type_id = $2`,
         [userId, leaveTypeId],
       );
-      const pending = await sql.query<{ start_date: string; end_date: string }>(
-        `select start_date::text, end_date::text from leave_requests
+      const pending = await sql.query<{ days: number }>(
+        `select days from leave_requests
          where user_id = $1 and leave_type_id = $2 and status = 'pending' and not is_deleted`,
         [userId, leaveTypeId],
       );
       return {
         confirmed: balance ? toNumber(balance.balance) : 0,
-        pending: pending.map((p) => ({ startDate: p.start_date, endDate: p.end_date })),
+        pending: pending.map((p) => ({ days: p.days })),
       };
     },
 
@@ -128,16 +138,36 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
       return row?.overlap ?? false;
     },
 
+    // TASK-038: live holidays in the range (removed ones no longer count).
+    async getHolidayDates(startDate, endDate) {
+      const rows = await sql.query<{ d: string }>(
+        `select holiday_date::text d from holidays
+          where removed_at is null and holiday_date between $1::date and $2::date
+          order by holiday_date`,
+        [startDate, endDate],
+      );
+      return rows.map((r) => r.d);
+    },
+
     insertRequestWithAudit(input) {
       return sql.transaction(async (tx) => {
         // TASK-026 AC3: inserted only while the requester has an eligible approver — checked in
         // this statement, so a concurrent org-chart change can't leave an orphan request.
         const [row] = await tx.query<RequestRow>(
-          `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, status)
-           select $1, $2, $3, $4, $5, 'pending'
+          `insert into leave_requests
+             (user_id, leave_type_id, start_date, end_date, reason, status, days, day_count_rule)
+           select $1, $2, $3, $4, $5, 'pending', $6, $7
             where public.has_approver($1)
            returning ${REQUEST_COLUMNS}`,
-          [input.userId, input.leaveTypeId, input.startDate, input.endDate, input.reason],
+          [
+            input.userId,
+            input.leaveTypeId,
+            input.startDate,
+            input.endDate,
+            input.reason,
+            input.days,
+            input.dayCountRule,
+          ],
         );
         if (!row) return null; // no approver: nothing written
         await tx.query(
@@ -159,6 +189,7 @@ type DecidedRow = RequestRow & {
   type_name: LeaveTypeName;
   tracks_balance: boolean;
   max_backdate_days: number;
+  accrues: boolean;
   employee_name: string;
   employee_email: string;
   manager_name: string;
@@ -177,7 +208,7 @@ type DecidedRow = RequestRow & {
  */
 export function createPostgresDecideStore(sql: SqlClient): DecideStore {
   return {
-    decideWithAudit({ requestId, actorId, decision, reason, daysFor }) {
+    decideWithAudit({ requestId, actorId, decision, reason }) {
       const status = decision === "approve" ? "approved" : "rejected";
       return sql.transaction(async (tx) => {
         const [row] = await tx.query<DecidedRow>(
@@ -190,7 +221,8 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
               and r.status = 'pending' and not r.is_deleted
            returning r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text,
                      r.reason, r.status::text, r.decided_by, r.decided_at, r.decision_reason,
-                     r.is_deleted, r.created_at, t.name type_name, t.tracks_balance, t.max_backdate_days,
+                     r.is_deleted, r.created_at, r.days, r.day_count_rule,
+                     t.name type_name, t.tracks_balance, t.max_backdate_days, t.accrues,
                      u.name employee_name, u.email employee_email, m.name manager_name`,
           [requestId, actorId, status, reason ?? null],
         );
@@ -214,7 +246,8 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
           return { ok: false, reason: "already_decided" } as const;
         }
 
-        const days = daysFor(row.start_date, row.end_date);
+        // TASK-038: the count stored at submission — never recounted at decision time.
+        const days = row.days;
         let balanceAfter: number | null = null;
         if (decision === "approve" && row.tracks_balance) {
           // TASK-029: the decrement and its ledger row in ONE statement — the ledger's
@@ -254,6 +287,7 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
             name: row.type_name,
             tracksBalance: row.tracks_balance,
             maxBackdateDays: row.max_backdate_days,
+            accrues: row.accrues,
           },
           employee: { id: row.user_id, name: row.employee_name, email: row.employee_email },
           decidedBy: { id: actorId, name: row.manager_name },
@@ -278,7 +312,7 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
  */
 export function createPostgresCancelStore(sql: SqlClient): CancelStore {
   return {
-    cancelWithAudit({ requestId, actorId, today, daysFor }) {
+    cancelWithAudit({ requestId, actorId, today }) {
       return sql.transaction(async (tx) => {
         const [row] = await tx.query<RequestRow & { was_approved: boolean }>(
           `update leave_requests r
@@ -287,7 +321,8 @@ export function createPostgresCancelStore(sql: SqlClient): CancelStore {
               and (r.status = 'pending' or (r.status = 'approved' and r.start_date > $3::date))
            returning r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text,
                      r.reason, r.status::text, r.decided_by, r.decided_at, r.decision_reason,
-                     r.is_deleted, r.created_at, (r.decided_by is not null) was_approved`,
+                     r.is_deleted, r.created_at, r.days, r.day_count_rule,
+                     (r.decided_by is not null) was_approved`,
           [requestId, actorId, today],
         );
 
@@ -315,9 +350,11 @@ export function createPostgresCancelStore(sql: SqlClient): CancelStore {
           name: LeaveTypeName;
           tracks_balance: boolean;
           max_backdate_days: number;
-        }>(`select name, tracks_balance, max_backdate_days from leave_types where id = $1`, [
-          row.leave_type_id,
-        ]);
+          accrues: boolean;
+        }>(
+          `select name, tracks_balance, max_backdate_days, accrues from leave_types where id = $1`,
+          [row.leave_type_id],
+        );
 
         let restoredDays: number | null = null;
         if (row.was_approved && type?.tracks_balance) {
@@ -339,7 +376,8 @@ export function createPostgresCancelStore(sql: SqlClient): CancelStore {
                     'cancellation:' || $1::text, $1::uuid, $2::uuid
                from upserted u cross join approval a
              returning delta`,
-            [row.id, row.user_id, row.leave_type_id, daysFor(row.start_date, row.end_date)],
+            // Fallback credit (approvals before the ledger): the STORED day count (TASK-038).
+            [row.id, row.user_id, row.leave_type_id, row.days],
           );
           restoredDays = credit ? toNumber(credit.delta) : null;
         }
@@ -359,6 +397,7 @@ export function createPostgresCancelStore(sql: SqlClient): CancelStore {
             name: type!.name,
             tracksBalance: type!.tracks_balance,
             maxBackdateDays: type!.max_backdate_days,
+            accrues: type!.accrues,
           },
           wasApproved: row.was_approved,
           restoredDays,

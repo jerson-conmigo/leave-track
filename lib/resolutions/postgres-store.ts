@@ -30,8 +30,9 @@ async function lockContext(
   /** TASK-039: the month whose rate bounds the deduction (D4) — the recovery start; else now. */
   ratePeriod?: string | null,
 ): Promise<Context | null> {
+  // TASK-038 (D-6): a non-accruing type (CTO) is treated as not resolvable, like untracked.
   const [info] = await tx.query<{ tracks_balance: boolean; accrual: unknown }>(
-    `select t.tracks_balance,
+    `select (t.tracks_balance and t.accrues) tracks_balance,
             coalesce(public.policy_rate_at(u.id, t.id, $3::date), 0) accrual
        from users u, leave_types t where u.id = $1 and t.id = $2`,
     [userId, leaveTypeId, ratePeriod ?? currentPeriod(new Date())],

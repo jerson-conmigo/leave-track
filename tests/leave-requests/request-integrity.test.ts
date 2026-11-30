@@ -119,6 +119,8 @@ describe.each<[string, () => Promise<Backend>]>([
       startDate: d(70),
       endDate: d(71),
       reason: "direct insert",
+      days: 1, // TASK-038: a stored count within the span (the service computes it normally)
+      dayCountRule: "business",
       ...input,
     });
 
@@ -148,9 +150,10 @@ describe.each<[string, () => Promise<Backend>]>([
     });
 
     it("adjacent days are fine; another person's request is fine", async () => {
+      // TASK-038: 3-day windows always contain a working day, whatever the weekday today.
       await submit(ana, Vacation, d(70), d(72));
-      await expect(submit(ana, Vacation, d(73), d(74))).resolves.toBeTruthy();
-      await expect(submit(ana, Vacation, d(68), d(69))).resolves.toBeTruthy();
+      await expect(submit(ana, Vacation, d(73), d(75))).resolves.toBeTruthy();
+      await expect(submit(ana, Vacation, d(67), d(69))).resolves.toBeTruthy();
       await expect(submit(jordan, Vacation, d(70), d(72))).resolves.toBeTruthy();
     });
 
@@ -239,7 +242,7 @@ describe.each<[string, () => Promise<Backend>]>([
 
   describe("AC3/AC4 — past start dates: none, except up to the type's allowance (Sick 30)", () => {
     it("today is fine for every type", async () => {
-      await expect(submit(ana, Vacation, d(0), d(0))).resolves.toBeTruthy();
+      await expect(submit(ana, Vacation, d(0), d(2))).resolves.toBeTruthy(); // TASK-038: a working day
     });
 
     it.each([
@@ -254,7 +257,7 @@ describe.each<[string, () => Promise<Backend>]>([
     });
 
     it("Sick 30 days back is accepted (AC4)", async () => {
-      const { request } = await submit(ana, Sick, d(-30), d(-29));
+      const { request } = await submit(ana, Sick, d(-30), d(-28));
       expect(request).toMatchObject({ status: "pending", leaveType: "Sick" });
     });
 
@@ -294,8 +297,9 @@ describe("postgres only — the trigger and its seed-only escape hatch", () => {
     await postgres();
     const pastInsert = (q: { query: PGlite["query"] }) =>
       q.query(
-        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason)
-         values ($1, $2, current_date - 400, current_date - 399, 'history')`,
+        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, days,
+                                     day_count_rule)
+         values ($1, $2, current_date - 400, current_date - 399, 'history', 2, 'calendar')`,
         [jordan, Vacation],
       );
     await expect(asHistorical(db, (tx) => pastInsert(tx))).resolves.toBeTruthy();
@@ -310,8 +314,9 @@ describe("postgres only — the trigger and its seed-only escape hatch", () => {
     // Dates from the shared helper (UTC today), like every other request date in the tests.
     const insertAt = (offset: number) =>
       db.query(
-        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason)
-         values ($1, $2, $3::date, $3::date, 'x')`,
+        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, days,
+                                     day_count_rule)
+         values ($1, $2, $3::date, $3::date, 'x', 1, 'calendar')`,
         [jordan, Vacation, d(offset)],
       );
     await expect(insertAt(-10)).resolves.toBeTruthy();
@@ -328,6 +333,7 @@ describe("postgres only — the trigger and its seed-only escape hatch", () => {
       )
     ).rows;
     expect(rows).toEqual([
+      { name: "CTO", days: 0 }, // TASK-038 Phase B
       { name: "Sick", days: 30 },
       { name: "Unpaid", days: 0 },
       { name: "Vacation", days: 0 },

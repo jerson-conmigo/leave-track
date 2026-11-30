@@ -21,7 +21,7 @@ export function createPostgresNudgeStore(sql: SqlClient): NudgeStore {
         const approvals = await tx.query<{ id: string }>(
           `with due as (
              select r.id request_id, u.id requester_id, u.name requester_name, t.name type_name,
-                    r.start_date, r.end_date, a.id approver_id,
+                    r.start_date, r.end_date, r.days, a.id approver_id,
                     floor(extract(epoch from ($1::timestamptz - r.created_at)) / 86400)::int pending_days
                from leave_requests r
                join users u on u.id = r.user_id
@@ -36,7 +36,7 @@ export function createPostgresNudgeStore(sql: SqlClient): NudgeStore {
                       'requestId', request_id, 'requesterId', requester_id,
                       'requesterName', requester_name, 'leaveType', type_name,
                       'startDate', start_date::text, 'endDate', end_date::text,
-                      'days', end_date - start_date + 1, 'pendingDays', pending_days),
+                      'days', days, 'pendingDays', pending_days),
                     'request.reminder:' || request_id || ':' || approver_id || ':' || $2::text,
                     $1::timestamptz
                from due

@@ -3,7 +3,8 @@ import type { Session } from "@/lib/auth/session";
 import type { SubmitLeaveRequestResult, SubmitWarning } from "@/lib/data/types";
 import { daysBefore, todayUtc } from "@/lib/data/dates";
 import { toRequestView } from "@/lib/data/views";
-import { countDays, formatDays } from "@/lib/format";
+import { businessDays } from "@/lib/calendar/business-days";
+import { formatDays } from "@/lib/format";
 import type { Notifier } from "@/lib/leave-requests/notifier";
 import type { SubmitStore } from "@/lib/leave-requests/store";
 import { logger } from "@/lib/logger";
@@ -66,12 +67,31 @@ export async function submitLeaveRequest(
     throw new AppError("VALIDATION_ERROR", OVERLAP_MESSAGE);
   }
 
-  const days = countDays(input.startDate, input.endDate);
+  // TASK-038 (D9): business days (Mon–Fri minus live holidays) — computed ONCE here and stored.
+  const days = businessDays(
+    input.startDate,
+    input.endDate,
+    await store.getHolidayDates(input.startDate, input.endDate),
+  );
+  if (days === 0) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "These dates have no working days (only weekends or holidays). Choose dates that include a working day.",
+    );
+  }
   const warnings: SubmitWarning[] = [];
   if (leaveType.tracksBalance) {
     const { confirmed, pending } = await store.getBalanceContext(session.userId, leaveType.id);
-    const available =
-      confirmed - pending.reduce((sum, p) => sum + countDays(p.startDate, p.endDate), 0);
+    const available = confirmed - pending.reduce((sum, p) => sum + p.days, 0);
+    // TASK-038 (D-6): a non-accruing balance (CTO) only holds credits already earned by approved
+    // holiday / rest day work, so it can't be overdrawn — blocked, not warned. Keyed on the
+    // attribute, never the name.
+    if (!leaveType.accrues && days > available) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        `You're requesting ${formatDays(days)} but have ${formatDays(Math.max(available, 0))} of ${leaveType.name} available. ${leaveType.name} can't go below zero.`,
+      );
+    }
     if (days > available) {
       warnings.push({
         code: "EXCEEDS_BALANCE",
@@ -88,6 +108,8 @@ export async function submitLeaveRequest(
     startDate: input.startDate,
     endDate: input.endDate,
     reason: input.reason,
+    days,
+    dayCountRule: "business",
   });
   // The approver vanished between the check and the insert (org-chart change): nothing written.
   if (!request) throw new AppError("CONFLICT", NO_APPROVER_MESSAGE);

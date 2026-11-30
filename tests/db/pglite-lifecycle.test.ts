@@ -149,6 +149,9 @@ describe("structure: every test file that creates databases is reviewed and clos
     "tests/notifications/notifications.test.ts",
     "tests/notifications/nudges.test.ts", // TASK-037
     "tests/policies/schedule.test.ts", // TASK-039
+    "tests/leave-requests/business-days.test.ts", // TASK-038
+    "tests/holidays/service.test.ts", // TASK-038
+    "tests/work-requests/work-requests.test.ts", // TASK-038 Phase B
     "tests/policies/rates.test.ts", // TASK-039
     "tests/resolutions/propose.test.ts",
     "tests/resolutions/expire.test.ts",

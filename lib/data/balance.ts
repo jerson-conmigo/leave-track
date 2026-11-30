@@ -1,7 +1,12 @@
 import type { BalanceSummary, LeaveBalance, LeaveType } from "@/lib/data/types";
-import { countDays } from "@/lib/format";
 
-export type PendingRange = { leaveTypeId: string; startDate: string; endDate: string };
+/** TASK-038: `days` is the count STORED on the request at submission (never recounted). */
+export type PendingRange = {
+  leaveTypeId: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+};
 
 /**
  * Single source of the US-02 balance rules, shared by every repository so the
@@ -25,7 +30,7 @@ export function buildBalanceSummaries(input: {
   return leaveTypes.map((leaveType) => {
     const pending = pendingRanges
       .filter((r) => r.leaveTypeId === leaveType.id)
-      .reduce((sum, r) => sum + countDays(r.startDate, r.endDate), 0);
+      .reduce((sum, r) => sum + r.days, 0);
     const confirmed = leaveType.tracksBalance
       ? (balances.find((b) => b.leaveTypeId === leaveType.id)?.balance ?? 0)
       : null;
@@ -36,7 +41,8 @@ export function buildBalanceSummaries(input: {
       available: confirmed === null ? null : confirmed - pending,
       accrualPerMonth:
         policies.find((p) => p.leaveTypeId === leaveType.id)?.accrualPerMonth ?? null,
-      asOf: leaveType.tracksBalance ? lastAccrualAt : null,
+      // TASK-038 Phase B: CTO (non-accruing) has no "as of last accrual".
+      asOf: leaveType.tracksBalance && leaveType.accrues ? lastAccrualAt : null,
     };
   });
 }
@@ -57,6 +63,6 @@ export function availableForRequest(input: {
   if (!tracksBalance) return null;
   const otherPending = pendingRanges
     .filter((r) => r.leaveTypeId === request.leaveTypeId && r.id !== request.id)
-    .reduce((sum, r) => sum + countDays(r.startDate, r.endDate), 0);
+    .reduce((sum, r) => sum + r.days, 0);
   return (confirmed ?? 0) - otherPending;
 }

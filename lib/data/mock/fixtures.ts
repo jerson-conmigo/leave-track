@@ -2,12 +2,14 @@ import type {
   AccrualRun,
   AuditLogEntry,
   LeaveBalance,
+  Holiday,
   LeavePolicyVersion,
   LeaveRequest,
   LeaveType,
   User,
 } from "@/lib/data/types";
 import { POLICY_BASELINE_FROM } from "@/lib/policies/baseline";
+import { calendarDays } from "@/lib/format";
 
 /**
  * Day 0 mock data. IDs are IDENTICAL to supabase/seed.sql so swapping the mock
@@ -19,6 +21,7 @@ export const LEAVE_TYPE_IDS = {
   Vacation: "10000000-0000-4000-8000-000000000001",
   Sick: "10000000-0000-4000-8000-000000000002",
   Unpaid: "10000000-0000-4000-8000-000000000003",
+  CTO: "10000000-0000-4000-8000-000000000004", // TASK-038 Phase B (inserted by its migration)
 } as const;
 
 export const USER_IDS = {
@@ -48,9 +51,29 @@ export const accrualRuns: AccrualRun[] = [
 ];
 
 export const leaveTypes: LeaveType[] = [
-  { id: LEAVE_TYPE_IDS.Vacation, name: "Vacation", tracksBalance: true, maxBackdateDays: 0 },
-  { id: LEAVE_TYPE_IDS.Sick, name: "Sick", tracksBalance: true, maxBackdateDays: 30 },
-  { id: LEAVE_TYPE_IDS.Unpaid, name: "Unpaid", tracksBalance: false, maxBackdateDays: 0 },
+  {
+    id: LEAVE_TYPE_IDS.Vacation,
+    name: "Vacation",
+    tracksBalance: true,
+    maxBackdateDays: 0,
+    accrues: true,
+  },
+  {
+    id: LEAVE_TYPE_IDS.Sick,
+    name: "Sick",
+    tracksBalance: true,
+    maxBackdateDays: 30,
+    accrues: true,
+  },
+  {
+    id: LEAVE_TYPE_IDS.Unpaid,
+    name: "Unpaid",
+    tracksBalance: false,
+    maxBackdateDays: 0,
+    accrues: true,
+  },
+  // TASK-038 Phase B: tracked, never accrued — credited by approved work requests only.
+  { id: LEAVE_TYPE_IDS.CTO, name: "CTO", tracksBalance: true, maxBackdateDays: 0, accrues: false },
 ];
 
 export const users: User[] = [
@@ -188,6 +211,9 @@ const req = (
   decisionReason: decision?.reason ?? null,
   isDeleted: false,
   createdAt,
+  // TASK-038: seeded requests are historical — calendar count, as the migration backfills.
+  days: calendarDays(startDate, endDate),
+  dayCountRule: "calendar",
 });
 
 const { Vacation, Sick, Unpaid } = LEAVE_TYPE_IDS;
@@ -283,3 +309,22 @@ export const auditLog: AuditLogEntry[] = leaveRequests.flatMap((r, i) => {
   }
   return rows;
 });
+
+/**
+ * TASK-038 (P-A1): SAMPLE holidays for local development and tests ONLY — mirrors
+ * supabase/seed.sql. Real environments: HR enters the official proclamation's dates on /holidays.
+ */
+export const holidays: Holiday[] = [
+  ["80000000-0000-4000-8000-000000000001", "2026-12-25", "Christmas Day (sample)"],
+  ["80000000-0000-4000-8000-000000000002", "2026-12-30", "Rizal Day (sample)"],
+  ["80000000-0000-4000-8000-000000000003", "2027-01-01", "New Year's Day (sample)"],
+].map(([id, date, name]) => ({
+  id: id!,
+  date: date!,
+  name: name!,
+  kind: "regular" as const,
+  createdBy: null,
+  createdAt: LAST_ACCRUAL_AT,
+  removedAt: null,
+  removedBy: null,
+}));

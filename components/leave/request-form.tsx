@@ -27,7 +27,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { mockSubmit } from "@/lib/data/mock/actions";
 import type { ActionResult, BalanceSummary, LeaveType } from "@/lib/data/types";
-import { countDays, formatDays } from "@/lib/format";
+import { businessDays } from "@/lib/calendar/business-days";
+import { formatDays } from "@/lib/format";
 import {
   LeaveRequestSchema,
   MAX_REQUEST_DAYS,
@@ -44,11 +45,21 @@ type RequestFormProps = {
    * exists only for isolated rendering.
    */
   onSubmit?: (values: LeaveRequestInput) => Promise<ActionResult>;
+  /**
+   * TASK-038: LIVE holiday dates (YYYY-MM-DD) — the preview counts business days with the SAME
+   * rule as the server (lib/calendar/business-days.ts). The server's count is what is stored.
+   */
+  holidays?: readonly string[];
 };
 
 const EMPTY: LeaveRequestInput = { leaveTypeId: "", startDate: "", endDate: "", reason: "" };
 
-export function RequestForm({ leaveTypes, balances, onSubmit = mockSubmit }: RequestFormProps) {
+export function RequestForm({
+  leaveTypes,
+  balances,
+  onSubmit = mockSubmit,
+  holidays = [],
+}: RequestFormProps) {
   const form = useForm<LeaveRequestInput>({
     resolver: zodResolver(LeaveRequestSchema),
     defaultValues: EMPTY,
@@ -61,7 +72,8 @@ export function RequestForm({ leaveTypes, balances, onSubmit = mockSubmit }: Req
   });
 
   const balance = balances.find((b) => b.leaveType.id === leaveTypeId);
-  const days = startDate && endDate && endDate >= startDate ? countDays(startDate, endDate) : 0;
+  const rangeValid = !!startDate && !!endDate && endDate >= startDate;
+  const days = rangeValid ? businessDays(startDate, endDate, holidays) : 0;
   // TASK-027: date-picker hints only (the form is noValidate; the server decides). Earliest start =
   // today minus the selected type's allowance; latest end = start + 89 days (90 inclusive).
   const selectedType = leaveTypes.find((t) => t.id === leaveTypeId);
@@ -174,7 +186,11 @@ export function RequestForm({ leaveTypes, balances, onSubmit = mockSubmit }: Req
 
         {days > 0 ? (
           <p className="-mt-2 text-sm text-muted-foreground" aria-live="polite">
-            {formatDays(days)} requested
+            {formatDays(days)} requested (working days — weekends and holidays aren&apos;t counted)
+          </p>
+        ) : rangeValid ? (
+          <p className="-mt-2 text-sm font-medium text-destructive" aria-live="polite">
+            These dates have no working days (only weekends or holidays).
           </p>
         ) : null}
 

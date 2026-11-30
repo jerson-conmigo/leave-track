@@ -31,7 +31,7 @@ function context(userId: string, leaveTypeId: string, ratePeriod?: string | null
   const type = mockDb.leaveTypes.find((t) => t.id === leaveTypeId);
   if (!user || !type) return null;
   return {
-    tracks: type.tracksBalance,
+    tracks: type.tracksBalance && type.accrues, // TASK-038 (D-6): never CTO
     accrual:
       rateAt(
         mockDb.leavePolicyVersions,

@@ -11,7 +11,8 @@ export const MAX_LENGTH_MESSAGE = `A request can be at most ${MAX_REQUEST_DAYS} 
 export const OVERLAP_MESSAGE =
   "You already have a pending or approved request for some of these days.";
 
-/** Calendar days in [start, end], inclusive — the same count as lib/format.ts countDays. */
+/** Calendar days in [start, end], inclusive — the same span as lib/format.ts calendarDays. The
+ *  90-day maximum stays calendar-based (TASK-038, D9). */
 function spanDays(startDate: string, endDate: string): number {
   return Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86_400_000) + 1;
 }

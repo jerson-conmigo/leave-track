@@ -30,7 +30,10 @@ export default async function PoliciesPage() {
           .filter((u) => u.id !== session.userId)
           .map((u) => ({ id: u.id, name: u.name }))
           .sort((a, b) => a.name.localeCompare(b.name))}
-        types={leaveTypes.filter((t) => t.tracksBalance).map((t) => ({ id: t.id, name: t.name }))}
+        // TASK-038: CTO never accrues, so it never gets a policy.
+        types={leaveTypes
+          .filter((t) => t.tracksBalance && t.accrues)
+          .map((t) => ({ id: t.id, name: t.name }))}
         sessionUserId={session.userId}
       />
     </>

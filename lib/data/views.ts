@@ -1,12 +1,11 @@
 import type { LeaveRequest, LeaveRequestView, LeaveTypeName } from "@/lib/data/types";
 import { todayUtc } from "@/lib/data/dates";
-import { countDays } from "@/lib/format";
 
 /** Row → view model shared by every repository and the submit service. */
 export function toRequestView(
   r: Pick<
     LeaveRequest,
-    "id" | "startDate" | "endDate" | "reason" | "status" | "createdAt" | "decidedAt"
+    "id" | "startDate" | "endDate" | "reason" | "status" | "createdAt" | "decidedAt" | "days"
   >,
   leaveType: LeaveTypeName,
   decidedByName: string | null,
@@ -18,7 +17,7 @@ export function toRequestView(
     leaveType,
     startDate: r.startDate,
     endDate: r.endDate,
-    days: countDays(r.startDate, r.endDate),
+    days: r.days, // TASK-038: the count stored at submission
     reason: r.reason,
     status: r.status,
     createdAt: r.createdAt,

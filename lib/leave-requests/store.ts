@@ -1,4 +1,4 @@
-import type { LeaveRequest, LeaveType } from "@/lib/data/types";
+import type { DayCountRule, LeaveRequest, LeaveType } from "@/lib/data/types";
 import type { Approver } from "@/lib/leave-requests/approver";
 
 /** Validated input for a new request. `userId` always comes from the session. */
@@ -8,6 +8,9 @@ export type NewLeaveRequest = {
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
   reason: string;
+  /** TASK-038: the day count computed by the service at submission — stored, never recounted. */
+  days: number;
+  dayCountRule: DayCountRule;
 };
 
 export type Requester = {
@@ -18,15 +21,14 @@ export type Requester = {
 };
 
 /**
- * Raw inputs for the balance check. Day counting stays in the service via
- * `countDays` (single source of truth, backlog B5) — stores return date ranges,
- * never pre-computed day totals.
+ * Raw inputs for the balance check. TASK-038: each pending request carries the day count STORED
+ * at its submission (business days, or the calendar span for pre-D9 requests).
  */
 export type BalanceContext = {
   /** Confirmed balance (0 when no balance row exists). */
   confirmed: number;
   /** The user's other pending, non-deleted requests of this leave type. */
-  pending: { startDate: string; endDate: string }[];
+  pending: { days: number }[];
 };
 
 /** Persistence port for submitting a leave request (TASK-011). */
@@ -38,6 +40,8 @@ export interface SubmitStore {
    *  [startDate, endDate], any leave type? A friendly pre-check — the database's exclusion
    *  constraint is the atomic guarantee. */
   hasOverlap(userId: string, startDate: string, endDate: string): Promise<boolean>;
+  /** TASK-038: LIVE holiday dates (YYYY-MM-DD) in [startDate, endDate] — for businessDays. */
+  getHolidayDates(startDate: string, endDate: string): Promise<string[]>;
   /** Inserts the pending request AND its `submitted` audit row atomically (BR-04). */
   /**
    * Insert the request and its `submitted` audit row in one transaction — ONLY if the requester
@@ -54,8 +58,6 @@ export type DecideInput = {
   actorId: string;
   decision: "approve" | "reject";
   reason: string | undefined;
-  /** Day counting stays in the service (countDays, backlog B5). */
-  daysFor: (startDate: string, endDate: string) => number;
 };
 
 export type DecideOutcome =
@@ -89,9 +91,6 @@ export type CancelInput = {
   actorId: string;
   /** Today (UTC, YYYY-MM-DD): approved leave can be cancelled only while start_date > today. */
   today: string;
-  /** Calendar days of a request (lib/format countDays) — the fallback credit when the approval
-   *  predates the balance ledger (no approval:<id> row to reverse). */
-  daysFor: (startDate: string, endDate: string) => number;
 };
 
 export type CancelOutcome =

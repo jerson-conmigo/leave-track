@@ -96,9 +96,12 @@ test("mobile nav sheet lists the role's links (HR)", async ({ context, page }) =
     "New request",
     "My requests",
     "Balance",
+    "Holiday work", // TASK-038 Phase B
     "Approvals", // TASK-026: HR Admins decide their managers' and HR peers' requests
     "Audit report",
     "Leave policies",
+    "Holidays", // TASK-038
+    "Payroll", // TASK-038 Phase B
     "Resolutions", // TASK-032
   ]);
 });

@@ -1,4 +1,4 @@
-import { CalendarOff, type LucideIcon, Thermometer, TreePalm } from "lucide-react";
+import { CalendarOff, Clock4, type LucideIcon, Thermometer, TreePalm } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { LeaveTypeName } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,13 @@ export const LEAVE_TYPE_META: Record<
     text: "text-leave-unpaid",
     subtle: "bg-leave-unpaid-subtle",
     bar: "bg-leave-unpaid",
+  },
+  // TASK-038 Phase B: compensatory time off, credited by approved holiday / rest day work.
+  CTO: {
+    icon: Clock4,
+    text: "text-leave-cto",
+    subtle: "bg-leave-cto-subtle",
+    bar: "bg-leave-cto",
   },
 };
 

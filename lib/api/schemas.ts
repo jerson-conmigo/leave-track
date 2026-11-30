@@ -41,6 +41,7 @@ export const LeaveTypeSchema = z.object({
     .number()
     .int()
     .describe("Days before today a request of this type may start (Sick 30, others 0)"),
+  accrues: z.boolean().describe("false = never accrues (CTO, credited by approved work requests)"),
 });
 
 export const BalanceSummarySchema = z.object({
@@ -208,6 +209,77 @@ export const ResolutionViewSchema = z.object({
 export const ProposeResolutionResultSchema = z.object({ resolution: ResolutionViewSchema });
 
 /** GET/POST /api/jobs/resolution-expiry (TASK-034). Mirrors ResolutionExpiryResult. */
+/** TASK-038 Phase B — holiday / rest day work requests and payroll records. */
+const workClassification = z.enum([
+  "rest_day",
+  "regular_holiday",
+  "special_non_working_holiday",
+  "company_holiday",
+  "rest_day_regular_holiday",
+  "rest_day_special_holiday",
+  "rest_day_company_holiday",
+]);
+export const WorkRequestSchema = z.object({
+  id: z.uuid(),
+  userId: z.uuid(),
+  workDate: isoDate,
+  classification: workClassification.describe(
+    "Derived by the server from the weekday + holiday calendar",
+  ),
+  holidayId: z.uuid().nullable(),
+  holidayName: z.string().nullable(),
+  hours: z.number(),
+  compensation: z.enum(["cto", "cash"]),
+  reason: z.string(),
+  status: z.enum(["pending", "approved", "rejected", "cancelled"]),
+  decidedBy: z.uuid().nullable(),
+  decidedAt: z.string().nullable(),
+  decisionReason: z.string().nullable(),
+  ctoDays: z.number().nullable().describe("CTO days credited (approved CTO only)"),
+  createdAt: z.string(),
+});
+export const PayrollRecordSchema = z.object({
+  id: z.uuid(),
+  workRequestId: z.uuid(),
+  userId: z.uuid(),
+  workDate: isoDate,
+  classification: workClassification,
+  hours: z.number(),
+  status: z.enum(["approved", "processed"]),
+  processedBy: z.uuid().nullable(),
+  processedAt: z.string().nullable(),
+  payrollReference: z.string().nullable(),
+  createdAt: z.string(),
+});
+export const WorkRequestResultSchema = z.object({ request: WorkRequestSchema });
+export const WorkRequestDecisionResultSchema = z.object({
+  request: WorkRequestSchema,
+  payroll: PayrollRecordSchema.nullable(),
+});
+export const WorkRequestListSchema = z.object({ workRequests: z.array(WorkRequestSchema) });
+export const PayrollRecordResultSchema = z.object({ record: PayrollRecordSchema });
+
+/** TASK-038 — one holiday-calendar entry (GET/POST /api/holidays, remove). */
+export const HolidaySchema = z.object({
+  id: z.uuid(),
+  date: isoDate,
+  name: z.string(),
+  kind: z.enum(["regular", "special_non_working", "company"]),
+  createdBy: z.uuid().nullable().describe("HR Admin who added it; null = seeded sample"),
+  createdAt: z.string().describe("ISO timestamp"),
+  removedAt: z.string().nullable(),
+  removedBy: z.uuid().nullable(),
+});
+export const HolidayResultSchema = z.object({ holiday: HolidaySchema });
+export const HolidayListSchema = z.object({
+  holidays: z.array(
+    HolidaySchema.extend({
+      createdByName: z.string().nullable(),
+      removedByName: z.string().nullable(),
+    }),
+  ),
+});
+
 /** TASK-039 — one effective-dated policy version (POST /api/policies and withdraw). */
 export const PolicyVersionSchema = z.object({
   id: z.uuid(),

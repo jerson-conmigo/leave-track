@@ -74,9 +74,17 @@ insert into public.accrual_runs (period, ran_at) values ('2026-11-01', '2026-11-
 on conflict (period) do nothing;
 
 -- Leave requests.
+-- requests:begin
+-- TASK-038: the seeded requests are HISTORICAL — their stored day count is the calendar span
+-- (day_count_rule 'calendar'), exactly what the migration backfills for existing rows.
 insert into public.leave_requests
-  (id, user_id, leave_type_id, start_date, end_date, reason, status, decided_by, decided_at, decision_reason, created_at)
-values
+  (id, user_id, leave_type_id, start_date, end_date, reason, status, decided_by, decided_at,
+   decision_reason, created_at, days, day_count_rule)
+select v.id::uuid, v.user_id::uuid, v.leave_type_id::uuid, v.start_date::date, v.end_date::date,
+       v.reason, v.status::public.request_status, v.decided_by::uuid, v.decided_at::timestamptz,
+       v.decision_reason, v.created_at::timestamptz,
+       v.end_date::date - v.start_date::date + 1, 'calendar'
+  from (values
   ('20000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000101', '10000000-0000-4000-8000-000000000001', '2026-12-21', '2026-12-31', 'Year-end holiday with family', 'pending',  null, null, null, '2026-11-18T09:12:00Z'),
   ('20000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000101', '10000000-0000-4000-8000-000000000002', '2026-10-06', '2026-10-07', 'Flu',                          'approved', '00000000-0000-4000-8000-000000000011', '2026-10-06T10:02:00Z', null, '2026-10-06T07:40:00Z'),
   ('20000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000101', '10000000-0000-4000-8000-000000000001', '2026-08-10', '2026-08-14', 'Summer trip',                  'approved', '00000000-0000-4000-8000-000000000011', '2026-07-21T08:15:00Z', null, '2026-07-20T14:30:00Z'),
@@ -87,7 +95,10 @@ values
   ('20000000-0000-4000-8000-000000000008', '00000000-0000-4000-8000-000000000105', '10000000-0000-4000-8000-000000000002', '2026-11-19', '2026-11-19', 'Dentist appointment',          'approved', '00000000-0000-4000-8000-000000000012', '2026-11-19T08:10:00Z', null, '2026-11-19T06:55:00Z'),
   ('20000000-0000-4000-8000-000000000009', '00000000-0000-4000-8000-000000000106', '10000000-0000-4000-8000-000000000001', '2026-12-14', '2026-12-16', 'Long weekend',                 'pending',  null, null, null, '2026-11-22T10:00:00Z'),
   ('20000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', '2026-12-28', '2026-12-31', 'Holidays',                     'pending',  null, null, null, '2026-11-15T12:00:00Z')
+  ) v (id, user_id, leave_type_id, start_date, end_date, reason, status, decided_by, decided_at,
+       decision_reason, created_at)
 on conflict (id) do nothing;
+-- requests:end
 
 -- Audit log: a `submitted` row for every request + a decision row for decided ones.
 -- IDs follow fixtures.ts: request n → submitted 2n-1, decision 2n.
@@ -124,4 +135,27 @@ end;
 $$;
 
 -- TASK-027: end of the seed — normal inserts are checked again.
+-- cto:begin
+-- TASK-038 Phase B: a SAMPLE CTO conversion (8 hours = 1 day) for local development and tests
+-- ONLY, attributed to the seeded HR Admin. Real environments have no value until HR confirms one
+-- (migration 20261216000000); until then CTO approval is refused.
+insert into public.app_settings (key, value, updated_by, updated_at)
+values ('cto_hours_per_day', '8', '00000000-0000-4000-8000-000000000001', '2026-11-01T02:00:00Z')
+on conflict (key) do nothing;
+-- cto:end
+
+-- holidays:begin
+-- TASK-038 (P-A1): SAMPLE holidays for local development and tests ONLY. In every real
+-- environment HR enters the year's Philippine national holidays from the official proclamation
+-- (and any company holidays) on /holidays — never rely on these rows.
+insert into public.holidays (id, holiday_date, name, kind, created_at)
+select v.id::uuid, v.d::date, v.name, v.kind, '2026-11-01T02:00:00Z'::timestamptz
+  from (values
+    ('80000000-0000-4000-8000-000000000001', '2026-12-25', 'Christmas Day (sample)', 'regular'),
+    ('80000000-0000-4000-8000-000000000002', '2026-12-30', 'Rizal Day (sample)', 'regular'),
+    ('80000000-0000-4000-8000-000000000003', '2027-01-01', 'New Year''s Day (sample)', 'regular')
+  ) v (id, d, name, kind)
+ where not exists (select 1 from public.holidays h where h.id = v.id::uuid);
+-- holidays:end
+
 select set_config('leavetrack.allow_backdated', 'off', false);

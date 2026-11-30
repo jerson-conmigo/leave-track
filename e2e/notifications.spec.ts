@@ -47,7 +47,7 @@ test("a submitted request reaches the approver's bell and inbox; mark all as rea
   await expect(page).toHaveURL(/\/notifications$/);
   const item = page
     .getByRole("listitem")
-    .filter({ hasText: "Ana Reyes requested 3 days of Vacation" });
+    .filter({ hasText: /Ana Reyes requested \d+ days? of Vacation/ }); // TASK-038: working days
   await expect(item).toBeVisible();
   await expect(item.getByText("New", { exact: true })).toBeVisible();
 
@@ -90,7 +90,7 @@ test("bell and inbox pass the mobile and accessibility checks (AC4)", async ({ c
     data: {
       leaveTypeId: "10000000-0000-4000-8000-000000000001",
       startDate: daysFromToday(70),
-      endDate: daysFromToday(71),
+      endDate: daysFromToday(72), // TASK-038: always contains a working day
       reason: "A long reason that should wrap nicely on a small phone screen",
     },
   });

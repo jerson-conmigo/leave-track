@@ -138,6 +138,14 @@ describe("coverage: exactly the real routes", () => {
         "GET /api/jobs/notifications", // TASK-037
         "POST /api/jobs/notifications", // TASK-037
         "POST /api/policies", // TASK-039
+        "GET /api/holidays", // TASK-038
+        "POST /api/holidays", // TASK-038
+        "POST /api/holidays/{id}/remove", // TASK-038
+        "GET /api/work-requests", // TASK-038 B
+        "POST /api/work-requests", // TASK-038 B
+        "POST /api/work-requests/{id}/decision", // TASK-038 B
+        "POST /api/work-requests/{id}/cancel", // TASK-038 B
+        "POST /api/payroll-records/{id}/processed", // TASK-038 B
         "POST /api/policies/versions/{id}/withdraw", // TASK-039
         "POST /api/resolutions/{id}/accept", // TASK-033
         "POST /api/resolutions/{id}/decline", // TASK-033
@@ -174,6 +182,14 @@ describe("security per operation, as the routes enforce it", () => {
     "get /api/jobs/notifications": [{ bearerAuth: [] }], // TASK-037
     "post /api/jobs/notifications": [{ bearerAuth: [] }], // TASK-037
     "post /api/policies": [{ cookieAuth: [] }], // TASK-039
+    "get /api/holidays": [{ cookieAuth: [] }], // TASK-038
+    "post /api/holidays": [{ cookieAuth: [] }], // TASK-038
+    "post /api/holidays/{id}/remove": [{ cookieAuth: [] }], // TASK-038
+    "get /api/work-requests": [{ cookieAuth: [] }], // TASK-038 B
+    "post /api/work-requests": [{ cookieAuth: [] }], // TASK-038 B
+    "post /api/work-requests/{id}/decision": [{ cookieAuth: [] }], // TASK-038 B
+    "post /api/work-requests/{id}/cancel": [{ cookieAuth: [] }], // TASK-038 B
+    "post /api/payroll-records/{id}/processed": [{ cookieAuth: [] }], // TASK-038 B
     "post /api/policies/versions/{id}/withdraw": [{ cookieAuth: [] }], // TASK-039
     "post /api/resolutions/{id}/accept": [{ cookieAuth: [] }], // TASK-033
     "post /api/resolutions/{id}/decline": [{ cookieAuth: [] }], // TASK-033

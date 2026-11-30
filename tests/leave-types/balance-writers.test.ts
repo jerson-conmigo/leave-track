@@ -143,6 +143,8 @@ describe("registry — the reviewed writers, and nothing else", () => {
       "lib/leave-requests/postgres-store.ts", // decide — `row.tracks_balance`
       "lib/resolutions/memory-store.ts", // TASK-033 accept/finalize credits (memory)
       "lib/resolutions/postgres-store.ts", // TASK-033 accept/finalize — `t.tracks_balance`
+      "lib/work-requests/memory-store.ts", // TASK-038 B: CTO credit (memory)
+      "lib/work-requests/postgres-store.ts", // TASK-038 B: CTO credit — non-accruing tracked type
     ]);
   });
 
@@ -214,6 +216,8 @@ describe("TASK-029 — balance ledger writers", () => {
       "lib/leave-requests/postgres-store.ts",
       "lib/resolutions/memory-store.ts", // TASK-033 conversion + recovery rows
       "lib/resolutions/postgres-store.ts",
+      "lib/work-requests/memory-store.ts", // TASK-038 B: compensation:<id>
+      "lib/work-requests/postgres-store.ts",
     ]);
   });
 

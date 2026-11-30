@@ -210,7 +210,9 @@ test("Unpaid: no balance warning even for a long range, and it submits (US-08 AC
   await expect(page.getByRole("listbox")).toBeHidden();
   await page.locator('input[name="startDate"]').fill(future("2027-05-01"));
   await page.locator('input[name="endDate"]').fill(future("2027-07-29"));
-  await expect(page.getByText("90 days requested")).toBeVisible();
+  // TASK-038: 90 calendar days (the maximum) preview as WORKING days.
+  await expect(page.getByText(/^\d+ days requested \(working days/)).toBeVisible();
+  await expect(page.getByText(/^90 days requested/)).toHaveCount(0);
   // The over-balance alert must NOT appear for an untracked type.
   await expect(page.getByText(/more than your .* balance/)).toHaveCount(0);
   await page.locator('textarea[name="reason"]').fill("Sabbatical");
@@ -225,4 +227,40 @@ test("sign-in through the real login form works by touch on mobile", async ({ pa
   await page.getByRole("button", { name: "Sign in" }).tap();
   await expect(page).toHaveURL(/\/requests\/new$/);
   await expectNoHorizontalOverflow(page);
+});
+
+test("TASK-038: the working-day preview and the Holidays page pass at every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/requests/new");
+  await page.locator('input[name="startDate"]').fill(future("2027-03-01")); // Monday
+  await page.locator('input[name="endDate"]').fill(future("2027-03-14")); // Sunday
+  await expect(page.getByText("10 days requested (working days")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.locator('input[name="endDate"]').fill(future("2027-03-01"));
+  await page.locator('input[name="startDate"]').fill(future("2027-03-06")); // Saturday
+  await page.locator('input[name="endDate"]').fill(future("2027-03-07"));
+  await expect(page.getByText("These dates have no working days")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  await signInAs(context, "hr_admin", USERS.carla);
+  await page.goto("/holidays");
+  await expect(page.getByText("Christmas Day (sample)").first()).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+});
+
+test("TASK-038 B: the holiday / rest day work page passes at every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/work-requests");
+  await expect(page.getByRole("heading", { name: "Holiday / rest day work" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
 });

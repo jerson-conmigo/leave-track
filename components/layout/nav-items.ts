@@ -1,4 +1,7 @@
 import {
+  Banknote,
+  BriefcaseBusiness,
+  CalendarDays,
   CalendarPlus,
   ClipboardCheck,
   LayoutDashboard,
@@ -19,9 +22,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/requests/new", label: "New request", icon: CalendarPlus, group: "me" },
   { href: "/requests", label: "My requests", icon: ListChecks, group: "me" },
   { href: "/balance", label: "Balance", icon: Wallet, group: "me" },
+  { href: "/work-requests", label: "Holiday work", icon: BriefcaseBusiness, group: "me" }, // TASK-038 B
   { href: "/approvals", label: "Approvals", icon: ClipboardCheck, group: "manage" },
   { href: "/audit", label: "Audit report", icon: ScrollText, group: "manage" },
   { href: "/policies", label: "Leave policies", icon: SlidersHorizontal, group: "manage" },
+  { href: "/holidays", label: "Holidays", icon: CalendarDays, group: "manage" }, // TASK-038
+  { href: "/payroll", label: "Payroll", icon: Banknote, group: "manage" }, // TASK-038 Phase B
   { href: "/resolutions", label: "Resolutions", icon: Scale, group: "manage" },
 ];
 

@@ -81,7 +81,10 @@ export const memoryAccrualStore: AccrualStore = {
     if ("tooFarBehind" in plan)
       return { status: "too_far_behind", monthsMissing: plan.tooFarBehind };
 
-    const tracked = new Set(mockDb.leaveTypes.filter((t) => t.tracksBalance).map((t) => t.id));
+    // TASK-038 Phase B: only accruing types (CTO never accrues) — mirrors `t.accrues` in SQL.
+    const tracked = new Set(
+      mockDb.leaveTypes.filter((t) => t.tracksBalance && t.accrues).map((t) => t.id),
+    );
 
     const accrued: AccruedPeriod[] = [];
     for (const period of plan.periods) {

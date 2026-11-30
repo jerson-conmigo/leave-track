@@ -133,6 +133,8 @@ const input = (n = 1) => ({
   startDate: future(`2027-0${n}-10`),
   endDate: future(`2027-0${n}-11`),
   reason: "Family visit",
+  days: 1, // TASK-038: only used by direct store inserts (the service computes its own)
+  dayCountRule: "business" as const,
 });
 
 describe.each<[string, () => Promise<Backend>]>([

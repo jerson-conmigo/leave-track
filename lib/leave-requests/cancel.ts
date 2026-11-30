@@ -4,7 +4,6 @@ import type { Session } from "@/lib/auth/session";
 import { todayUtc } from "@/lib/data/dates";
 import type { CancelLeaveRequestResult } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
-import { countDays } from "@/lib/format";
 import type { CancelStore } from "@/lib/leave-requests/store";
 import { logger } from "@/lib/logger";
 
@@ -31,7 +30,6 @@ export async function cancelLeaveRequest(
     requestId: id.data,
     actorId: session.userId,
     today: todayUtc(now),
-    daysFor: countDays,
   });
 
   if (!outcome.ok) {

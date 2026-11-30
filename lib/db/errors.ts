@@ -123,6 +123,94 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     code: "CONFLICT",
     message: "There's already an open resolution for this balance.",
   },
+  // TASK-038 Phase B — work requests, CTO and payroll records.
+  leave_type_must_accrue: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message:
+      "CTO is credited only by approved holiday / rest day work, so it has no accrual policy.",
+  },
+  work_requests_one_live_per_date: {
+    sqlstate: "23505",
+    code: "CONFLICT",
+    message: "You already have a pending or approved work request for that date.",
+  },
+  work_requests_no_self_decision: {
+    sqlstate: "23514",
+    code: "FORBIDDEN",
+    message: "You can't decide your own work request.",
+  },
+  work_requests_reject_reason: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Give the employee a reason (at least 3 characters).",
+  },
+  work_requests_hours_range: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Hours must be between 0.25 and 24.",
+  },
+  work_requests_transition_guard: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "That work request has already been decided or withdrawn.",
+  },
+  app_settings_cto_hours_per_day_confirmed: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "The CTO hours-per-day setting must record the HR Admin who confirmed it.",
+  },
+  work_request_events_append_only: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "Work request history can't be changed.",
+  },
+  payroll_compensation_records_request_key: {
+    sqlstate: "23505",
+    code: "CONFLICT",
+    message: "This work request already has a payroll record.",
+  },
+  payroll_compensation_records_guard: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "A payroll record can only be marked processed once.",
+  },
+  payroll_compensation_records_no_self_processing: {
+    sqlstate: "23514",
+    code: "FORBIDDEN",
+    message: "You can't process your own compensation.",
+  },
+  // TASK-038 — holidays and stored day counts.
+  holidays_live_date_key: {
+    sqlstate: "23505",
+    code: "CONFLICT",
+    message: "There's already a holiday on that date.",
+  },
+  holidays_remove_future_only: {
+    sqlstate: "23514",
+    code: "CONFLICT",
+    message: "That holiday has already started or passed, so it stays in the calendar.",
+  },
+  holidays_append_only: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "Holidays can't be edited. Remove it (before its date) and add it again.",
+  },
+  holidays_kind_valid: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Choose the kind of holiday.",
+  },
+  holidays_name_length: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Name the holiday (2–100 characters).",
+  },
+  leave_requests_days_immutable: {
+    sqlstate: "23514",
+    code: "CONFLICT",
+    message: "A request's day count is fixed when it is submitted.",
+  },
   // TASK-039 — effective-dated policy versions.
   leave_policy_versions_user_type_month_key: {
     sqlstate: "23505",

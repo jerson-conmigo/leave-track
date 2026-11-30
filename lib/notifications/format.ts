@@ -1,4 +1,11 @@
-import { formatDate, formatDateRange, formatDays, formatMonth } from "@/lib/format";
+import { type WorkClassification, WORK_CLASSIFICATION_LABEL } from "@/lib/calendar/classify";
+import {
+  formatDate,
+  formatDateRange,
+  formatDayNumber,
+  formatDays,
+  formatMonth,
+} from "@/lib/format";
 import type { Notification } from "@/lib/notifications/types";
 
 /**
@@ -49,6 +56,21 @@ export function notificationText(n: Notification): string {
     const last = a.lastPeriod ? ` The last month accrued is ${formatMonth(a.lastPeriod)}.` : "";
     return `The monthly accrual for ${formatMonth(a.period)} hasn't run.${last} Run it manually or check the scheduled job.`;
   }
+  // TASK-038 Phase B — holiday / rest day work requests.
+  if (n.type === "work_request.submitted") {
+    const w = n.payload;
+    const what = w.compensation === "cto" ? "CTO" : "cash compensation";
+    return `${w.requesterName} worked ${formatDayNumber(w.hours)} ${w.hours === 1 ? "hour" : "hours"} on ${formatDate(w.workDate)} (${WORK_CLASSIFICATION_LABEL[w.classification as WorkClassification] ?? w.classification}) and asks for ${what}.`;
+  }
+  if (n.type === "work_request.decided") {
+    const w = n.payload;
+    if (w.decision === "rejected") {
+      return `Your work request for ${formatDate(w.workDate)} was rejected by ${w.decidedByName}.${w.reason ? ` Reason: ${w.reason}` : ""}`;
+    }
+    return w.compensation === "cto"
+      ? `Your work request for ${formatDate(w.workDate)} was approved by ${w.decidedByName}: ${formatDays(w.ctoDays ?? 0)} of CTO added to your balance.`
+      : `Your work request for ${formatDate(w.workDate)} was approved by ${w.decidedByName} and sent to HR/payroll for processing.`;
+  }
   const p = n.payload;
   const when = formatDateRange(p.startDate, p.endDate);
   if (n.type === "request.reminder") {
@@ -95,6 +117,8 @@ export function notificationHref(n: Notification): string {
     return "/balance";
   }
   if (n.type === "accrual.missed") return "/dashboard";
+  if (n.type === "work_request.submitted") return "/approvals";
+  if (n.type === "work_request.decided") return "/work-requests";
   if (n.type === "resolution.expired") {
     return n.recipientId === n.payload.employeeId ? "/balance" : "/resolutions?tab=history";
   }

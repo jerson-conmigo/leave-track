@@ -5,7 +5,7 @@ export type RecoveryAboveRate = { period: string; amount: number };
 
 export type ScheduleOutcome =
   | { ok: true; version: LeavePolicyVersion; recoveriesAboveRate: RecoveryAboveRate[] }
-  | { ok: false; reason: "not_found" | "untracked" };
+  | { ok: false; reason: "not_found" | "untracked" | "not_accruing" };
 
 export type WithdrawOutcome =
   | { ok: true; version: LeavePolicyVersion }

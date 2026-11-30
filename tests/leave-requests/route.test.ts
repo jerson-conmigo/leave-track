@@ -122,7 +122,7 @@ describe("GET /api/leave-requests?scope=mine (TASK-012)", () => {
     expect(json.success).toBe(true);
     expect(
       json.data.balances.map((b: { leaveType: { name: string } }) => b.leaveType.name),
-    ).toEqual(["Vacation", "Sick", "Unpaid"]);
+    ).toEqual(["Vacation", "Sick", "Unpaid", "CTO"]);
     // AC1/AC2 shape: confirmed and pending reported separately, dated by the accrual run.
     expect(json.data.balances[0]).toMatchObject({
       confirmed: 11.25,

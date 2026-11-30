@@ -10,6 +10,8 @@ export const ROUTE_ACCESS: readonly { prefix: string; roles: readonly Role[] }[]
   { prefix: "/approvals", roles: ["manager", "hr_admin"] },
   { prefix: "/audit", roles: ["hr_admin"] },
   { prefix: "/policies", roles: ["hr_admin"] },
+  { prefix: "/holidays", roles: ["hr_admin"] }, // TASK-038
+  { prefix: "/payroll", roles: ["hr_admin"] }, // TASK-038 Phase B (D-8)
   { prefix: "/resolutions", roles: ["hr_admin"] }, // TASK-032
 ];
 
