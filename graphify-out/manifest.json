@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "docs/prd/PRD-LeaveTrack-v1.0.md": {
-    "mtime": 1796035669.258144,
-    "seen": 1796035674.656152,
-    "ast_hash": "e1a2a8790367ef74e62c1a7b1e6c4c3f",
+    "mtime": 1796038866.1215446,
+    "seen": 1796038871.307263,
+    "ast_hash": "2f1610caae0fc12cd3cd279dfcea234b",
     "semantic_hash": ""
   },
   "knowledge/rules/arch-summary.md": {
@@ -750,9 +750,9 @@
     "semantic_hash": ""
   },
   "knowledge/retros/2026-11-24-day0-scaffold.md": {
-    "mtime": 1796035669.6298454,
-    "seen": 1796035674.656296,
-    "ast_hash": "f6d6b9b6a1429813389f11e4974a3a54",
+    "mtime": 1796038855.5992465,
+    "seen": 1796038860.607627,
+    "ast_hash": "5155b0ff3bbb90b086c76851ecdc9bc9",
     "semantic_hash": ""
   },
   "tests/db/schema.test.ts": {

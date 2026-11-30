@@ -19738,7 +19738,7 @@
       "node_kind": "heading",
       "norm_label": "non-functional requirements (additions)",
       "source_file": "docs/prd/PRD-LeaveTrack-v1.0.md",
-      "source_location": "L240"
+      "source_location": "L247"
     },
     {
       "id": "docs_prd_prd_leavetrack_v1_0_out_of_scope",
@@ -19762,7 +19762,7 @@
       "node_kind": "heading",
       "norm_label": "out of scope (additions)",
       "source_file": "docs/prd/PRD-LeaveTrack-v1.0.md",
-      "source_location": "L246"
+      "source_location": "L253"
     },
     {
       "id": "docs_prd_prd_leavetrack_v1_0_product_requirements_document_leavetrack_v1_0",
@@ -19834,7 +19834,7 @@
       "node_kind": "heading",
       "norm_label": "user stories (epic 2)",
       "source_file": "docs/prd/PRD-LeaveTrack-v1.0.md",
-      "source_location": "L125"
+      "source_location": "L132"
     },
     {
       "id": "claude_agents_pr_verifier",
@@ -28837,7 +28837,7 @@
       "node_kind": "heading",
       "norm_label": "coverage baseline (task-021, 2026-11-26)",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L118"
+      "source_location": "L136"
     },
     {
       "id": "knowledge_retros_2026_11_24_day0_scaffold_epic_2_planning_2026_11_26",
@@ -28849,7 +28849,7 @@
       "node_kind": "heading",
       "norm_label": "epic 2 planning (2026-11-26)",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L76"
+      "source_location": "L87"
     },
     {
       "id": "knowledge_retros_2026_11_24_day0_scaffold_fixed_in_validate",
@@ -29601,7 +29601,7 @@
       "node_kind": "heading",
       "norm_label": "b30 \u2014 pglite lifecycle and ci memory (2026-11-26)",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L132"
+      "source_location": "L150"
     },
     {
       "id": "tests_db_schema_test_rationale_21",
@@ -113874,7 +113874,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/prd/PRD-LeaveTrack-v1.0.md",
-      "source_location": "L125",
+      "source_location": "L132",
       "weight": 1.0
     },
     {
@@ -113885,7 +113885,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/prd/PRD-LeaveTrack-v1.0.md",
-      "source_location": "L240",
+      "source_location": "L247",
       "weight": 1.0
     },
     {
@@ -113896,7 +113896,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/prd/PRD-LeaveTrack-v1.0.md",
-      "source_location": "L246",
+      "source_location": "L253",
       "weight": 1.0
     },
     {
@@ -114941,7 +114941,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L118",
+      "source_location": "L136",
       "weight": 1.0
     },
     {
@@ -114952,7 +114952,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L132",
+      "source_location": "L150",
       "weight": 1.0
     },
     {
@@ -114985,7 +114985,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L76",
+      "source_location": "L87",
       "weight": 1.0
     },
     {
@@ -129430,7 +129430,7 @@
       "confidence_score": 0.95,
       "context": "closeAfterEachTest()",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L186",
+      "source_location": "L204",
       "weight": 1.0
     },
     {
@@ -129454,7 +129454,7 @@
       "confidence_score": 0.95,
       "context": "closeAll()",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L186",
+      "source_location": "L204",
       "weight": 1.0
     },
     {
@@ -129490,7 +129490,7 @@
       "confidence_score": 0.95,
       "context": "createTestDb",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L187",
+      "source_location": "L205",
       "weight": 1.0
     },
     {
@@ -129694,7 +129694,7 @@
       "confidence_score": 0.95,
       "context": "migratedDb",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L187",
+      "source_location": "L205",
       "weight": 1.0
     },
     {
@@ -129874,7 +129874,7 @@
       "confidence_score": 0.95,
       "context": "safeRedirectPath",
       "source_file": "knowledge/retros/2026-11-24-day0-scaffold.md",
-      "source_location": "L111",
+      "source_location": "L129",
       "weight": 1.0
     },
     {
@@ -130107,5 +130107,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "96a634599c823a254587474f19611a6edb977e57"
+  "built_at_commit": "75329d500cb7d568fe5bbaa9dd19e1e856bae5a5"
 }

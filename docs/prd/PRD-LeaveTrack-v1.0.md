@@ -121,6 +121,13 @@ Architecture: `docs/arch-docs/ARCH-LeaveTrack-v1.0.md` (Revision v1.1) and ADR-L
   existed before this rule keep their calendar-day counts. A request with no working day is
   refused. The 90-day maximum stays calendar-based. _Pending (P-A1):_ the official holiday list
   is HR's to enter each year; the holidays in development data are samples only.
+- **R-12 Leave and work-request conflicts (agreed; TASK-060 — not yet built).** A date cannot be
+  both on leave and claimed as holiday / rest-day work. A pending or approved leave request blocks
+  a work request for an overlapping date, and a pending or approved work request blocks a leave
+  request over that date; rejected, cancelled or withdrawn requests block nothing. The rule applies
+  whichever is submitted first. Excluding a holiday from the leave-day count does not make that
+  date eligible for work compensation. HR may resolve an exceptional conflict with an explicit
+  override that requires a reason and is recorded in the audit history.
 
 ### User Stories (EPIC 2)
 
