@@ -43,8 +43,9 @@ type UserRow = {
   role: Role;
   manager_id: string | null;
   is_active: boolean;
+  sessions_valid_after: unknown;
 };
-const USER_COLUMNS = `id, name, email, role::text, manager_id, is_active`;
+const USER_COLUMNS = `id, name, email, role::text, manager_id, is_active, sessions_valid_after`;
 const toUser = (r: UserRow): User => ({
   id: r.id,
   name: r.name,
@@ -52,6 +53,8 @@ const toUser = (r: UserRow): User => ({
   role: r.role,
   managerId: r.manager_id,
   isActive: r.is_active,
+  // Present only once set (optional on User, like the mock store).
+  ...(r.sessions_valid_after == null ? {} : { sessionsValidAfter: toIso(r.sessions_valid_after) }),
 });
 
 /**

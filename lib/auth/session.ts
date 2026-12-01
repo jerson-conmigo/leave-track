@@ -44,6 +44,14 @@ export const getSession = cache(async (): Promise<Session | null> => {
   // next request — they sign in again with the new role), and so does deactivation (TASK-043
   // AC3, checked on every request).
   if (!user || !user.isActive || user.role !== claims.role) return null;
+  // TASK-044 (AC2): a password change signs out every session started before it (whole
+  // seconds — the session it was changed from is re-issued with a fresh iat).
+  if (
+    user.sessionsValidAfter &&
+    claims.iat < Math.floor(Date.parse(user.sessionsValidAfter) / 1000)
+  ) {
+    return null;
+  }
 
   return {
     userId: user.id,

@@ -85,6 +85,16 @@ describe("getSession", () => {
     expect(await getSession()).toBeNull();
   });
 
+  it("TASK-044 AC2: a session signed in before a password change is refused; one after is fine", async () => {
+    signIn(USER_IDS.ana, "employee");
+    expect(await getSession()).not.toBeNull();
+    const ana = mockDb.users.find((u) => u.id === USER_IDS.ana)!;
+    ana.sessionsValidAfter = new Date((now() + 5) * 1000).toISOString(); // changed "later"
+    expect(await getSession()).toBeNull(); // this older session (another device) is out
+    ana.sessionsValidAfter = new Date((now() - 5) * 1000).toISOString();
+    expect(await getSession()).not.toBeNull(); // signed in after the change
+  });
+
   it("user no longer exists → null", async () => {
     signIn("00000000-0000-4000-8000-000000000999", "employee");
     expect(await getSession()).toBeNull();

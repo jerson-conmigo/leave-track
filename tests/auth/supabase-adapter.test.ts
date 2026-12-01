@@ -218,3 +218,62 @@ describe("signOut (AC3)", () => {
     expect(expired(writes, "sb-x-auth-token")).toBe(true);
   });
 });
+
+/** TASK-044 — re-authenticate, set the new password, then sign out the OTHER sessions. */
+describe("changePassword", () => {
+  const input = {
+    email: "a@x.co",
+    currentPassword: "old-password-1",
+    newPassword: "new-password-2",
+    expectAuthUserId: AUTH_ID,
+  };
+
+  it("re-auth → update → signOut({ scope: 'others' }), in that order", async () => {
+    const order: string[] = [];
+    auth.signInWithPassword.mockImplementation(async () => {
+      order.push("reauth");
+      return { data: { user: { id: AUTH_ID } }, error: null };
+    });
+    auth.updateUser.mockImplementation(async () => {
+      order.push("update");
+      return { data: { user: { id: AUTH_ID } }, error: null };
+    });
+    auth.signOut.mockImplementation(async () => {
+      order.push("signout");
+      return { error: null };
+    });
+    expect(await supabaseAccount.changePassword(io().cookies, input)).toEqual({
+      ok: true,
+      authUserId: AUTH_ID,
+    });
+    expect(order).toEqual(["reauth", "update", "signout"]);
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({
+      email: "a@x.co",
+      password: "old-password-1",
+    });
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: "new-password-2" });
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "others" });
+  });
+
+  it("a wrong current password stops before any change", async () => {
+    auth.signInWithPassword.mockResolvedValue({ data: { user: null }, error: { status: 400 } });
+    expect(await supabaseAccount.changePassword(io().cookies, input)).toEqual({
+      ok: false,
+      reason: "wrong_password",
+    });
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("re-authenticating as a DIFFERENT identity is refused — no change", async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: { user: { id: "30000000-0000-4000-8000-00000000beef" } },
+      error: null,
+    });
+    expect(await supabaseAccount.changePassword(io().cookies, input)).toEqual({
+      ok: false,
+      reason: "refused",
+    });
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+});

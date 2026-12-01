@@ -12,6 +12,10 @@ and revoking sign-out. The provider session proves identity; the app's signed `l
 names the linked user. Session policy (TASK-025) is built. MFA (TASK-046), RLS (TASK-042) and the
 admin invite UI remain. TASK-043 built user administration but kept the invite in the CLI
 (`npm run user:invite`), so the service-role key stays out of the app (ADR-LeaveTrack-E012).
+TASK-044 added the password change on /profile: re-authentication with the current password
+(`signInWithPassword` as the SAME linked identity), `updateUser`, then `signOut({ scope: "others" })`
+— and `users.sessions_valid_after`, so every other app session is refused from its next request
+while the one used for the change is re-issued. Attempts share the sign-in throttle.
 
 ## Context
 

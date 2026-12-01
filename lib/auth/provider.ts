@@ -26,6 +26,10 @@ import { env } from "@/lib/env";
  */
 export type EmailLinkType = "invite" | "recovery";
 export type ProviderResult = { ok: true; authUserId: string } | { ok: false };
+/** TASK-044: why a password change didn't happen. */
+export type ChangePasswordResult =
+  | { ok: true; authUserId: string }
+  | { ok: false; reason: "wrong_password" | "refused" | "unsupported" };
 
 /** Returned by `currentProviderUser` for an adapter without a provider session (mock). */
 export const NO_PROVIDER_SESSION = "no-provider-session";
@@ -53,6 +57,20 @@ export interface AuthProvider {
   requestPasswordReset(email: string, redirectTo: string): Promise<void>;
   /** Revoke the provider session (sign-out) and clear its cookies. */
   signOut(io: CookieIO): Promise<void>;
+  /**
+   * TASK-044 — change the signed-in person's password: re-authenticate with `currentPassword`
+   * (must be the same identity as `expectAuthUserId`), set `newPassword`, and revoke the
+   * person's OTHER provider sessions. The current provider session stays signed in.
+   */
+  changePassword(
+    io: CookieIO,
+    input: {
+      email: string;
+      currentPassword: string;
+      newPassword: string;
+      expectAuthUserId: string;
+    },
+  ): Promise<ChangePasswordResult>;
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -109,6 +127,8 @@ export const mockAuthProvider: AuthProvider = {
   setPassword: async () => ({ ok: false }),
   requestPasswordReset: async () => {},
   signOut: async () => {},
+  // Demo sign-in has no passwords (TASK-044).
+  changePassword: async () => ({ ok: false, reason: "unsupported" }),
 };
 
 /** Supabase Auth adapter (TASK-024) — every deployed environment. */

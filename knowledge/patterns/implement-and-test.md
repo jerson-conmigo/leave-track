@@ -390,3 +390,9 @@ account from `lib/auth/dev-accounts.ts`) and record 401s. If one route fails whi
 works everywhere else, the dev server may be running a stale compile of that route (here: an old
 repository without `is_active`, so everyone looked deactivated) — touching the file or restarting
 `npm run dev` clears it.
+
+TASK-044 showed touching isn't always enough: a server module that other pages had already loaded
+(`lib/validation/auth.ts`) kept its OLD in-memory copy, so a newly added export was `undefined`
+at runtime while unit tests passed. When the user's `next dev` must not be restarted, verify on a
+clean build instead: `npx next build && npx next start -p 3100` (separate from `.next/dev`), run
+the real check against :3100, then stop it. Tell the user to restart their dev server.

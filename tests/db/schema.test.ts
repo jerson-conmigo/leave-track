@@ -34,7 +34,17 @@ const ARCH_TABLES = [
 
 /** Columns per ARCH-LeaveTrack-v1.0 › Data Model (+ approved additions). */
 const EXPECTED_COLUMNS: Record<string, string[]> = {
-  users: ["id", "name", "email", "role", "manager_id", "created_at", "auth_user_id", "is_active"],
+  users: [
+    "id",
+    "name",
+    "email",
+    "role",
+    "manager_id",
+    "created_at",
+    "auth_user_id",
+    "is_active",
+    "sessions_valid_after",
+  ],
   leave_types: ["id", "name", "tracks_balance", "max_backdate_days", "accrues"], // TASK-027, TASK-038 B
   leave_policy_versions: [
     "id",

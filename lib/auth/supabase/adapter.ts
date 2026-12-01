@@ -65,6 +65,32 @@ export const supabaseAccount: SupabaseAccount = {
     }
   },
 
+  async changePassword(io, { email, currentPassword, newPassword, expectAuthUserId }) {
+    try {
+      const client = createSupabaseServerClient(io);
+      // (a) Re-authenticate (AC1) — the SAME identity as the session, never matched by email.
+      const auth = await client.auth.signInWithPassword({ email, password: currentPassword });
+      if (auth.error || !auth.data.user) return { ok: false, reason: "wrong_password" };
+      if (auth.data.user.id !== expectAuthUserId) {
+        warn(null, "password change: re-authenticated as a different identity");
+        return { ok: false, reason: "refused" };
+      }
+      // (b) The new password, on this (fresh) session.
+      const updated = await client.auth.updateUser({ password: newPassword });
+      if (updated.error || !updated.data.user) {
+        warn(updated.error, "password change refused");
+        return { ok: false, reason: "refused" };
+      }
+      // (c) Sign out every OTHER session of this person at the provider (AC2).
+      const others = await client.auth.signOut({ scope: "others" });
+      if (others.error) warn(others.error, "revoking other sessions failed");
+      return { ok: true, authUserId: updated.data.user.id };
+    } catch (error) {
+      warn(error, "password change threw");
+      return { ok: false, reason: "refused" };
+    }
+  },
+
   async verifyEmailLink(io, tokenHash, type) {
     try {
       const { error } = await createSupabaseServerClient(io).auth.verifyOtp({

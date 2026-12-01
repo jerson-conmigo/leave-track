@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { LogOut, UserRound } from "lucide-react";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { logoutAction } from "@/app/(public)/login/actions";
@@ -75,6 +76,13 @@ export function UserMenu({ name, email, role, theme = "system" }: UserMenuProps)
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        {/* TASK-044: your details and password. */}
+        <DropdownMenuItem asChild>
+          <Link href="/profile">
+            <UserRound aria-hidden />
+            Profile
+          </Link>
+        </DropdownMenuItem>
         <form action={logoutAction}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">

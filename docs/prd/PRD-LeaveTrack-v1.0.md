@@ -247,6 +247,8 @@ or cash compensation, so that the extra work is recognised.
 
 **US-20 — Profile, Password and Email Change** _(BR-14)_
 - AC1: Given I am signed in, when I change my password, then I must re-enter my current password.
+  _(Built in TASK-044 on /profile: wrong attempts share the sign-in throttle, and a change signs
+  the person out on their other devices immediately.)_
 - AC2: Given I request a new email address, when HR approves it and I confirm from the new address, then it becomes my sign-in email; each step is audited.
 
 **US-21 — Analytics and Balance Graphs** _(BR-15)_

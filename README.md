@@ -389,6 +389,14 @@ Both are **development only**: they return 404 in every deployed environment.
 - The document is generated from the zod schemas (`lib/api/openapi.ts`, `lib/api/schemas.ts`)
   and checked against the OpenAPI 3.1 schema and the real handlers by `tests/api/`.
 
+### Your profile (TASK-044)
+
+- **Profile** (user menu, everyone): your name, email, role and manager — ask HR to change your
+  name or email.
+- **Change password**: enter the current one, then the new one twice (12–72 characters, different
+  from the current one). Wrong attempts count toward the sign-in limit. On success you stay signed
+  in here and are signed out everywhere else straight away. Not available with demo sign-in.
+
 ### Users (TASK-043)
 
 - **Users** (HR Admins): add people (name, email, role, manager), change a role or manager, and

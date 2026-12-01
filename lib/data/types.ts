@@ -27,6 +27,11 @@ export type User = {
   managerId: string | null;
   /** TASK-043: false = deactivated — can't sign in, decides nothing (no hard delete). */
   isActive: boolean;
+  /**
+   * TASK-044 (AC2): sessions signed in before this ISO time are refused (set by a password
+   * change). Absent / null = never revoked.
+   */
+  sessionsValidAfter?: string | null;
 };
 
 export type LeaveType = {

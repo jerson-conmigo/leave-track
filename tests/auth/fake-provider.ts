@@ -17,6 +17,10 @@ export function fakeSupabaseProvider() {
     setPassword: vi.fn<AuthProvider["setPassword"]>(async () => ({ ok: false })),
     requestPasswordReset: vi.fn<AuthProvider["requestPasswordReset"]>(async () => {}),
     signOut: vi.fn<AuthProvider["signOut"]>(async () => {}),
+    changePassword: vi.fn<AuthProvider["changePassword"]>(async () => ({
+      ok: false,
+      reason: "wrong_password" as const,
+    })),
   };
 }
 

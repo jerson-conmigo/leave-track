@@ -45,6 +45,14 @@ database are unchanged.
 | No sign-in identity linked yet        | **Invite pending**            | Added by HR; signs in after the invite email.                  |
 | Moving a leaver's direct reports      | **Move their N reports to …** | Their pending requests then wait for that person.              |
 
+## Profile (TASK-044)
+
+| Concept                          | On screen                                    |
+| -------------------------------- | -------------------------------------------- |
+| The signed-in person's own page  | **Profile** (user menu)                      |
+| Re-authentication                | **Current password**                         |
+| Other sessions ended on change   | **You've been signed out on your other devices.** |
+
 ## Strings reviewed (TASK-062)
 
 Scope (decision D3): the 14 examples from the TASK-038 gap analysis, plus a sweep of the same
