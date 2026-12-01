@@ -32,6 +32,9 @@ export type User = {
    * change). Absent / null = never revoked.
    */
   sessionsValidAfter?: string | null;
+  /** TASK-045: the name's parts (users.name = first + " " + last, kept by the database). */
+  firstName?: string;
+  lastName?: string;
 };
 
 export type LeaveType = {

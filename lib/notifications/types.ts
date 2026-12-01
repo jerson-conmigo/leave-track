@@ -23,6 +23,10 @@ export const NOTIFICATION_TYPES = [
   "work_request.decided",
   // TASK-060: HR recorded an exception / disposition on a leave ↔ work-request conflict
   "work_request.conflict_exception",
+  // TASK-045: identity changes (email / name) and changes HR made to your profile
+  "identity_change.requested",
+  "identity_change.decided",
+  "identity_change.applied",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -75,7 +79,32 @@ export type Notification =
   | NotificationBase<"accrual.missed", AccrualMissedPayload>
   | NotificationBase<"work_request.submitted", WorkRequestSubmittedPayload>
   | NotificationBase<"work_request.decided", WorkRequestDecidedPayload>
-  | NotificationBase<"work_request.conflict_exception", WorkRequestConflictExceptionPayload>;
+  | NotificationBase<"work_request.conflict_exception", WorkRequestConflictExceptionPayload>
+  | NotificationBase<"identity_change.requested", IdentityChangeRequestedPayload>
+  | NotificationBase<"identity_change.decided", IdentityChangeDecidedPayload>
+  | NotificationBase<"identity_change.applied", IdentityChangeAppliedPayload>;
+
+/** TASK-045 — to HR Admins: someone asks to change their email or name. */
+export type IdentityChangeRequestedPayload = {
+  requestId: string;
+  kind: "email" | "name";
+  employeeId: string;
+  employeeName: string;
+};
+/** TASK-045 — to the person: HR approved (email: confirm next; name: done) or rejected. */
+export type IdentityChangeDecidedPayload = {
+  requestId: string;
+  kind: "email" | "name";
+  decision: "approved" | "applied" | "rejected";
+  decidedByName: string;
+  reason: string | null;
+};
+/** TASK-045 — to the person: HR changed their name (override) or photo; or the email change completed. */
+export type IdentityChangeAppliedPayload = {
+  kind: "name" | "photo" | "photo_removed" | "email";
+  byName: string | null;
+  reason: string | null;
+};
 
 /**
  * TASK-060 — to the employee and their manager: HR recorded how a leave / work-request conflict

@@ -32,6 +32,10 @@ export type ChangePasswordResult =
   | { ok: false; reason: "wrong_password" | "refused" | "unsupported" };
 
 /** Returned by `currentProviderUser` for an adapter without a provider session (mock). */
+/** TASK-045 — confirming an email change; `email` is the identity's address afterwards. */
+export type EmailChangeConfirmation =
+  { ok: true; authUserId: string; email: string } | { ok: false };
+
 export const NO_PROVIDER_SESSION = "no-provider-session";
 
 export interface AuthProvider {
@@ -71,6 +75,17 @@ export interface AuthProvider {
       expectAuthUserId: string;
     },
   ): Promise<ChangePasswordResult>;
+  /**
+   * TASK-045 — ask the provider to change THIS session's sign-in email (it emails confirmation
+   * link to the NEW address; the old address is told once it's done). Uses the
+   * person's own session — no service-role key (ADR-E004).
+   */
+  requestEmailChange(
+    io: CookieIO,
+    input: { newEmail: string; expectAuthUserId: string },
+  ): Promise<{ ok: true } | { ok: false; reason: "refused" | "unsupported" }>;
+  /** TASK-045 — verify an email-change link; returns the identity and its email afterwards. */
+  confirmEmailChange(io: CookieIO, tokenHash: string): Promise<EmailChangeConfirmation>;
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -129,6 +144,9 @@ export const mockAuthProvider: AuthProvider = {
   signOut: async () => {},
   // Demo sign-in has no passwords (TASK-044).
   changePassword: async () => ({ ok: false, reason: "unsupported" }),
+  // …and no email (TASK-045): email changes are hidden in demo sign-in.
+  requestEmailChange: async () => ({ ok: false, reason: "unsupported" }),
+  confirmEmailChange: async () => ({ ok: false }),
 };
 
 /** Supabase Auth adapter (TASK-024) — every deployed environment. */

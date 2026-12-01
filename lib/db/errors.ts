@@ -432,6 +432,52 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     code: "CONFLICT",
     message: "A user with this email already exists.",
   },
+  // TASK-045 — identity changes and photos (the services check first; these are the backstops).
+  identity_change_requests_one_open: {
+    sqlstate: "23505",
+    code: "CONFLICT",
+    message: "You already have an open request for this change. Cancel it first.",
+  },
+  identity_change_requests_not_own: {
+    sqlstate: "23514",
+    code: "FORBIDDEN",
+    message: "You can't decide your own request.",
+  },
+  identity_change_requests_transition: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "This request has already been decided or closed.",
+  },
+  identity_change_requests_reject_reason: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Give a reason (at least 3 characters).",
+  },
+  identity_change_requests_name_reason: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Give a reason (at least 3 characters).",
+  },
+  identity_change_events_append_only: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "Identity change history can't be changed.",
+  },
+  user_photos_size: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Choose an image of 512 KB or less.",
+  },
+  user_photos_mime_valid: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Choose a PNG, JPEG or WebP image.",
+  },
+  users_first_name_present: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Enter the first name.",
+  },
 };
 
 /** SQLSTATE-only mappings (no constraint name involved). */

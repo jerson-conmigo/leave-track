@@ -44,6 +44,8 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
     "auth_user_id",
     "is_active",
     "sessions_valid_after",
+    "first_name", // TASK-045
+    "last_name", // TASK-045
   ],
   leave_types: ["id", "name", "tracks_balance", "max_backdate_days", "accrues"], // TASK-027, TASK-038 B
   leave_policy_versions: [
@@ -123,6 +125,12 @@ const EXPECTED_FKS: [string, string, string][] = [
   ["app_setting_changes", "changed_by", "users"], // TASK-040
   ["user_admin_events", "user_id", "users"], // TASK-043
   ["user_admin_events", "actor_id", "users"], // TASK-043
+  ["identity_change_requests", "user_id", "users"], // TASK-045
+  ["identity_change_requests", "decided_by", "users"],
+  ["identity_change_events", "request_id", "identity_change_requests"],
+  ["identity_change_events", "actor_id", "users"],
+  ["user_photos", "user_id", "users"],
+  ["user_photos", "updated_by", "users"],
   // TASK-038: the holiday calendar
   ["holidays", "created_by", "users"],
   ["holidays", "removed_by", "users"],
@@ -286,6 +294,9 @@ describe("AC2 — all 6 tables exist with FKs matching the arch doc", () => {
         "work_conflict_exceptions", // TASK-060
         "app_setting_changes", // TASK-040
         "user_admin_events", // TASK-043
+        "identity_change_requests", // TASK-045
+        "identity_change_events", // TASK-045
+        "user_photos", // TASK-045
       ].sort(),
     );
   });

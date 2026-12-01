@@ -21,6 +21,8 @@ export function fakeSupabaseProvider() {
       ok: false,
       reason: "wrong_password" as const,
     })),
+    requestEmailChange: vi.fn<AuthProvider["requestEmailChange"]>(async () => ({ ok: true })),
+    confirmEmailChange: vi.fn<AuthProvider["confirmEmailChange"]>(async () => ({ ok: false })),
   };
 }
 

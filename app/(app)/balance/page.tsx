@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NoApproverNotice } from "@/components/leave/no-approver-notice";
 import { Info } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { BalanceCard } from "@/components/leave/balance-card";
@@ -13,6 +14,10 @@ export const metadata: Metadata = { title: "Balance" };
 
 export default async function BalancePage() {
   const session = await requireSession();
+  // TASK-045 (AC6): nobody can approve this person's requests → explain instead of the page.
+  if (!(await repository.canBeApproved(session.userId))) {
+    return <NoApproverNotice title="Balance" />;
+  }
   const [balances, resolution, schedule] = await Promise.all([
     repository.getBalances(session.userId),
     repository.getMyResolution(session.userId), // TASK-033: own rows only, scoped in SQL

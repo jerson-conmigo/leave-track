@@ -87,6 +87,7 @@ describe("session boundary", () => {
 
   it("the users row is found by auth_user_id, never by email, at sign-in (TASK-024)", () => {
     expect(using(/getUserByAuthUserId/)).toEqual([
+      "app/(public)/auth/confirm/route.ts", // TASK-045: email-change links, by identity
       "app/(public)/auth/set-password/actions.ts",
       "app/(public)/login/actions.ts",
       "lib/auth/session.ts",
@@ -94,7 +95,11 @@ describe("session boundary", () => {
       "lib/data/postgres-repository.ts",
       "lib/data/repositories.ts",
     ]);
-    expect(using(/getUserByEmail|by_email|where\s+(lower\()?email/i)).toEqual([]);
+    // TASK-045's emailInUse is the one exception: a yes/no uniqueness check for a requested new
+    // address (the users_email_lower_key rule) — it returns a boolean, never a user.
+    expect(using(/getUserByEmail|by_email|where\s+(lower\()?email/i)).toEqual([
+      "lib/identity-changes/postgres-store.ts",
+    ]);
   });
 
   it("only the auth port signs or verifies session tokens", () => {

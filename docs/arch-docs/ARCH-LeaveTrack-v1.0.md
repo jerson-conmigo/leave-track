@@ -15,6 +15,8 @@ Rationale: the team already runs Next.js + Supabase on other projects (fits nexu
 
 ```
 users            (id, name, email, role[employee|manager|hr_admin], manager_id nullable FK -> users.id)
+                 + first_name, last_name (TASK-045; name = first + last, kept by trigger)
+identity_change_requests / identity_change_events, user_photos   (TASK-045, ADR-E013)
 leave_types      (id, name, tracks_balance boolean)          -- seeded: Vacation, Sick, Unpaid
 leave_policies   (id, user_id FK, leave_type_id FK, accrual_per_month numeric)
 leave_balances   (id, user_id FK, leave_type_id FK, balance numeric, updated_at)

@@ -44,8 +44,11 @@ type UserRow = {
   manager_id: string | null;
   is_active: boolean;
   sessions_valid_after: unknown;
+  first_name: string;
+  last_name: string;
 };
-const USER_COLUMNS = `id, name, email, role::text, manager_id, is_active, sessions_valid_after`;
+const USER_COLUMNS = `id, name, email, role::text, manager_id, is_active, sessions_valid_after,
+  first_name, last_name`;
 const toUser = (r: UserRow): User => ({
   id: r.id,
   name: r.name,
@@ -53,6 +56,8 @@ const toUser = (r: UserRow): User => ({
   role: r.role,
   managerId: r.manager_id,
   isActive: r.is_active,
+  firstName: r.first_name,
+  lastName: r.last_name,
   // Present only once set (optional on User, like the mock store).
   ...(r.sessions_valid_after == null ? {} : { sessionsValidAfter: toIso(r.sessions_valid_after) }),
 });
@@ -169,6 +174,11 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         [authUserId],
       );
       return row ? toUser(row) : null;
+    },
+
+    async canBeApproved(userId) {
+      const [row] = await sql.query<{ ok: boolean }>(`select public.has_approver($1) ok`, [userId]);
+      return row?.ok === true;
     },
 
     async listUsers() {

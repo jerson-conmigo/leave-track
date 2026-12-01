@@ -1,4 +1,5 @@
 import { atomically, mockDb } from "@/lib/data/mock/store";
+import { displayName } from "@/lib/data/names";
 import type { User } from "@/lib/data/types";
 import type { UserAdminStore } from "@/lib/users/store";
 import type { UserAdminAction } from "@/lib/users/types";
@@ -101,11 +102,20 @@ export const memoryUserAdminStore: UserAdminStore = {
     return u ? { ...u } : null;
   },
 
-  async create({ name, email, role, managerId, actorId }) {
+  async create({ firstName, lastName, email, role, managerId, actorId }) {
     if (mockDb.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
       throw dbError("23505", "users_email_lower_key");
     }
-    const user: User = { id: crypto.randomUUID(), name, email, role, managerId, isActive: true };
+    const user: User = {
+      id: crypto.randomUUID(),
+      firstName,
+      lastName,
+      name: displayName(firstName, lastName),
+      email,
+      role,
+      managerId,
+      isActive: true,
+    };
     guard(null, user);
     const now = new Date().toISOString();
     atomically(() => {
@@ -153,6 +163,7 @@ export const memoryUserAdminStore: UserAdminStore = {
       .slice(0, limit)
       .map((e) => ({
         ...e,
+        reason: e.reason ?? null,
         userName: byId(e.userId)?.name ?? "Unknown",
         actorName: e.actorId ? (byId(e.actorId)?.name ?? null) : null,
       }));

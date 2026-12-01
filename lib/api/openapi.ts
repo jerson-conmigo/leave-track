@@ -36,7 +36,16 @@ import {
   CancelLeaveRequestResultSchema,
   ProposeResolutionResultSchema,
   ResolutionViewSchema,
+  IdentityChangeListSchema,
+  IdentityChangeResultSchema,
+  IdentityChangeDecisionSchema,
+  OkSchema,
 } from "@/lib/api/schemas";
+import {
+  DecideIdentityChangeSchema,
+  OverrideNameSchema,
+  RequestIdentityChangeSchema,
+} from "@/lib/identity-changes/validation";
 import { MarkReadSchema } from "@/lib/notifications/read";
 import { AuditParamsSchema, AuditQuerySchema, ListQuerySchema } from "@/lib/validation/api";
 import { DecisionSchema, LeaveRequestSchema } from "@/lib/validation/leave-request";
@@ -97,6 +106,10 @@ const COMPONENTS = {
   SettingsResult: SettingsResultSchema, // TASK-040
   UserList: UserListSchema, // TASK-043
   UserResult: UserResultSchema, // TASK-043
+  IdentityChangeList: IdentityChangeListSchema, // TASK-045
+  IdentityChangeResult: IdentityChangeResultSchema, // TASK-045
+  IdentityChangeDecision: IdentityChangeDecisionSchema, // TASK-045
+  Ok: OkSchema, // TASK-045
   SettingUpdateResult: SettingUpdateResultSchema, // TASK-040
   HolidayList: HolidayListSchema,
   PublicHolidayList: PublicHolidayListSchema, // TASK-061
@@ -739,6 +752,263 @@ export function buildOpenApiDocument() {
             ...errors([401, 403, 404, 409, 500], {
               403: "FORBIDDEN — not an HR Admin.",
               409: "CONFLICT — already active.",
+            }),
+          },
+        },
+      },
+      // ── TASK-045 — identity changes and profile photos ──
+      "/api/users/{id}/name": {
+        patch: {
+          tags: ["Users"],
+          operationId: "overrideUserName",
+          summary: "Change someone else's name (HR override)",
+          description:
+            "HR Admins only (TASK-045, AC4), never your own name (request it on your profile " +
+            "instead). A reason is required; the change is audited with it and the person is " +
+            "notified.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(OverrideNameSchema) } },
+          },
+          responses: {
+            ...success(200, "Changed.", ref("Ok")),
+            ...errors([400, 401, 403, 404, 500], {
+              403: "FORBIDDEN — not an HR Admin, or your own name.",
+            }),
+          },
+        },
+      },
+      "/api/users/{id}/photo": {
+        get: {
+          tags: ["Users"],
+          operationId: "getUserPhoto",
+          summary: "A person's profile photo",
+          description:
+            "Signed-in people only (TASK-045). The image itself (PNG, JPEG or WebP — the type " +
+            "detected from the content at upload), with nosniff and a private cache.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            200: {
+              description: "The image.",
+              content: {
+                "image/png": { schema: { type: "string", format: "binary" } },
+                "image/jpeg": { schema: { type: "string", format: "binary" } },
+                "image/webp": { schema: { type: "string", format: "binary" } },
+              },
+            },
+            304: { description: "Not modified (If-None-Match matched the ETag)." },
+            ...errors([401, 404, 500], { 404: "NOT_FOUND — no photo." }),
+          },
+        },
+        put: {
+          tags: ["Users"],
+          operationId: "uploadUserPhoto",
+          summary: "Upload or replace a profile photo",
+          description:
+            "Your own, or anyone's if you're an HR Admin (TASK-045, AC5). No approval. " +
+            "PNG, JPEG or WebP (checked by content, not name or MIME type), up to 512 KB. " +
+            "Audited; HR's changes to someone else's photo notify them.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  properties: { file: { type: "string", format: "binary" } },
+                  required: ["file"],
+                },
+              },
+            },
+          },
+          responses: {
+            ...success(200, "Saved.", ref("Ok")),
+            ...errors([400, 401, 403, 404, 500], {
+              403: "FORBIDDEN — someone else's photo, and you're not an HR Admin.",
+            }),
+          },
+        },
+        delete: {
+          tags: ["Users"],
+          operationId: "removeUserPhoto",
+          summary: "Remove a profile photo",
+          description: "Your own, or anyone's if you're an HR Admin (TASK-045). Audited.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Removed.", ref("Ok")),
+            ...errors([401, 403, 404, 500], { 404: "NOT_FOUND — there's no photo." }),
+          },
+        },
+      },
+      "/api/profile/identity-changes": {
+        get: {
+          tags: ["Profile"],
+          operationId: "listMyIdentityChanges",
+          summary: "Your name and email change requests",
+          description:
+            "Newest first (TASK-045). Approved email changes not confirmed within 7 days show as " +
+            "expired.",
+          security: COOKIE,
+          responses: {
+            ...success(200, "Your requests.", ref("IdentityChangeList")),
+            ...errors([401, 500]),
+          },
+        },
+        post: {
+          tags: ["Profile"],
+          operationId: "requestIdentityChange",
+          summary: "Ask to change your name or sign-in email",
+          description:
+            "HR decides (TASK-045). A name change needs a reason. An email change is refused in " +
+            "demo sign-in; after approval you send the confirmation link and confirm from the new " +
+            "address. One open request per kind.",
+          security: COOKIE,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(RequestIdentityChangeSchema) } },
+          },
+          responses: {
+            ...success(201, "Requested.", ref("IdentityChangeResult")),
+            ...errors([400, 401, 409, 500], {
+              409: "CONFLICT — already an open request of this kind, or the address is in use.",
+            }),
+          },
+        },
+      },
+      "/api/profile/identity-changes/{id}/cancel": {
+        post: {
+          tags: ["Profile"],
+          operationId: "cancelIdentityChange",
+          summary: "Withdraw your own open request",
+          description: "Pending, or approved but not yet confirmed (TASK-045).",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Request id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Cancelled.", ref("Ok")),
+            ...errors([401, 404, 409, 500], { 409: "CONFLICT — already decided or closed." }),
+          },
+        },
+      },
+      "/api/profile/identity-changes/{id}/send-confirmation": {
+        post: {
+          tags: ["Profile"],
+          operationId: "sendEmailChangeConfirmation",
+          summary: "Send the email-change confirmation link",
+          description:
+            "After HR approved your email change (TASK-045, AC1): the sign-in provider emails a " +
+            "link to your NEW address; your sign-in email changes once it is confirmed, and the " +
+            "old address is told. Uses your own session (no service-role key).",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Request id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Sent.", ref("Ok")),
+            ...errors([400, 401, 404, 409, 500], {
+              400: "VALIDATION_ERROR — not available with demo sign-in.",
+              409: "CONFLICT — not approved yet, expired after 7 days, or the provider refused.",
+            }),
+          },
+        },
+      },
+      "/api/identity-changes": {
+        get: {
+          tags: ["Users"],
+          operationId: "listIdentityChangeQueue",
+          summary: "HR's queue of name and email change requests",
+          description:
+            "HR Admins only (TASK-045, AC2): pending requests, and approved email changes " +
+            "waiting for the person to confirm.",
+          security: COOKIE,
+          responses: {
+            ...success(200, "The queue, oldest first.", ref("IdentityChangeList")),
+            ...errors([401, 403, 500], { 403: "FORBIDDEN — not an HR Admin." }),
+          },
+        },
+      },
+      "/api/identity-changes/{id}": {
+        post: {
+          tags: ["Users"],
+          operationId: "decideIdentityChange",
+          summary: "Approve or reject a name or email change",
+          description:
+            "HR Admins only, never your own request (TASK-045). Approving a name change applies " +
+            "it; approving an email change lets the person confirm it. A rejection needs a " +
+            "reason, changes nothing and notifies the person (AC3).",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "Request id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(DecideIdentityChangeSchema) } },
+          },
+          responses: {
+            ...success(
+              200,
+              "Decided (request is null after a rejection).",
+              ref("IdentityChangeDecision"),
+            ),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or your own request.",
+              409: "CONFLICT — already decided, or the new address is now in use.",
             }),
           },
         },

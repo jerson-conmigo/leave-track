@@ -1,14 +1,27 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
-import { isAppError } from "@/lib/api/errors";
+import { AppError, isAppError } from "@/lib/api/errors";
 import { fromCookieJar } from "@/lib/auth/cookie-io";
 import { getAuthProvider } from "@/lib/auth/provider";
 import { getSession } from "@/lib/auth/session";
 import { getSessionSecret } from "@/lib/auth/session-secret";
 import { clientIp } from "@/lib/auth/sign-in-throttle";
+import { repository } from "@/lib/data/repositories";
 import type { ActionResult } from "@/lib/data/types";
+import { toAppError } from "@/lib/db/errors";
+import {
+  cancelIdentityChange,
+  getIdentityChangeDeps,
+  getIdentityChangeStore,
+  requestIdentityChange,
+  sendEmailConfirmation,
+} from "@/lib/identity-changes";
 import { logger } from "@/lib/logger";
+import { getPhotoDeps, removePhoto, uploadPhoto } from "@/lib/photos";
+import { MAX_PHOTO_BYTES } from "@/lib/photos/types";
+import { PHOTO_SIZE_MESSAGE } from "@/lib/photos/validation";
 import { changePassword, getProfileStore } from "@/lib/profile";
 import { getRateLimitStore } from "@/lib/rate-limit";
 import { signInIdleSeconds } from "@/lib/settings";
@@ -45,4 +58,73 @@ export async function changePasswordAction(input: unknown): Promise<ActionResult
       error: { code: "INTERNAL_ERROR", message: "Something went wrong. Please try again." },
     };
   }
+}
+
+// ── TASK-045 — identity changes and your photo ────────────────────────────────
+
+async function run(
+  what: string,
+  fn: (s: NonNullable<Awaited<ReturnType<typeof getSession>>>) => Promise<unknown>,
+): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) {
+    return {
+      success: false,
+      error: { code: "UNAUTHENTICATED", message: "Your session has expired. Sign in again." },
+    };
+  }
+  try {
+    await fn(session);
+    // The shell (avatar, name) is in the layout: refresh it too.
+    revalidatePath("/", "layout");
+    return { success: true };
+  } catch (error) {
+    const known = isAppError(error) ? error : toAppError(error);
+    if (known && known.status < 500) {
+      return { success: false, error: { code: known.code, message: known.message } };
+    }
+    logger.error({ err: error, userId: session.userId }, `${what} action failed`);
+    return {
+      success: false,
+      error: { code: "INTERNAL_ERROR", message: "Something went wrong. Please try again." },
+    };
+  }
+}
+
+/** Ask to change your email or your name (HR decides). */
+export async function requestIdentityChangeAction(input: unknown): Promise<ActionResult> {
+  return run("request identity change", async (s) => {
+    const me = await repository.getUserById(s.userId);
+    if (!me) throw new AppError("UNAUTHENTICATED", "Sign in to continue.");
+    await requestIdentityChange(s, me, input, getIdentityChangeDeps());
+  });
+}
+
+export async function cancelIdentityChangeAction(id: string): Promise<ActionResult> {
+  return run("cancel identity change", (s) => cancelIdentityChange(s, id, getIdentityChangeDeps()));
+}
+
+/** After HR approved your email change: the provider emails the confirmation link(s). */
+export async function sendEmailConfirmationAction(id: string): Promise<ActionResult> {
+  return run("send email confirmation", async (s) =>
+    sendEmailConfirmation(s, id, {
+      store: getIdentityChangeStore(),
+      provider: getAuthProvider(),
+      io: fromCookieJar(await cookies()),
+    }),
+  );
+}
+
+/** Your own photo, or (from /users) anyone's if you're an HR Admin — form field `file`. */
+export async function uploadPhotoAction(userId: string, form: FormData): Promise<ActionResult> {
+  return run("upload photo", async (s) => {
+    const file = form.get("file");
+    if (!(file instanceof Blob)) throw new AppError("VALIDATION_ERROR", "Choose an image.");
+    if (file.size > MAX_PHOTO_BYTES) throw new AppError("VALIDATION_ERROR", PHOTO_SIZE_MESSAGE);
+    await uploadPhoto(s, userId, new Uint8Array(await file.arrayBuffer()), getPhotoDeps());
+  });
+}
+
+export async function removePhotoAction(userId: string): Promise<ActionResult> {
+  return run("remove photo", (s) => removePhoto(s, userId, getPhotoDeps()));
 }

@@ -427,3 +427,40 @@ export const UserListSchema = z.object({
     }),
   ),
 });
+
+// ── TASK-045 — identity changes ────────────────────────────────────────────────
+const identityChange = z.object({
+  id: z.uuid(),
+  userId: z.uuid(),
+  kind: z.enum(["email", "name"]),
+  newEmail: z.string().nullable(),
+  newFirstName: z.string().nullable(),
+  newLastName: z.string().nullable(),
+  reason: z.string().nullable(),
+  status: z.enum([
+    "pending",
+    "approved",
+    "rejected",
+    "cancelled",
+    "confirmed",
+    "applied",
+    "expired",
+  ]),
+  decidedBy: z.uuid().nullable(),
+  decidedAt: isoTimestamp.nullable(),
+  decisionReason: z.string().nullable(),
+  createdAt: isoTimestamp,
+});
+export const IdentityChangeListSchema = z.object({
+  requests: z.array(
+    identityChange.extend({
+      employeeName: z.string(),
+      currentEmail: z.string(),
+      decidedByName: z.string().nullable(),
+    }),
+  ),
+});
+export const IdentityChangeResultSchema = z.object({ request: identityChange });
+/** A decision: the request after approval, or null after a rejection. */
+export const IdentityChangeDecisionSchema = z.object({ request: identityChange.nullable() });
+export const OkSchema = z.object({ ok: z.literal(true) });

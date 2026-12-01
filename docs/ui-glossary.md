@@ -53,6 +53,19 @@ database are unchanged.
 | Re-authentication                | **Current password**                         |
 | Other sessions ended on change   | **You've been signed out on your other devices.** |
 
+## Identity changes and photos (TASK-045)
+
+| Concept                                  | On screen                                   |
+| ---------------------------------------- | ------------------------------------------- |
+| Asking HR to change your name / email    | **Request a name change** / **Request an email change** |
+| Pending request                          | **Waiting for HR**                          |
+| Approved email change, not yet confirmed | **Approved — confirm your new address**     |
+| Sending Supabase's confirmation email    | **Send confirmation link**                  |
+| HR changing a name without a request     | **Change name** (reason required)           |
+| HR's queue                               | **Name and email change requests**          |
+| /audit section                           | **Identity changes**                        |
+| Nobody can approve you (has_approver)    | **Nobody can approve your requests yet**    |
+
 ## Strings reviewed (TASK-062)
 
 Scope (decision D3): the 14 examples from the TASK-038 gap analysis, plus a sweep of the same

@@ -23,7 +23,8 @@ test("HR adds a person, deactivates a manager with their reports moved, and it's
 
   await page.getByRole("button", { name: "Add user" }).click();
   const add = page.getByRole("dialog");
-  await add.getByLabel("Name").fill("Nina Park");
+  await add.getByLabel("First name").fill("Nina");
+  await add.getByLabel("Last name").fill("Park");
   await add.getByLabel("Work email").fill("nina.park@leavetrack.test");
   await add.getByLabel("Manager").selectOption({ label: "Ben Ortiz (Manager)" });
   await add.getByRole("button", { name: "Add user" }).click();

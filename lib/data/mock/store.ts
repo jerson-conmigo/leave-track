@@ -9,6 +9,12 @@ import {
   users,
 } from "@/lib/data/mock/fixtures";
 import type { LeaveBalance, LedgerEntry } from "@/lib/data/types";
+import type {
+  IdentityChangeEventAction,
+  IdentityChangeRequest,
+} from "@/lib/identity-changes/types";
+import type { PhotoMime } from "@/lib/photos/types";
+import type { UserAdminAction } from "@/lib/users/types";
 import type { Notification, OutboxEntry } from "@/lib/notifications/types";
 import type { MockRecovery, MockResolution, MockResolutionEvent } from "@/lib/resolutions/types";
 import type {
@@ -83,10 +89,28 @@ function createMockDb() {
       id: string;
       userId: string;
       actorId: string | null;
-      action: "created" | "role_changed" | "manager_changed" | "deactivated" | "reactivated";
+      action: UserAdminAction;
       oldValue: unknown;
       newValue: unknown;
+      reason?: string | null;
       occurredAt: string;
+    }[],
+    // TASK-045
+    identityChangeRequests: [] as IdentityChangeRequest[],
+    identityChangeEvents: [] as {
+      id: string;
+      requestId: string;
+      actorId: string | null;
+      action: IdentityChangeEventAction;
+      reason: string | null;
+      occurredAt: string;
+    }[],
+    userPhotos: [] as {
+      userId: string;
+      content: Uint8Array;
+      mime: PhotoMime;
+      updatedBy: string | null;
+      updatedAt: string;
     }[],
     // TASK-040: the append-only settings history (mirrors app_setting_changes).
     appSettingChanges: [] as {

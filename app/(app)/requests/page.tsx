@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NoApproverNotice } from "@/components/leave/no-approver-notice";
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
@@ -12,6 +13,10 @@ export const metadata: Metadata = { title: "My requests" };
 
 export default async function MyRequestsPage() {
   const session = await requireSession();
+  // TASK-045 (AC6): nobody can approve this person's requests → explain instead of the page.
+  if (!(await repository.canBeApproved(session.userId))) {
+    return <NoApproverNotice title="My requests" />;
+  }
   const [requests, overdrawn] = await Promise.all([
     repository.listMyRequests(session.userId),
     repository.listOverdrawnRequestIds(session.userId), // TASK-036: own rows only

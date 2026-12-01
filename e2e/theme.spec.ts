@@ -164,7 +164,9 @@ test.describe("role accent across the app (TASK-047 revision)", () => {
       ["hr_admin", USERS.carla],
     ] as const) {
       await signInAs(context, role, id);
-      await page.goto("/requests/new");
+      // TASK-045: the only HR Admin has no New request page (nobody can approve her); Settings
+      // has a primary submit button and an active nav link too.
+      await page.goto(role === "hr_admin" ? "/settings" : "/requests/new");
       const accent = await edge(page);
       seen[role] = accent;
       expect(await bg(page, 'main button[type="submit"]'), `${role} primary button`).toBe(accent);

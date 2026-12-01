@@ -160,6 +160,16 @@ describe("coverage: exactly the real routes", () => {
         "POST /api/resolutions/{id}/decline", // TASK-033
         "POST /api/resolutions/{id}/repropose", // TASK-033
         "POST /api/resolutions/{id}/finalize", // TASK-033
+        "PATCH /api/users/{id}/name", // TASK-045
+        "GET /api/users/{id}/photo", // TASK-045
+        "PUT /api/users/{id}/photo", // TASK-045
+        "DELETE /api/users/{id}/photo", // TASK-045
+        "GET /api/profile/identity-changes", // TASK-045
+        "POST /api/profile/identity-changes", // TASK-045
+        "POST /api/profile/identity-changes/{id}/cancel", // TASK-045
+        "POST /api/profile/identity-changes/{id}/send-confirmation", // TASK-045
+        "GET /api/identity-changes", // TASK-045
+        "POST /api/identity-changes/{id}", // TASK-045
       ].sort(),
     );
   });
@@ -213,6 +223,16 @@ describe("security per operation, as the routes enforce it", () => {
     "post /api/resolutions/{id}/decline": [{ cookieAuth: [] }], // TASK-033
     "post /api/resolutions/{id}/repropose": [{ cookieAuth: [] }], // TASK-033
     "post /api/resolutions/{id}/finalize": [{ cookieAuth: [] }], // TASK-033
+    "patch /api/users/{id}/name": [{ cookieAuth: [] }], // TASK-045
+    "get /api/users/{id}/photo": [{ cookieAuth: [] }], // TASK-045
+    "put /api/users/{id}/photo": [{ cookieAuth: [] }], // TASK-045
+    "delete /api/users/{id}/photo": [{ cookieAuth: [] }], // TASK-045
+    "get /api/profile/identity-changes": [{ cookieAuth: [] }], // TASK-045
+    "post /api/profile/identity-changes": [{ cookieAuth: [] }], // TASK-045
+    "post /api/profile/identity-changes/{id}/cancel": [{ cookieAuth: [] }], // TASK-045
+    "post /api/profile/identity-changes/{id}/send-confirmation": [{ cookieAuth: [] }], // TASK-045
+    "get /api/identity-changes": [{ cookieAuth: [] }], // TASK-045
+    "post /api/identity-changes/{id}": [{ cookieAuth: [] }], // TASK-045
   };
 
   it("each operation declares exactly its scheme (no global default to inherit)", () => {
@@ -256,6 +276,8 @@ describe("responses use the envelope", () => {
       expect(op.responses, `${method} ${p}`).toHaveProperty("500");
       for (const [status, res] of Object.entries(op.responses)) {
         const schema = res.content?.["application/json"]?.schema as Record<string, unknown>;
+        // TASK-045: the one non-JSON success — the photo itself (and its 304) can't be an envelope.
+        if (`${method} ${p}` === "get /api/users/{id}/photo" && Number(status) < 400) continue;
         if (Number(status) >= 400) {
           expect(schema, `${method} ${p} ${status}`).toEqual({
             $ref: "#/components/schemas/ErrorEnvelope",

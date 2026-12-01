@@ -9,6 +9,9 @@ import {
   reactivateUserAction,
   updateUserAction,
 } from "@/app/(app)/users/actions";
+import { UserAvatar } from "@/components/layout/user-avatar";
+import { PhotoControl } from "@/components/profile/photo-control";
+import { NameOverrideDialog } from "@/components/users/name-override-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +35,9 @@ const SELECT =
 type Open =
   | { kind: "add" }
   | { kind: "edit"; user: UserAdminView }
-  | { kind: "deactivate"; user: UserAdminView };
+  | { kind: "deactivate"; user: UserAdminView }
+  | { kind: "name"; user: UserAdminView } // TASK-045
+  | { kind: "photo"; user: UserAdminView }; // TASK-045
 
 /**
  * TASK-043 (HR Admin) — every person, active first: role, manager, status and whether they can
@@ -43,11 +48,14 @@ export function UserTable({
   users,
   sessionUserId,
   realSignIn,
+  photos = {},
 }: {
   users: UserAdminView[];
   sessionUserId: string;
   /** Real sign-in (Supabase): new people need an invite (D1). */
   realSignIn: boolean;
+  /** TASK-045: user id → photo version, for people who have one. */
+  photos?: Record<string, string>;
 }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
@@ -80,20 +88,28 @@ export function UserTable({
             key={u.id}
             className="flex flex-col gap-2 rounded-lg border bg-card p-4 shadow-xs md:flex-row md:items-start md:justify-between"
           >
-            <div className="min-w-0">
-              <p className="font-medium">
-                {u.name}
-                {u.id === sessionUserId ? (
-                  <span className="text-muted-foreground"> (you)</span>
-                ) : null}
-              </p>
-              <p className="text-sm break-all text-muted-foreground">{u.email}</p>
-              <p className="text-sm">
-                {ROLE_LABEL[u.role]} · Manager: {u.managerName ?? "none"}
-                {u.activeReports > 0
-                  ? ` · Manages ${u.activeReports} ${u.activeReports === 1 ? "person" : "people"}`
-                  : ""}
-              </p>
+            <div className="flex min-w-0 items-start gap-3">
+              <UserAvatar
+                userId={u.id}
+                name={u.name}
+                photoVersion={photos[u.id] ?? null}
+                className="mt-0.5 size-10 shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {u.name}
+                  {u.id === sessionUserId ? (
+                    <span className="text-muted-foreground"> (you)</span>
+                  ) : null}
+                </p>
+                <p className="text-sm break-all text-muted-foreground">{u.email}</p>
+                <p className="text-sm">
+                  {ROLE_LABEL[u.role]} · Manager: {u.managerName ?? "none"}
+                  {u.activeReports > 0
+                    ? ` · Manages ${u.activeReports} ${u.activeReports === 1 ? "person" : "people"}`
+                    : ""}
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={u.isActive ? "secondary" : "outline"}>
@@ -110,6 +126,26 @@ export function UserTable({
                     onClick={(e) => openWith(e, { kind: "edit", user: u })}
                   >
                     Edit
+                  </Button>
+                  {u.id !== sessionUserId ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-h-11 md:min-h-8"
+                      aria-label={`Change name: ${u.name}`}
+                      onClick={(e) => openWith(e, { kind: "name", user: u })}
+                    >
+                      Change name
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 md:min-h-8"
+                    aria-label={`Photo for ${u.name}`}
+                    onClick={(e) => openWith(e, { kind: "photo", user: u })}
+                  >
+                    Photo
                   </Button>
                   {u.id !== sessionUserId ? (
                     <Button
@@ -141,7 +177,21 @@ export function UserTable({
         ))}
       </ul>
 
-      {open ? (
+      {open?.kind === "name" ? (
+        <NameOverrideDialog
+          user={open.user}
+          onClose={() => setOpen(null)}
+          returnFocusTo={trigger}
+        />
+      ) : open?.kind === "photo" ? (
+        <PhotoDialog
+          user={open.user}
+          photoVersion={photos[open.user.id] ?? null}
+          own={open.user.id === sessionUserId}
+          onClose={() => setOpen(null)}
+          returnFocusTo={trigger}
+        />
+      ) : open ? (
         <UserDialog
           open={open}
           managers={managers}
@@ -155,6 +205,45 @@ export function UserTable({
   );
 }
 
+function PhotoDialog({
+  user,
+  photoVersion,
+  own,
+  onClose,
+  returnFocusTo,
+}: {
+  user: UserAdminView;
+  photoVersion: string | null;
+  own: boolean;
+  onClose: () => void;
+  returnFocusTo: HTMLElement | null;
+}) {
+  return (
+    <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          (returnFocusTo?.isConnected ? returnFocusTo : document.getElementById("main"))?.focus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{user.name}&apos;s photo</DialogTitle>
+          <DialogDescription>
+            {own
+              ? "Your profile photo."
+              : `Upload, replace or remove ${user.name}'s photo. They're told about the change.`}
+          </DialogDescription>
+        </DialogHeader>
+        <PhotoControl userId={user.id} name={user.name} photoVersion={photoVersion} own={own} />
+        <DialogFooter>
+          <Button onClick={onClose}>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function UserDialog({
   open,
   managers,
@@ -163,16 +252,25 @@ function UserDialog({
   onClose,
   returnFocusTo,
 }: {
-  open: Open;
+  open: Exclude<Open, { kind: "name" } | { kind: "photo" }>;
   managers: UserAdminView[];
   sessionUserId: string;
   realSignIn: boolean;
   onClose: () => void;
   returnFocusTo: HTMLElement | null;
 }) {
-  const ids = { name: useId(), email: useId(), role: useId(), manager: useId(), move: useId() };
+  const ids = {
+    first: useId(),
+    last: useId(),
+    email: useId(),
+    role: useId(),
+    manager: useId(),
+    move: useId(),
+  };
   const user = open.kind === "add" ? null : open.user;
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const name = `${firstName.trim()} ${lastName.trim()}`.trim();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(user?.role ?? "employee");
   const [managerId, setManagerId] = useState(user?.managerId ?? "");
@@ -189,7 +287,7 @@ function UserDialog({
     setError(null);
     const r =
       open.kind === "add"
-        ? await createUserAction({ name, email, role, managerId: managerId || null })
+        ? await createUserAction({ firstName, lastName, email, role, managerId: managerId || null })
         : open.kind === "edit"
           ? await updateUserAction(open.user.id, {
               ...(ownRole ? {} : { role }),
@@ -274,14 +372,27 @@ function UserDialog({
           <div className="grid gap-4">
             {open.kind === "add" ? (
               <>
-                <div className="grid gap-2">
-                  <Label htmlFor={ids.name}>Name</Label>
-                  <Input
-                    id={ids.name}
-                    value={name}
-                    disabled={pending}
-                    onChange={(e) => setName(e.target.value)}
-                  />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-2">
+                    <Label htmlFor={ids.first}>First name</Label>
+                    <Input
+                      id={ids.first}
+                      value={firstName}
+                      autoComplete="off"
+                      disabled={pending}
+                      onChange={(e) => setFirstName(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor={ids.last}>Last name</Label>
+                    <Input
+                      id={ids.last}
+                      value={lastName}
+                      autoComplete="off"
+                      disabled={pending}
+                      onChange={(e) => setLastName(e.target.value)}
+                    />
+                  </div>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor={ids.email}>Work email</Label>

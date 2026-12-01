@@ -35,9 +35,26 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/settings", label: "Settings", icon: Settings, group: "manage" }, // TASK-040
 ];
 
-/** Nav visibility derives from the same ROUTE_ACCESS matrix the proxy enforces. */
-export function navItemsFor(role: Role): NavItem[] {
-  return NAV_ITEMS.filter((item) => canAccess(item.href, role));
+/**
+ * TASK-045 (Phase D) — pages for your OWN leave. Hidden (and refused by their page guard) when
+ * nobody can approve your requests (has_approver false, e.g. the only HR Admin).
+ */
+export const REQUESTER_HREFS: readonly string[] = [
+  "/requests/new",
+  "/requests",
+  "/balance",
+  "/work-requests",
+];
+
+/**
+ * Nav visibility derives from the same ROUTE_ACCESS matrix the proxy enforces, plus (TASK-045)
+ * whether anyone can approve this person's requests.
+ */
+export function navItemsFor(role: Role, opts: { canRequest?: boolean } = {}): NavItem[] {
+  const canRequest = opts.canRequest ?? true;
+  return NAV_ITEMS.filter(
+    (item) => canAccess(item.href, role) && (canRequest || !REQUESTER_HREFS.includes(item.href)),
+  );
 }
 
 /** Most specific match wins, so /requests/new doesn't also light up /requests. */

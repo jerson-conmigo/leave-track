@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/sheet";
 import type { Role } from "@/lib/data/types";
 
-export function MobileNav({ role }: { role: Role }) {
+export function MobileNav({ role, canRequest = true }: { role: Role; canRequest?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -30,7 +30,12 @@ export function MobileNav({ role }: { role: Role }) {
           <SheetDescription className="sr-only">Main navigation</SheetDescription>
           <Brand />
         </SheetHeader>
-        <SidebarNav role={role} onNavigate={() => setOpen(false)} className="p-3" />
+        <SidebarNav
+          role={role}
+          canRequest={canRequest}
+          onNavigate={() => setOpen(false)}
+          className="p-3"
+        />
       </SheetContent>
     </Sheet>
   );

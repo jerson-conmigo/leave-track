@@ -80,6 +80,8 @@ export const users: User[] = [
   {
     id: USER_IDS.carla,
     name: "Carla Diaz",
+    firstName: "Carla",
+    lastName: "Diaz",
     email: "carla.diaz@leavetrack.test",
     role: "hr_admin",
     managerId: null,
@@ -88,6 +90,8 @@ export const users: User[] = [
   {
     id: USER_IDS.ben,
     name: "Ben Ortiz",
+    firstName: "Ben",
+    lastName: "Ortiz",
     email: "ben.ortiz@leavetrack.test",
     role: "manager",
     managerId: USER_IDS.carla,
@@ -96,6 +100,8 @@ export const users: User[] = [
   {
     id: USER_IDS.maya,
     name: "Maya Chen",
+    firstName: "Maya",
+    lastName: "Chen",
     email: "maya.chen@leavetrack.test",
     role: "manager",
     managerId: USER_IDS.carla,
@@ -104,6 +110,8 @@ export const users: User[] = [
   {
     id: USER_IDS.ana,
     name: "Ana Reyes",
+    firstName: "Ana",
+    lastName: "Reyes",
     email: "ana.reyes@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
@@ -112,6 +120,8 @@ export const users: User[] = [
   {
     id: USER_IDS.jordan,
     name: "Jordan Lee",
+    firstName: "Jordan",
+    lastName: "Lee",
     email: "jordan.lee@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
@@ -120,6 +130,8 @@ export const users: User[] = [
   {
     id: USER_IDS.priya,
     name: "Priya Nair",
+    firstName: "Priya",
+    lastName: "Nair",
     email: "priya.nair@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
@@ -128,6 +140,8 @@ export const users: User[] = [
   {
     id: USER_IDS.sam,
     name: "Sam Okafor",
+    firstName: "Sam",
+    lastName: "Okafor",
     email: "sam.okafor@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
@@ -136,6 +150,8 @@ export const users: User[] = [
   {
     id: USER_IDS.lena,
     name: "Lena Fischer",
+    firstName: "Lena",
+    lastName: "Fischer",
     email: "lena.fischer@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
@@ -144,6 +160,8 @@ export const users: User[] = [
   {
     id: USER_IDS.diego,
     name: "Diego Alvarez",
+    firstName: "Diego",
+    lastName: "Alvarez",
     email: "diego.alvarez@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,

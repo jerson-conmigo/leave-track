@@ -45,6 +45,16 @@ const OPERATIONS = [
   "POST /api/resolutions/{id}/decline", // TASK-033
   "POST /api/resolutions/{id}/repropose", // TASK-033
   "POST /api/resolutions/{id}/finalize", // TASK-033
+  "PATCH /api/users/{id}/name", // TASK-045
+  "GET /api/users/{id}/photo", // TASK-045
+  "PUT /api/users/{id}/photo", // TASK-045
+  "DELETE /api/users/{id}/photo", // TASK-045
+  "GET /api/profile/identity-changes", // TASK-045
+  "POST /api/profile/identity-changes", // TASK-045
+  "POST /api/profile/identity-changes/{id}/cancel", // TASK-045
+  "POST /api/profile/identity-changes/{id}/send-confirmation", // TASK-045
+  "GET /api/identity-changes", // TASK-045
+  "POST /api/identity-changes/{id}", // TASK-045
 ];
 
 test("Swagger UI renders every operation under the unchanged CSP, with no errors", async ({

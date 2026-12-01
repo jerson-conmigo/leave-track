@@ -87,7 +87,13 @@ describe.each<[string, () => Promise<Backend>]>([
   it("HR adds a person (unlinked until invited); the email must be unique; HR only", async () => {
     const { user } = await createUser(
       HR,
-      { name: "Nina Park", email: "nina.park@leavetrack.test", role: "employee", managerId: ben },
+      {
+        firstName: "Nina",
+        lastName: "Park",
+        email: "nina.park@leavetrack.test",
+        role: "employee",
+        managerId: ben,
+      },
       deps(),
     );
     expect(user).toMatchObject({ name: "Nina Park", managerId: ben, isActive: true });
@@ -98,7 +104,12 @@ describe.each<[string, () => Promise<Backend>]>([
         await failure(
           createUser(
             HR,
-            { name: "Dup", email: "ANA.REYES@leavetrack.test", role: "employee", managerId: ben },
+            {
+              firstName: "Dup",
+              email: "ANA.REYES@leavetrack.test",
+              role: "employee",
+              managerId: ben,
+            },
             deps(),
           ),
         )

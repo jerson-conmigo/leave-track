@@ -91,6 +91,45 @@ export const supabaseAccount: SupabaseAccount = {
     }
   },
 
+  async requestEmailChange(io, { newEmail, expectAuthUserId }) {
+    try {
+      const client = createSupabaseServerClient(io);
+      const { data: current, error: sessionError } = await client.auth.getUser();
+      if (sessionError || !current.user || current.user.id !== expectAuthUserId) {
+        warn(sessionError, "email change: no matching provider session");
+        return { ok: false, reason: "refused" };
+      }
+      // Supabase emails the confirmation link(s) (template: supabase/templates/email_change.html).
+      const { error } = await client.auth.updateUser({ email: newEmail });
+      if (error) {
+        warn(error, "email change request refused");
+        return { ok: false, reason: "refused" };
+      }
+      return { ok: true };
+    } catch (error) {
+      warn(error, "email change request threw");
+      return { ok: false, reason: "refused" };
+    }
+  },
+
+  async confirmEmailChange(io, tokenHash) {
+    try {
+      const { data, error } = await createSupabaseServerClient(io).auth.verifyOtp({
+        token_hash: tokenHash,
+        type: "email_change",
+      });
+      if (error || !data.user?.email) {
+        warn(error, "email change link refused");
+        return { ok: false };
+      }
+      // (If a project had double confirmation on, a first link could leave the old address.)
+      return { ok: true, authUserId: data.user.id, email: data.user.email };
+    } catch (error) {
+      warn(error, "email change link threw");
+      return { ok: false };
+    }
+  },
+
   async verifyEmailLink(io, tokenHash, type) {
     try {
       const { error } = await createSupabaseServerClient(io).auth.verifyOtp({

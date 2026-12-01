@@ -56,3 +56,15 @@ a column, so that database lacked it and the settings page failed on `column c.s
 (tests passed: they always build from the current files). Rule: once a migration file exists in
 a shared tree, treat it as applied — put any change in a NEW migration (`20261220000000_…`), and
 check a real local database (`supabase migration up`) before handing over, not only PGlite.
+
+## JSON parameters and the `postgres` driver (TASK-045)
+
+- Pass JSON as text and cast twice: `$1::text::jsonb` with `JSON.stringify(value)`. A plain
+  `$1::jsonb` makes the `postgres` driver JSON-encode the string again, so the row holds a jsonb
+  **string** — PGlite parses it, so unit tests pass while production data is wrong. Add a
+  `jsonb_typeof(col) = 'object'` check where the shape matters.
+- Pass bytea as a `Buffer` (`Buffer.from(uint8array)`).
+- `UPDATE OF col` triggers fire only for columns named in the SET list — not for a column a
+  BEFORE trigger derives. List the source columns too (users_admin_audit: first_name, last_name).
+- Verify provider behaviour on the real local stack before relying on a setting: Supabase's
+  `double_confirm_changes` did not require both links on gotrue v2.198.

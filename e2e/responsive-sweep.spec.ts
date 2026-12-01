@@ -91,12 +91,10 @@ test("mobile nav sheet lists the role's links (HR)", async ({ context, page }) =
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Open navigation menu" }).tap();
   const nav = page.getByRole("dialog").getByRole("navigation", { name: "Main" });
+  // TASK-045 (AC6): Carla is the only HR Admin — nobody can approve her requests — so her own
+  // leave pages (New request, My requests, Balance, Weekend & holiday work) aren't listed.
   await expect(nav.getByRole("link")).toHaveText([
     "Dashboard",
-    "New request",
-    "My requests",
-    "Balance",
-    "Weekend & holiday work", // TASK-038 Phase B (TASK-062 wording)
     "Approvals", // TASK-026: HR Admins decide their managers' and HR peers' requests
     "Audit report",
     "Leave policies",

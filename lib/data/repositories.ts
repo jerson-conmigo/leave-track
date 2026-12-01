@@ -54,6 +54,11 @@ export interface LeaveRepository {
    */
   getUserByAuthUserId(authUserId: string): Promise<User | null>;
   listUsers(): Promise<User[]>;
+  /**
+   * TASK-045 (Phase D) — is there anyone who may decide this person's requests (has_approver,
+   * BR-10)? False hides New request, My requests, Balance and Weekend & holiday work.
+   */
+  canBeApproved(userId: string): Promise<boolean>;
   listLeaveTypes(): Promise<LeaveType[]>;
   getBalances(userId: string): Promise<BalanceSummary[]>;
   listMyRequests(userId: string): Promise<LeaveRequestView[]>;

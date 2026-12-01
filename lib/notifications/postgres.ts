@@ -253,3 +253,31 @@ export async function writeConflictException(tx: SqlClient, id: string): Promise
   );
   return rows.length;
 }
+
+/**
+ * TASK-045 — one notification (and its outbox row) per recipient for an identity / profile
+ * change. `keyBase` makes the outbox idempotency key unique per event and recipient.
+ */
+export async function writeNotificationTo(
+  tx: SqlClient,
+  recipientIds: readonly string[],
+  type: "identity_change.requested" | "identity_change.decided" | "identity_change.applied",
+  payload: Record<string, unknown>,
+  keyBase: string,
+): Promise<number> {
+  if (recipientIds.length === 0) return 0;
+  const rows = await tx.query<{ id: string }>(
+    `with n as (
+       insert into notifications (recipient_id, type, payload)
+       -- $3 is JSON text: ::text first, or the postgres driver JSON-encodes the string again
+       -- (stored as a jsonb STRING — refused by notifications_payload_object).
+       select r, $2, $3::text::jsonb from unnest($1::uuid[]) r
+       returning id, recipient_id, payload
+     )
+     insert into notification_outbox (notification_id, recipient_id, idempotency_key, payload)
+     select id, recipient_id, $4 || ':' || recipient_id, payload from n
+     returning id`,
+    [recipientIds, type, JSON.stringify(payload), keyBase],
+  );
+  return rows.length;
+}

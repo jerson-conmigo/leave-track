@@ -18,6 +18,14 @@ function describe(e: UserAdminEvent): string {
       return "Deactivated";
     case "reactivated":
       return "Reactivated";
+    case "name_changed":
+      return `Name: ${String(e.oldValue)} → ${String(e.newValue)}`;
+    case "email_changed":
+      return `Email: ${String(e.oldValue)} → ${String(e.newValue)}`;
+    case "photo_changed":
+      return "Profile photo changed";
+    case "photo_removed":
+      return "Profile photo removed";
   }
 }
 
@@ -41,14 +49,17 @@ export function UserEvents({
         <EmptyState
           icon={History}
           title="No changes yet"
-          description="Every change to a person's role, manager or status is recorded here."
+          description="Every change to a person's role, manager, status, name, email or photo is recorded here."
         />
       ) : (
         <ul aria-label="User changes" className="flex flex-col gap-2">
           {events.map((e) => (
             <li key={e.id} className="rounded-lg border bg-card p-3 text-sm shadow-xs">
               <p className="font-medium">{e.userName}</p>
-              <p>{describe(e)}</p>
+              <p className="break-words">{describe(e)}</p>
+              {e.reason ? (
+                <p className="break-words text-muted-foreground">Reason: {e.reason}</p>
+              ) : null}
               <p className="text-xs text-muted-foreground">
                 {e.actorName ?? "System"} · {formatDateTime(e.occurredAt)}
               </p>

@@ -10,7 +10,16 @@ export type UserAdminView = User & {
 };
 
 export type UserAdminAction =
-  "created" | "role_changed" | "manager_changed" | "deactivated" | "reactivated";
+  | "created"
+  | "role_changed"
+  | "manager_changed"
+  | "deactivated"
+  | "reactivated"
+  // TASK-045
+  | "name_changed"
+  | "email_changed"
+  | "photo_changed"
+  | "photo_removed";
 
 /** One audited change (AC4); actor null = the system (migration, seed, SQL). */
 export type UserAdminEvent = {
@@ -22,7 +31,15 @@ export type UserAdminEvent = {
   action: UserAdminAction;
   oldValue: unknown;
   newValue: unknown;
+  /** TASK-045: why (HR name override, approved change). */
+  reason?: string | null;
   occurredAt: string;
 };
 
-export type NewUser = { name: string; email: string; role: Role; managerId: string | null };
+export type NewUser = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: Role;
+  managerId: string | null;
+};

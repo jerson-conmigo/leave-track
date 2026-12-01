@@ -202,8 +202,10 @@ test("TASK-060: a leave day can't be claimed as work until HR records an excepti
   await expect(page.getByText(/You're on pending Sick leave that day/)).toBeVisible();
   await checkPage(page);
 
+  // TASK-045: the conflict queue lives on Payroll (HR-only; Weekend & holiday work is hidden
+  // from people nobody can approve, like the only HR Admin).
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/work-requests");
+  await page.goto("/payroll");
   await expect(
     page.getByRole("heading", { name: "Leave and work-request conflicts" }),
   ).toBeVisible();

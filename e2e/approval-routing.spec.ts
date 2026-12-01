@@ -86,15 +86,12 @@ test("the only HR Admin can't submit: 409 with a clear message, nothing created 
     .requests.length;
   expect(after).toBe(before);
 
-  // Through the form too: the message is shown and nothing is sent.
+  // TASK-045 (AC6): the form isn't offered at all — the page says why instead.
   await page.goto("/requests/new");
-  await page.locator('main button[role="combobox"]').tap();
-  await page.getByRole("option", { name: /Vacation/ }).tap();
-  await page.locator('input[name="startDate"]').fill(future("2027-04-19"));
-  await page.locator('input[name="endDate"]').fill(future("2027-04-20"));
-  await page.locator('textarea[name="reason"]').fill("Rest");
-  await page.getByRole("button", { name: "Submit request" }).tap();
-  await expect(page.getByText(/There's no one to approve your request yet/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Nobody can approve your requests yet" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit request" })).toHaveCount(0);
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
 

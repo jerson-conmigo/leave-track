@@ -391,13 +391,25 @@ Both are **development only**: they return 404 in every deployed environment.
 
 ### Your profile (TASK-044)
 
-- **Profile** (user menu, everyone): your name, email, role and manager — ask HR to change your
-  name or email.
+- **Profile** (user menu, everyone): your name, email, role, manager and photo.
+- **Photo** (TASK-045): upload, replace or remove your own — PNG, JPEG or WebP up to 512 KB. HR
+  can do the same for anyone (the person is told).
+- **Name change** (TASK-045): ask with a reason; HR approves or rejects it on Users.
+- **Email change** (TASK-045, real sign-in only): ask for the new address; once HR approves, press
+  **Send confirmation link** and open the link from your new inbox within 7 days. Your sign-in
+  email changes then, and your old address is told.
 - **Change password**: enter the current one, then the new one twice (12–72 characters, different
   from the current one). Wrong attempts count toward the sign-in limit. On success you stay signed
   in here and are signed out everywhere else straight away. Not available with demo sign-in.
 
 ### Users (TASK-043)
+
+- **Name and email change requests** (TASK-045): approve, or reject with a reason (never your own
+  — another HR Admin decides it). **Change name** changes someone else's name directly, with a
+  required reason; **Photo** uploads or removes anyone's photo. All of it shows on /audit.
+- **Nobody can approve you?** (TASK-045) People without an approver — usually the only HR Admin —
+  don't see New request, My requests, Balance or Weekend & holiday work. HR's leave ↔ work
+  conflict queue is on **Payroll**.
 
 - **Users** (HR Admins): add people (name, email, role, manager), change a role or manager, and
   deactivate people who leave — nobody is ever deleted. Changes take effect on the person's next

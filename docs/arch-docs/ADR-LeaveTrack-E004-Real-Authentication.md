@@ -16,6 +16,10 @@ TASK-044 added the password change on /profile: re-authentication with the curre
 (`signInWithPassword` as the SAME linked identity), `updateUser`, then `signOut({ scope: "others" })`
 — and `users.sessions_valid_after`, so every other app session is refused from its next request
 while the one used for the change is re-issued. Attempts share the sign-in throttle.
+TASK-045 added the HR-approved email change (ADR-LeaveTrack-E013): Supabase's own email-change
+flow on the person's own session, confirmed from the new address only; `/auth/confirm` syncs
+`users.email` for the identity Supabase verified (by `auth_user_id`) — sign-in still never
+matches by email.
 
 ## Context
 

@@ -250,6 +250,8 @@ or cash compensation, so that the extra work is recognised.
   _(Built in TASK-044 on /profile: wrong attempts share the sign-in throttle, and a change signs
   the person out on their other devices immediately.)_
 - AC2: Given I request a new email address, when HR approves it and I confirm from the new address, then it becomes my sign-in email; each step is audited.
+  _(Built in TASK-045, with name changes (reason + HR approval, or an HR override with a reason),
+  profile photos, and hiding leave pages from people nobody can approve — ADR-LeaveTrack-E013.)_
 
 **US-21 — Analytics and Balance Graphs** _(BR-15)_
 - AC1: Given my role, when I open analytics, then I see leave usage by type and month and balance trends for exactly the people I may see (own / direct reports / organisation), scoped in SQL.

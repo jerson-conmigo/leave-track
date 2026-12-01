@@ -1,0 +1,17 @@
+<!-- TASK-045: email-change confirmation, sent to the NEW address only (double_confirm_changes =
+     false). The link goes to /auth/confirm, which verifies the token on the server and then
+     updates LeaveTrack. The old address is told afterwards (email_changed_notification.html). -->
+<h2>Confirm your new LeaveTrack email address</h2>
+<p>
+  HR approved changing the sign-in email for this account from {{ .Email }} to {{ .NewEmail }}. If
+  you asked for this:
+</p>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email_change"
+    >Confirm the change</a
+  >
+</p>
+<p>
+  After that, sign in with this address. The link works once and expires soon. If you didn't ask for
+  this, ignore this email and tell HR.
+</p>

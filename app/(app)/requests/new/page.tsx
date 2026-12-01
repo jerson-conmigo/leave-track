@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NoApproverNotice } from "@/components/leave/no-approver-notice";
 import { PageHeader } from "@/components/layout/page-header";
 import { RequestForm } from "@/components/leave/request-form";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,6 +12,10 @@ export const metadata: Metadata = { title: "New request" };
 
 export default async function NewRequestPage() {
   const session = await requireSession();
+  // TASK-045 (AC6): nobody can approve this person's requests → explain instead of the page.
+  if (!(await repository.canBeApproved(session.userId))) {
+    return <NoApproverNotice title="New request" />;
+  }
   const [leaveTypes, balances, holidays, settings] = await Promise.all([
     repository.listLeaveTypes(),
     repository.getBalances(session.userId),

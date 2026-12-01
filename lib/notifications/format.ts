@@ -81,6 +81,33 @@ export function notificationText(n: Notification): string {
         : `${whose} leave and weekend & holiday work on ${formatDate(x.workDate)} will be resolved by HR outside LeaveTrack`;
     return `${x.recordedByName} (HR) recorded that ${what}. Reason: ${x.reason}`;
   }
+  // TASK-045 — identity changes and profile changes.
+  if (n.type === "identity_change.requested") {
+    const x = n.payload;
+    return `${x.employeeName} asks to change their ${x.kind === "email" ? "email address" : "name"}.`;
+  }
+  if (n.type === "identity_change.decided") {
+    const x = n.payload;
+    const what = x.kind === "email" ? "email change" : "name change";
+    if (x.decision === "rejected") {
+      return `Your ${what} was rejected by ${x.decidedByName}.${x.reason ? ` Reason: ${x.reason}` : ""}`;
+    }
+    return x.decision === "approved"
+      ? `Your ${what} was approved by ${x.decidedByName}. Open Profile to send the confirmation link to your new address.`
+      : `Your ${what} was approved by ${x.decidedByName} and is now in effect.`;
+  }
+  if (n.type === "identity_change.applied") {
+    const x = n.payload;
+    if (x.kind === "email")
+      return "Your new email address is confirmed. Use it to sign in from now on.";
+    const what =
+      x.kind === "name"
+        ? "changed your name"
+        : x.kind === "photo"
+          ? "changed your profile photo"
+          : "removed your profile photo";
+    return `${x.byName ?? "HR"} ${what}.${x.reason ? ` Reason: ${x.reason}` : ""}`;
+  }
   const p = n.payload;
   const when = formatDateRange(p.startDate, p.endDate);
   if (n.type === "request.reminder") {
@@ -131,6 +158,10 @@ export function notificationHref(n: Notification): string {
   if (n.type === "work_request.decided") return "/work-requests";
   if (n.type === "work_request.conflict_exception") {
     return n.recipientId === n.payload.employeeId ? "/work-requests" : "/approvals";
+  }
+  if (n.type === "identity_change.requested") return "/users";
+  if (n.type === "identity_change.decided" || n.type === "identity_change.applied") {
+    return "/profile";
   }
   if (n.type === "resolution.expired") {
     return n.recipientId === n.payload.employeeId ? "/balance" : "/resolutions?tab=history";

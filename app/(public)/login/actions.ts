@@ -1,5 +1,6 @@
 "use server";
 
+import { getIdentityChangeStore, reconcileSignInEmail } from "@/lib/identity-changes";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -134,6 +135,8 @@ export async function passwordLoginAction(
     return { error: DEACTIVATED_MESSAGE };
   }
 
+  // TASK-045: a confirmed email change whose sync didn't happen (never fails the sign-in).
+  await reconcileSignInEmail(user, parsed.data.email, getIdentityChangeStore());
   await recordSignInSuccess(store, keys).catch((err: unknown) =>
     logger.error({ event: "auth.signin_throttle_unavailable", err }, "failures not cleared"),
   );

@@ -1,3 +1,4 @@
+import { displayName } from "@/lib/data/names";
 import type { Role, User } from "@/lib/data/types";
 import { type SqlClient, toIso } from "@/lib/db/sql";
 import type { UserAdminStore } from "@/lib/users/store";
@@ -15,6 +16,8 @@ type Row = {
   role: Role;
   manager_id: string | null;
   is_active: boolean;
+  first_name: string;
+  last_name: string;
 };
 const toUser = (r: Row): User => ({
   id: r.id,
@@ -23,6 +26,8 @@ const toUser = (r: Row): User => ({
   role: r.role,
   managerId: r.manager_id,
   isActive: r.is_active,
+  firstName: r.first_name,
+  lastName: r.last_name,
 });
 
 /** UserAdminStore over Postgres (TASK-043). */
@@ -33,7 +38,7 @@ export function createPostgresUserAdminStore(sql: SqlClient): UserAdminStore {
         Row & { manager_name: string | null; active_reports: number; linked: boolean }
       >(
         `select u.id, u.name, u.email, u.role::text role, u.manager_id, u.is_active,
-                m.name manager_name,
+                u.first_name, u.last_name, m.name manager_name,
                 (select count(*)::int from users r where r.manager_id = u.id and r.is_active)
                   active_reports,
                 u.auth_user_id is not null linked
@@ -51,20 +56,21 @@ export function createPostgresUserAdminStore(sql: SqlClient): UserAdminStore {
 
     async getUser(id) {
       const [row] = await sql.query<Row>(
-        `select id, name, email, role::text role, manager_id, is_active from users where id = $1`,
+        `select id, name, email, role::text role, manager_id, is_active, first_name, last_name
+           from users where id = $1`,
         [id],
       );
       return row ? toUser(row) : null;
     },
 
-    create({ name, email, role, managerId, actorId }) {
+    create({ firstName, lastName, email, role, managerId, actorId }) {
       return sql.transaction(async (tx) => {
         await asActor(tx, actorId);
         const [row] = await tx.query<Row>(
-          `insert into users (name, email, role, manager_id)
-           values ($1, $2, ($3::text)::public.user_role, $4)
-           returning id, name, email, role::text role, manager_id, is_active`,
-          [name, email, role, managerId],
+          `insert into users (name, first_name, last_name, email, role, manager_id)
+           values ($1, $5, $6, $2, ($3::text)::public.user_role, $4)
+           returning id, name, email, role::text role, manager_id, is_active, first_name, last_name`,
+          [displayName(firstName, lastName), email, role, managerId, firstName, lastName],
         );
         return toUser(row!);
       });
@@ -123,10 +129,11 @@ export function createPostgresUserAdminStore(sql: SqlClient): UserAdminStore {
         action: UserAdminAction;
         old_value: unknown;
         new_value: unknown;
+        reason: string | null;
         occurred_at: unknown;
       }>(
         `select e.id, e.user_id, u.name user_name, e.actor_id, a.name actor_name, e.action,
-                e.old_value, e.new_value, e.occurred_at
+                e.old_value, e.new_value, e.reason, e.occurred_at
            from user_admin_events e
            join users u on u.id = e.user_id
            left join users a on a.id = e.actor_id
@@ -143,6 +150,7 @@ export function createPostgresUserAdminStore(sql: SqlClient): UserAdminStore {
         action: r.action,
         oldValue: r.old_value,
         newValue: r.new_value,
+        reason: r.reason,
         occurredAt: toIso(r.occurred_at),
       }));
     },

@@ -230,7 +230,11 @@ web3 = 30
 enabled = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
-double_confirm_changes = true
+# TASK-045 (decision 2026-12-01): false — the confirmation link goes to the NEW address only (AC1:
+# the new address is confirmed). With true, this Supabase Auth version completes the change on
+# EITHER address's link, so the new address could go unconfirmed. The old address is told after
+# the change instead ([auth.email.notification.email_changed] below).
+double_confirm_changes = false
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
@@ -265,7 +269,18 @@ content_path = "./supabase/templates/invite.html"
 subject = "Reset your LeaveTrack password"
 content_path = "./supabase/templates/recovery.html"
 
+# TASK-045: email-change confirmation (double confirmation: old and new address both confirm).
+[auth.email.template.email_change]
+subject = "Confirm your new LeaveTrack email address"
+content_path = "./supabase/templates/email_change.html"
+
 # Uncomment to customize notification email template
+# TASK-045: tell the OLD address once a sign-in email change has gone through.
+[auth.email.notification.email_changed]
+enabled = true
+subject = "Your LeaveTrack sign-in email was changed"
+content_path = "./supabase/templates/email_changed_notification.html"
+
 # [auth.email.notification.password_changed]
 # enabled = true
 # subject = "Your password has been changed"

@@ -5,7 +5,7 @@ import { LogOut, UserRound } from "lucide-react";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { logoutAction } from "@/app/(public)/login/actions";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/layout/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,13 +22,27 @@ import { ROLE_ACCENT, ROLE_LABEL } from "@/lib/auth/roles";
 import { type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/data/types";
-import { initials } from "@/lib/format";
 
-type UserMenuProps = { name: string; email: string; role: Role; theme?: Theme };
+type UserMenuProps = {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  theme?: Theme;
+  /** TASK-045: the profile photo's version, when there is one. */
+  photoVersion?: string | null;
+};
 
 const THEME_LABEL: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" };
 
-export function UserMenu({ name, email, role, theme = "system" }: UserMenuProps) {
+export function UserMenu({
+  userId,
+  name,
+  email,
+  role,
+  theme = "system",
+  photoVersion = null,
+}: UserMenuProps) {
   const [, startTransition] = useTransition();
   const chooseTheme = (value: string) =>
     startTransition(async () => {
@@ -41,14 +55,12 @@ export function UserMenu({ name, email, role, theme = "system" }: UserMenuProps)
         {/* Name from content (WCAG 2.5.3 Label in Name): the visible name/role is part of
             the accessible name; the avatar initials are decorative. */}
         <Button variant="ghost" className="gap-2 px-2">
-          <Avatar
-            className={cn("size-8 ring-2 ring-offset-2 ring-offset-card", ROLE_ACCENT[role].ring)}
-            aria-hidden
-          >
-            <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">
-              {initials(name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            userId={userId}
+            name={name}
+            photoVersion={photoVersion}
+            className={cn("ring-2 ring-offset-2 ring-offset-card", ROLE_ACCENT[role].ring)}
+          />
           <span className="sr-only text-left sm:not-sr-only sm:block">
             <span className="block text-sm leading-tight font-medium">{name}</span>
             <span className="block text-xs leading-tight text-muted-foreground">

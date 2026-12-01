@@ -10,7 +10,7 @@ import {
   type User,
 } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
-import { approverLabel, canDecide } from "@/lib/leave-requests/approver";
+import { approverLabel, canDecide, hasApprover } from "@/lib/leave-requests/approver";
 import {
   OPEN_RESOLUTION_STATUSES,
   RESOLUTION_GROUP_STATUSES,
@@ -109,6 +109,10 @@ export const mockRepository: LeaveRepository = {
 
   async listUsers() {
     return [...users];
+  },
+
+  async canBeApproved(userId) {
+    return hasApprover(users, userId);
   },
 
   async listLeaveTypes() {

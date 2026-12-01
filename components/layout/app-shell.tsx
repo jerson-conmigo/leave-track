@@ -14,6 +14,10 @@ type AppShellProps = {
   unreadNotifications?: number;
   /** TASK-047: the current theme choice, for the user menu's Light / Dark / System. */
   theme?: Theme;
+  /** TASK-045: false when nobody can approve this person's requests. */
+  canRequest?: boolean;
+  /** TASK-045: the photo's version (updatedAt) when the person has one — for the avatar. */
+  photoVersion?: string | null;
   children: React.ReactNode;
 };
 
@@ -25,6 +29,8 @@ export function AppShell({
   session,
   unreadNotifications = 0,
   theme = "system",
+  canRequest = true,
+  photoVersion = null,
   children,
 }: AppShellProps) {
   return (
@@ -38,7 +44,7 @@ export function AppShell({
 
       <aside className="hidden border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:p-4">
         <Brand className="px-2 pt-1" />
-        <SidebarNav role={session.role} />
+        <SidebarNav role={session.role} canRequest={canRequest} />
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -50,12 +56,19 @@ export function AppShell({
             ROLE_ACCENT[session.role].border,
           )}
         >
-          <MobileNav role={session.role} />
+          <MobileNav role={session.role} canRequest={canRequest} />
           {/* min-w-0 lets the brand shrink/truncate at 320px with 200% text (WCAG 1.4.10). */}
           <Brand className="min-w-0 lg:hidden" />
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <NotificationBell unread={unreadNotifications} />
-            <UserMenu name={session.name} email={session.email} role={session.role} theme={theme} />
+            <UserMenu
+              userId={session.userId}
+              name={session.name}
+              email={session.email}
+              role={session.role}
+              theme={theme}
+              photoVersion={photoVersion}
+            />
           </div>
         </header>
         <main

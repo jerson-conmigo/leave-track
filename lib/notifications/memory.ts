@@ -333,3 +333,27 @@ export function writeConflictExceptionMemory(id: string, now: string): number {
   }
   return recipients.length;
 }
+
+/** TASK-045 — mirrors writeNotificationTo. */
+export function writeNotificationToMemory(
+  recipientIds: readonly string[],
+  type: "identity_change.requested" | "identity_change.decided" | "identity_change.applied",
+  payload: Record<string, unknown>,
+  keyBase: string,
+  now: string,
+): number {
+  for (const recipientId of recipientIds) {
+    append(
+      {
+        id: crypto.randomUUID(),
+        recipientId,
+        type,
+        payload,
+        readAt: null,
+        createdAt: now,
+      } as Notification,
+      `${keyBase}:${recipientId}`,
+    );
+  }
+  return recipientIds.length;
+}

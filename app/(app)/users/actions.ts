@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { isAppError } from "@/lib/api/errors";
 import { getSession, type Session } from "@/lib/auth/session";
+import { repository } from "@/lib/data/repositories";
 import type { ActionResult } from "@/lib/data/types";
 import { toAppError } from "@/lib/db/errors";
+import { decideIdentityChange, getIdentityChangeDeps, overrideName } from "@/lib/identity-changes";
 import { logger } from "@/lib/logger";
 import {
   createUser,
@@ -24,7 +26,7 @@ async function run(what: string, fn: (s: Session) => Promise<unknown>): Promise<
   }
   try {
     await fn(session);
-    for (const path of ["/users", "/audit", "/approvals"]) revalidatePath(path);
+    for (const path of ["/users", "/audit", "/approvals", "/profile"]) revalidatePath(path);
     return { success: true };
   } catch (error) {
     const known = isAppError(error) ? error : toAppError(error);
@@ -51,4 +53,21 @@ export async function deactivateUserAction(id: string, input: unknown): Promise<
 }
 export async function reactivateUserAction(id: string): Promise<ActionResult> {
   return run("reactivate user", (s) => reactivateUser(s, id, getUserAdminDeps()));
+}
+
+// ── TASK-045 — HR: identity change decisions and name overrides ───────────────
+
+export async function decideIdentityChangeAction(
+  id: string,
+  input: unknown,
+): Promise<ActionResult> {
+  return run("decide identity change", (s) =>
+    decideIdentityChange(s, id, input, getIdentityChangeDeps()),
+  );
+}
+
+export async function overrideNameAction(userId: string, input: unknown): Promise<ActionResult> {
+  return run("override name", async (s) =>
+    overrideName(s, userId, input, getIdentityChangeDeps(), await repository.getUserById(userId)),
+  );
 }

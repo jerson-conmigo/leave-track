@@ -6,11 +6,13 @@ import { ResolutionEventTable } from "@/components/audit/resolution-event-table"
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SettingHistory } from "@/components/settings/setting-history";
+import { IdentityEvents } from "@/components/users/identity-events";
 import { UserEvents } from "@/components/users/user-events";
 import { requireRole } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { AUDIT_LOG_LIMIT, type AuditFilter } from "@/lib/data/types";
 import { getHrSettings, getSettingsDeps } from "@/lib/settings";
+import { getIdentityChangeDeps, listIdentityEvents } from "@/lib/identity-changes";
 import { getUserAdminDeps, listUsersForAdmin } from "@/lib/users";
 
 export const metadata: Metadata = { title: "Audit report" };
@@ -31,19 +33,20 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
     to: to && DATE.test(to) ? to : undefined,
   };
 
-  const [users, entries, events, settings, admin] = await Promise.all([
+  const [users, entries, events, settings, admin, identity] = await Promise.all([
     repository.listUsers(),
     repository.listAudit(filter),
     repository.listResolutionEvents(filter), // TASK-036 (AC2): same filters and cap
     getHrSettings(session, getSettingsDeps()), // TASK-040 (AC2): the settings history
     listUsersForAdmin(session, getUserAdminDeps()), // TASK-043 (AC4): user changes
+    listIdentityEvents(session, getIdentityChangeDeps()), // TASK-045 (AC7)
   ]);
 
   return (
     <>
       <PageHeader
         title="Audit report"
-        description="Every request, decision, negative-balance resolution, settings change and user change — who, what, and when. Records are retained for at least 3 years."
+        description="Every request, decision, negative-balance resolution, settings change, user change and identity change — who, what, and when. Records are retained for at least 3 years."
       />
       <div className="flex flex-col gap-6">
         <AuditFilters employees={users.map((u) => ({ id: u.id, name: u.name }))} value={filter} />
@@ -76,6 +79,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
         </section>
         <SettingHistory changes={settings.changes} title="Settings changes" className="" />
         <UserEvents events={admin.events} title="User changes" className="" />
+        <IdentityEvents events={identity} />
       </div>
     </>
   );
