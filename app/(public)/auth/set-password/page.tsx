@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
 import { Brand } from "@/components/layout/brand";
 import { fromCookieJar } from "@/lib/auth/cookie-io";
-import { getAuthProvider } from "@/lib/auth/provider";
+import { getAuthProvider, NO_PROVIDER_SESSION } from "@/lib/auth/provider";
 
 export const metadata: Metadata = { title: "Set your password" };
 // The provider is runtime configuration: never prerender a mock-mode 404 into the build.
@@ -17,9 +17,11 @@ export const dynamic = "force-dynamic";
 export default async function SetPasswordPage() {
   const provider = getAuthProvider();
   if (provider.name !== "supabase") notFound();
-  if ((await provider.currentProviderUser(fromCookieJar(await cookies()))) === null) {
-    redirect("/login?error=link");
-  }
+  const state = await provider.currentProviderState(fromCookieJar(await cookies()));
+  if (state === null) redirect("/login?error=link");
+  // TASK-046: a reset for someone with an authenticator app also asks for a code from it.
+  const needsCode =
+    state !== NO_PROVIDER_SESSION && state.hasVerifiedFactor && state.aal !== "aal2";
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10 sm:px-8">
@@ -29,7 +31,7 @@ export default async function SetPasswordPage() {
         <p className="mt-1 mb-6 text-sm text-muted-foreground">
           Choose a password you don&apos;t use anywhere else.
         </p>
-        <SetPasswordForm />
+        <SetPasswordForm needsCode={needsCode} />
       </div>
     </main>
   );

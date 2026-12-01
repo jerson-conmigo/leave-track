@@ -214,7 +214,13 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
   and `getSession()` re-checks it with the Auth server (signed-out sessions are rejected);
   every provider failure fails closed. The mock picker refuses to run unless
   `AUTH_PROVIDER=mock`. `SUPABASE_SERVICE_ROLE_KEY` is read from the environment only by the
-  invite script. **Local-only exception (TASK-054):** `npm run db:seed:auth` creates sign-ins
+  operator scripts (`user:invite`, `user:mfa-reset`).
+- Two-step verification (TASK-046, ADR-LeaveTrack-E014): `getSession()` refuses a session whose
+  provider session isn't `aal2` when the users row is an HR Admin or the identity has a verified
+  authenticator app (`lib/auth/mfa-policy.ts`) — on every request, never from token claims. Sign-in
+  paths mint `lt-session` only after the `/login/mfa` code; wrong codes and emailed-code sends share
+  the sign-in throttle. Emailed codes never create identities (`shouldCreateUser: false`) and never
+  reveal whether an address exists. Every enrolment, removal and reset is audited and notified. **Local-only exception (TASK-054):** `npm run db:seed:auth` creates sign-ins
   for seeded people on the LOCAL stack (credentials from `supabase status`, never `.env.local`),
   linking by id only while unlinked; it has no remote mode.
 - **Local development stays local (TASK-054):** scripts under `scripts/` that serve local

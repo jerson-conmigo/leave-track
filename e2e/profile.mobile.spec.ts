@@ -38,6 +38,10 @@ test("Profile: from the user menu, details shown, passes the mobile and accessib
   await expect(
     page.getByText("Password changes aren't available with demo sign-in."),
   ).toBeVisible();
+  // TASK-046: demo sign-in has no provider — two-step verification is explained, not offered.
+  await expect(
+    page.getByText("Two-step verification isn't available with demo sign-in."),
+  ).toBeVisible();
 
   await expectNoHorizontalOverflow(page);
   await expectTapTargets(page);

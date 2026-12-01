@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { CircleCheck, Info, ShieldCheck, Smartphone } from "lucide-react";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { EmailCodeForm } from "@/components/auth/email-code-form";
 import { LoginForm } from "@/components/auth/login-form";
 import { PasswordLoginForm } from "@/components/auth/password-login-form";
 import { Brand } from "@/components/layout/brand";
@@ -30,6 +32,8 @@ const NOTICES: Record<string, string> = {
   link: "That link is invalid or has expired. Ask HR for a new invite, or reset your password.",
   "not-linked": "This account isn't set up for LeaveTrack. Contact HR.",
   deactivated: "This account is deactivated. Contact HR.", // TASK-043
+  // TASK-046: the authenticator step outlived its provider session.
+  "mfa-expired": "Your sign-in timed out before the code was entered. Sign in again.",
 };
 
 /** ?reason=… values set by our own sign-outs (TASK-025); anything else is ignored. */
@@ -44,7 +48,7 @@ async function signedOutNotice(reason: unknown): Promise<string | undefined> {
 }
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { next, error, reason } = await searchParams;
+  const { next, error, reason, method } = await searchParams;
   const nextPath = typeof next === "string" ? next : undefined;
   // B16 (TASK-025): already signed in → go where they were heading, if that's a safe
   // same-origin path (never /login or /api; defaults to /dashboard).
@@ -58,6 +62,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // reaches the page).
   const devLogin = !isMock && devLoginAccountsEnabled(process.env);
   const devAccounts = devLogin ? toDevAccounts(await repository.listUsers()) : undefined;
+  // TASK-046: sign in with an emailed one-time code instead of a password (real sign-in only).
+  const byCode = !isMock && method === "code";
+  const switchHref = (toCode: boolean) => {
+    const params = new URLSearchParams();
+    if (toCode) params.set("method", "code");
+    if (nextPath) params.set("next", nextPath);
+    const qs = params.toString();
+    return qs ? `/login?${qs}` : "/login";
+  };
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
@@ -101,12 +114,24 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               mockUsers={users.map((u) => ({ id: u.id, name: u.name, role: u.role }))}
               next={nextPath}
             />
+          ) : byCode ? (
+            <EmailCodeForm next={nextPath} />
           ) : (
             <PasswordLoginForm
               next={nextPath}
               notice={typeof error === "string" ? NOTICES[error] : undefined}
               {...(devLogin ? { devAccounts, devPassword: LOCAL_DEV_PASSWORD } : {})}
             />
+          )}
+          {isMock ? null : (
+            <p className="mt-6 text-sm">
+              <Link
+                href={switchHref(!byCode)}
+                className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline focus-visible:underline md:min-h-0"
+              >
+                {byCode ? "Sign in with your password instead" : "Email me a sign-in code instead"}
+              </Link>
+            </p>
           )}
         </div>
       </main>

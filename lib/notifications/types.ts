@@ -27,6 +27,8 @@ export const NOTIFICATION_TYPES = [
   "identity_change.requested",
   "identity_change.decided",
   "identity_change.applied",
+  // TASK-046: an authenticator app was added to / removed from your account (security alert)
+  "security.mfa_changed",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -82,7 +84,14 @@ export type Notification =
   | NotificationBase<"work_request.conflict_exception", WorkRequestConflictExceptionPayload>
   | NotificationBase<"identity_change.requested", IdentityChangeRequestedPayload>
   | NotificationBase<"identity_change.decided", IdentityChangeDecidedPayload>
-  | NotificationBase<"identity_change.applied", IdentityChangeAppliedPayload>;
+  | NotificationBase<"identity_change.applied", IdentityChangeAppliedPayload>
+  | NotificationBase<"security.mfa_changed", MfaChangedPayload>;
+
+/**
+ * TASK-046 — to the person: an authenticator app was added or removed (by them), or HR reset
+ * their two-step verification. A security alert: if it wasn't them, they contact HR.
+ */
+export type MfaChangedPayload = { change: "enrolled" | "removed" | "reset" };
 
 /** TASK-045 — to HR Admins: someone asks to change their email or name. */
 export type IdentityChangeRequestedPayload = {

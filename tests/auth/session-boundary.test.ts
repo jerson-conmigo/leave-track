@@ -90,6 +90,8 @@ describe("session boundary", () => {
       "app/(public)/auth/confirm/route.ts", // TASK-045: email-change links, by identity
       "app/(public)/auth/set-password/actions.ts",
       "app/(public)/login/actions.ts",
+      "app/(public)/login/mfa/actions.ts", // TASK-046: the authenticator step, by identity
+      "app/(public)/login/mfa/page.tsx",
       "lib/auth/session.ts",
       "lib/data/mock/repository.ts",
       "lib/data/postgres-repository.ts",

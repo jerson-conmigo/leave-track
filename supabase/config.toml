@@ -247,7 +247,8 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# TASK-046 (AC3): emailed sign-in codes expire after 10 minutes and work once.
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -273,6 +274,12 @@ content_path = "./supabase/templates/recovery.html"
 [auth.email.template.email_change]
 subject = "Confirm your new LeaveTrack email address"
 content_path = "./supabase/templates/email_change.html"
+
+# TASK-046: the emailed sign-in code (signInWithOtp). It shows the CODE ({{ .Token }}), not a
+# link — LeaveTrack signs in with the code typed on /login.
+[auth.email.template.magic_link]
+subject = "Your LeaveTrack sign-in code"
+content_path = "./supabase/templates/magic_link.html"
 
 # Uncomment to customize notification email template
 # TASK-045: tell the OLD address once a sign-in email change has gone through.
@@ -333,9 +340,11 @@ auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
+# TASK-046: authenticator-app codes — mandatory for HR Admins, optional for everyone else.
+# Hosted projects need the same setting (Authentication → Multi-Factor in the dashboard).
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]

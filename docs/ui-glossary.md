@@ -66,6 +66,18 @@ database are unchanged.
 | /audit section                           | **Identity changes**                        |
 | Nobody can approve you (has_approver)    | **Nobody can approve your requests yet**    |
 
+## Two-step verification (TASK-046)
+
+| Concept                                   | On screen                                          |
+| ----------------------------------------- | -------------------------------------------------- |
+| MFA / TOTP                                | **Two-step verification**                          |
+| TOTP factor                               | **Authenticator app**                              |
+| TOTP code                                 | **Authenticator code** / **Code from the app**     |
+| First-use / Profile enrolment             | **Set up authenticator app**                       |
+| Emailed OTP sign-in                       | **Email me a sign-in code instead**; **Code from the email** |
+| Lost-device help                          | **If you lose your phone**                         |
+| Audit actions                             | **Authenticator app added / removed**; **Two-step verification reset** |
+
 ## Strings reviewed (TASK-062)
 
 Scope (decision D3): the 14 examples from the TASK-038 gap analysis, plus a sweep of the same

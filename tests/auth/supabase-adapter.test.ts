@@ -228,7 +228,7 @@ describe("changePassword", () => {
     expectAuthUserId: AUTH_ID,
   };
 
-  it("re-auth → update → signOut({ scope: 'others' }), in that order", async () => {
+  it("re-auth (throwaway session, revoked) → update → signOut({ scope: 'others' }), in that order", async () => {
     const order: string[] = [];
     auth.signInWithPassword.mockImplementation(async () => {
       order.push("reauth");
@@ -238,15 +238,24 @@ describe("changePassword", () => {
       order.push("update");
       return { data: { user: { id: AUTH_ID } }, error: null };
     });
-    auth.signOut.mockImplementation(async () => {
-      order.push("signout");
+    auth.signOut.mockImplementation(async (opts: { scope: string }) => {
+      order.push(`signout:${opts.scope}`);
       return { error: null };
     });
-    expect(await supabaseAccount.changePassword(io().cookies, input)).toEqual({
+    const own = io({ "sb-x-auth-token": "own-session" });
+    expect(await supabaseAccount.changePassword(own.cookies, input)).toEqual({
       ok: true,
       authUserId: AUTH_ID,
     });
-    expect(order).toEqual(["reauth", "update", "signout"]);
+    // TASK-046: the re-authentication runs on a throwaway in-memory session (revoked at once), so
+    // the person's own — possibly aal2 — session is never replaced by a one-factor one.
+    expect(order).toEqual(["reauth", "signout:local", "update", "signout:others"]);
+    const [probeCookies, ownCookies] = createServerClient.mock.calls.map(
+      (c) => (c[2] as { cookies: CookieIO }).cookies,
+    );
+    expect(probeCookies!.getAll()).toEqual([]);
+    expect(ownCookies!.getAll()).toEqual([{ name: "sb-x-auth-token", value: "own-session" }]);
+    expect(own.writes).toEqual([]);
     expect(auth.signInWithPassword).toHaveBeenCalledWith({
       email: "a@x.co",
       password: "old-password-1",

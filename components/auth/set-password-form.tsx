@@ -3,14 +3,18 @@
 import { CircleAlert, Loader2 } from "lucide-react";
 import { useActionState } from "react";
 import { setPasswordAction, type SetPasswordState } from "@/app/(public)/auth/set-password/actions";
+import { CodeInput } from "@/components/auth/code-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/validation/auth";
 
-/** New password + confirmation (TASK-024). The server action re-validates. */
-export function SetPasswordForm() {
+/**
+ * New password + confirmation (TASK-024). The server action re-validates. TASK-046: `needsCode`
+ * (a reset for someone with an authenticator app) adds the code from the app.
+ */
+export function SetPasswordForm({ needsCode = false }: { needsCode?: boolean }) {
   const [state, formAction, pending] = useActionState<SetPasswordState, FormData>(
     setPasswordAction,
     {},
@@ -54,6 +58,15 @@ export function SetPasswordForm() {
           disabled={pending}
         />
       </div>
+
+      {needsCode ? (
+        <CodeInput
+          id="set-password-code"
+          label="Authenticator code"
+          hint="Your account has two-step verification: enter the 6-digit code from your authenticator app."
+          disabled={pending}
+        />
+      ) : null}
 
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}

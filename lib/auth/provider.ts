@@ -38,6 +38,25 @@ export type EmailChangeConfirmation =
 
 export const NO_PROVIDER_SESSION = "no-provider-session";
 
+/**
+ * TASK-046 — the provider session's assurance level: aal1 = one factor (password, emailed code
+ * or link), aal2 = an authenticator-app (TOTP) code was verified on top.
+ */
+export type AssuranceLevel = "aal1" | "aal2";
+/** TASK-046 — a LIVE provider session, as the Auth server sees it right now. */
+export type ProviderState = {
+  authUserId: string;
+  aal: AssuranceLevel;
+  /** The identity has at least one VERIFIED authenticator app (TOTP factor). */
+  hasVerifiedFactor: boolean;
+};
+/** TASK-046 — a verified authenticator app. */
+export type TotpFactor = { id: string; name: string | null; createdAt: string };
+/** TASK-046 — a new, not yet verified authenticator app: shown once as a QR code + secret. */
+export type TotpEnrolment = { factorId: string; qrDataUri: string; secret: string };
+export type MfaResult =
+  { ok: true } | { ok: false; reason: "wrong_code" | "refused" | "unsupported" };
+
 export interface AuthProvider {
   readonly name: "mock" | "supabase";
   /** A new signed session token for `user`: a NEW session (new sid) on every sign-in. */
@@ -52,6 +71,31 @@ export interface AuthProvider {
    * provider, so a revoked session is null), or NO_PROVIDER_SESSION for the mock.
    */
   currentProviderUser(io: CookieIO): Promise<string | null | typeof NO_PROVIDER_SESSION>;
+  /**
+   * TASK-046 — like currentProviderUser (one Auth-server check), plus the session's assurance
+   * level and whether the identity has a verified authenticator app. getSession enforces MFA
+   * from this on every request.
+   */
+  currentProviderState(io: CookieIO): Promise<ProviderState | null | typeof NO_PROVIDER_SESSION>;
+  /** TASK-046 — the session user's VERIFIED authenticator apps; null without a live session. */
+  listTotpFactors(io: CookieIO): Promise<TotpFactor[] | null>;
+  /** TASK-046 — start adding an authenticator app (unverified until verifyTotp succeeds). */
+  enrolTotp(
+    io: CookieIO,
+  ): Promise<
+    { ok: true; enrolment: TotpEnrolment } | { ok: false; reason: "refused" | "unsupported" }
+  >;
+  /** TASK-046 — check a code from `factorId`; on success the provider session becomes aal2. */
+  verifyTotp(io: CookieIO, factorId: string, code: string): Promise<MfaResult>;
+  /** TASK-046 — remove an authenticator app (the provider requires an aal2 session). */
+  removeTotp(io: CookieIO, factorId: string): Promise<MfaResult>;
+  /**
+   * TASK-046 — email a one-time sign-in code to an EXISTING identity (never creates one: no
+   * self-registration). Never reveals whether the address exists.
+   */
+  sendEmailCode(email: string): Promise<void>;
+  /** TASK-046 — sign in with an emailed code (single use, expires); aal1 like a password. */
+  verifyEmailCode(io: CookieIO, email: string, code: string): Promise<ProviderResult>;
   signInWithPassword(io: CookieIO, email: string, password: string): Promise<ProviderResult>;
   /** Exchange an emailed invite / password-reset link for a provider session. */
   verifyEmailLink(io: CookieIO, tokenHash: string, type: EmailLinkType): Promise<boolean>;
@@ -137,6 +181,14 @@ export const mockAuthProvider: AuthProvider = {
   ...sessionTokens,
   refresh: async () => true,
   currentProviderUser: async () => NO_PROVIDER_SESSION,
+  // TASK-046: demo sign-in has no provider, so no MFA and no emailed codes (hidden in the UI).
+  currentProviderState: async () => NO_PROVIDER_SESSION,
+  listTotpFactors: async () => null,
+  enrolTotp: async () => ({ ok: false, reason: "unsupported" }),
+  verifyTotp: async () => ({ ok: false, reason: "unsupported" }),
+  removeTotp: async () => ({ ok: false, reason: "unsupported" }),
+  sendEmailCode: async () => {},
+  verifyEmailCode: async () => ({ ok: false }),
   signInWithPassword: async () => ({ ok: false }),
   verifyEmailLink: async () => false,
   setPassword: async () => ({ ok: false }),

@@ -19,6 +19,13 @@ import {
   sendEmailConfirmation,
 } from "@/lib/identity-changes";
 import { logger } from "@/lib/logger";
+import {
+  confirmAuthenticatorEnrolment,
+  getMfaAuditStore,
+  removeAuthenticator,
+  startAuthenticatorEnrolment,
+} from "@/lib/mfa";
+import type { MfaFormState, StartEnrolmentResult } from "@/lib/mfa/types";
 import { getPhotoDeps, removePhoto, uploadPhoto } from "@/lib/photos";
 import { MAX_PHOTO_BYTES } from "@/lib/photos/types";
 import { PHOTO_SIZE_MESSAGE } from "@/lib/photos/validation";
@@ -127,4 +134,58 @@ export async function uploadPhotoAction(userId: string, form: FormData): Promise
 
 export async function removePhotoAction(userId: string): Promise<ActionResult> {
   return run("remove photo", (s) => removePhoto(s, userId, getPhotoDeps()));
+}
+
+// ── TASK-046 — two-step verification (your authenticator apps) ───────────────
+
+async function mfaDeps() {
+  return {
+    provider: getAuthProvider(),
+    io: fromCookieJar(await cookies()),
+    audit: getMfaAuditStore(),
+  };
+}
+
+const NO_SESSION = "Your session has expired. Sign in again.";
+
+/** Start adding an authenticator app: the QR code and key to scan. */
+export async function startAuthenticatorAction(): Promise<StartEnrolmentResult> {
+  const session = await getSession();
+  if (!session) return { ok: false, error: NO_SESSION };
+  try {
+    return { ok: true, enrolment: await startAuthenticatorEnrolment(await mfaDeps()) };
+  } catch (error) {
+    if (isAppError(error) && error.status < 500) return { ok: false, error: error.message };
+    logger.error({ err: error, userId: session.userId }, "start authenticator action failed");
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+/** Finish adding it: the first code proves it works (audited; you're notified). */
+export async function confirmAuthenticatorAction(
+  _prev: MfaFormState,
+  formData: FormData,
+): Promise<MfaFormState> {
+  const session = await getSession();
+  if (!session) return { error: NO_SESSION };
+  try {
+    await confirmAuthenticatorEnrolment(
+      session,
+      { factorId: formData.get("factorId"), code: formData.get("code") },
+      await mfaDeps(),
+    );
+    revalidatePath("/profile");
+    return { done: true };
+  } catch (error) {
+    if (isAppError(error) && error.status < 500) return { error: error.message };
+    logger.error({ err: error, userId: session.userId }, "confirm authenticator action failed");
+    return { error: "Something went wrong. Please try again." };
+  }
+}
+
+/** Remove one of your authenticator apps (an HR Admin keeps at least one). */
+export async function removeAuthenticatorAction(factorId: string): Promise<ActionResult> {
+  return run("remove authenticator", async (s) =>
+    removeAuthenticator(s, factorId, await mfaDeps()),
+  );
 }

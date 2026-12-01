@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { mockAuthProvider, type AuthProvider } from "@/lib/auth/provider";
+import { mockAuthProvider, NO_PROVIDER_SESSION, type AuthProvider } from "@/lib/auth/provider";
 
 /**
  * A Supabase-shaped AuthProvider for unit tests (TASK-024): REAL signed session tokens
@@ -7,11 +7,12 @@ import { mockAuthProvider, type AuthProvider } from "@/lib/auth/provider";
  * provider session without a network.
  */
 export function fakeSupabaseProvider() {
+  const currentProviderUser = vi.fn<AuthProvider["currentProviderUser"]>(async () => null);
   return {
     ...mockAuthProvider,
     name: "supabase" as const,
     refresh: vi.fn<AuthProvider["refresh"]>(async () => true),
-    currentProviderUser: vi.fn<AuthProvider["currentProviderUser"]>(async () => null),
+    currentProviderUser,
     signInWithPassword: vi.fn<AuthProvider["signInWithPassword"]>(async () => ({ ok: false })),
     verifyEmailLink: vi.fn<AuthProvider["verifyEmailLink"]>(async () => false),
     setPassword: vi.fn<AuthProvider["setPassword"]>(async () => ({ ok: false })),
@@ -23,6 +24,23 @@ export function fakeSupabaseProvider() {
     })),
     requestEmailChange: vi.fn<AuthProvider["requestEmailChange"]>(async () => ({ ok: true })),
     confirmEmailChange: vi.fn<AuthProvider["confirmEmailChange"]>(async () => ({ ok: false })),
+    // TASK-046. By default the provider state follows currentProviderUser: a one-factor (aal1)
+    // session without an authenticator app. Tests about MFA script it directly.
+    currentProviderState: vi.fn<AuthProvider["currentProviderState"]>(async (io) => {
+      const id = await currentProviderUser(io);
+      return id === null || id === NO_PROVIDER_SESSION
+        ? id
+        : { authUserId: id, aal: "aal1" as const, hasVerifiedFactor: false };
+    }),
+    listTotpFactors: vi.fn<AuthProvider["listTotpFactors"]>(async () => []),
+    enrolTotp: vi.fn<AuthProvider["enrolTotp"]>(async () => ({ ok: false, reason: "refused" })),
+    verifyTotp: vi.fn<AuthProvider["verifyTotp"]>(async () => ({
+      ok: false,
+      reason: "wrong_code",
+    })),
+    removeTotp: vi.fn<AuthProvider["removeTotp"]>(async () => ({ ok: true })),
+    sendEmailCode: vi.fn<AuthProvider["sendEmailCode"]>(async () => {}),
+    verifyEmailCode: vi.fn<AuthProvider["verifyEmailCode"]>(async () => ({ ok: false })),
   };
 }
 

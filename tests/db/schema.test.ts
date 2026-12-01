@@ -751,3 +751,39 @@ describe("US-08 migration pre-check refuses to run on bad existing data", () => 
     }
   });
 });
+
+describe("TASK-046 — two-step verification events", () => {
+  it("audits mfa_enrolled / mfa_removed / mfa_reset (append-only) and notifies security.mfa_changed", async () => {
+    await db.exec("begin");
+    try {
+      for (const action of ["mfa_enrolled", "mfa_removed", "mfa_reset"]) {
+        await db.query(
+          `insert into user_admin_events (user_id, actor_id, action) values ($1, $1, $2)`,
+          [ANA, action],
+        );
+      }
+      await expect(
+        db.query(`insert into user_admin_events (user_id, action) values ($1, 'mfa_bogus')`, [ANA]),
+      ).rejects.toThrow(/user_admin_events_action_valid/);
+      await db.exec("rollback");
+      await db.exec("begin");
+      await db.query(
+        `insert into user_admin_events (user_id, actor_id, action) values ($1, $1, 'mfa_enrolled')`,
+        [ANA],
+      );
+      await db.query(
+        `insert into notifications (recipient_id, type, payload)
+         values ($1, 'security.mfa_changed', '{"change":"enrolled"}'::jsonb)`,
+        [ANA],
+      );
+      // The trail stays append-only: an MFA event can't be rewritten.
+      await expect(
+        db.query(
+          `update user_admin_events set action = 'mfa_removed' where action = 'mfa_enrolled'`,
+        ),
+      ).rejects.toThrow(/append-only/);
+    } finally {
+      await db.exec("rollback");
+    }
+  });
+});

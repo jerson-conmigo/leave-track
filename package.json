@@ -33,6 +33,7 @@
     "db:push:hosted": "node scripts/hosted-db-push.mjs",
     "task:status": "node scripts/set-task-status.mjs",
     "user:invite": "node --env-file-if-exists=.env.local scripts/invite-user.mjs",
+    "user:mfa-reset": "node --env-file-if-exists=.env.local scripts/mfa-reset.mjs",
     "prepare": "husky"
   },
   "dependencies": {

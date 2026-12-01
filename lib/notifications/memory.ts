@@ -337,7 +337,11 @@ export function writeConflictExceptionMemory(id: string, now: string): number {
 /** TASK-045 — mirrors writeNotificationTo. */
 export function writeNotificationToMemory(
   recipientIds: readonly string[],
-  type: "identity_change.requested" | "identity_change.decided" | "identity_change.applied",
+  type:
+    | "identity_change.requested"
+    | "identity_change.decided"
+    | "identity_change.applied"
+    | "security.mfa_changed",
   payload: Record<string, unknown>,
   keyBase: string,
   now: string,

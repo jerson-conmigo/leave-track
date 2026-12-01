@@ -1,16 +1,21 @@
 import { MailCheck } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { RecoveryGuidance } from "@/components/auth/recovery-guidance";
 import { PageHeader } from "@/components/layout/page-header";
 import { IdentityChanges } from "@/components/profile/identity-changes";
+import { MfaSettings } from "@/components/profile/mfa-settings";
 import { PasswordForm } from "@/components/profile/password-form";
 import { PhotoControl } from "@/components/profile/photo-control";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { fromCookieJar } from "@/lib/auth/cookie-io";
 import { getAuthProvider } from "@/lib/auth/provider";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { getIdentityChangeDeps, listMyIdentityChanges } from "@/lib/identity-changes";
+import { getMfaAuditStore, listMyAuthenticators } from "@/lib/mfa";
 import { getPhotoStore } from "@/lib/photos";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -29,13 +34,25 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
     listMyIdentityChanges(session, getIdentityChangeDeps()),
     getPhotoStore().withPhotos([session.userId]),
   ]);
-  const realSignIn = getAuthProvider().name !== "mock";
+  const provider = getAuthProvider();
+  const realSignIn = provider.name !== "mock";
+  // TASK-046: your authenticator apps (null in demo sign-in, or if the provider can't be asked).
+  const factors = realSignIn
+    ? await listMyAuthenticators({
+        provider,
+        io: fromCookieJar(await cookies()),
+        audit: getMfaAuditStore(),
+      })
+    : null;
   const emailParam = (await searchParams).email;
   const notice = typeof emailParam === "string" ? EMAIL_NOTICE[emailParam] : undefined;
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
-      <PageHeader title="Profile" description="Your details, photo and password." />
+      <PageHeader
+        title="Profile"
+        description="Your details, photo, password and two-step verification."
+      />
       {notice ? (
         <Alert role="status">
           <MailCheck aria-hidden />
@@ -98,6 +115,32 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             <p className="text-sm text-muted-foreground">
               Password changes aren&apos;t available with demo sign-in.
             </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card className="py-5">
+        <CardHeader className="px-5">
+          <CardTitle className="text-base">Two-step verification</CardTitle>
+          <CardDescription>
+            {session.role === "hr_admin"
+              ? "Required for HR Admins: you sign in with your password and a code from an authenticator app."
+              : "Optional: also ask for a code from an authenticator app on your phone each time you sign in."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5 px-5">
+          {!realSignIn ? (
+            <p className="text-sm text-muted-foreground">
+              Two-step verification isn&apos;t available with demo sign-in.
+            </p>
+          ) : factors === null ? (
+            <p role="alert" className="text-sm text-destructive">
+              We couldn&apos;t load your authenticator apps. Refresh the page to try again.
+            </p>
+          ) : (
+            <>
+              <MfaSettings factors={factors} hrAdmin={session.role === "hr_admin"} />
+              <RecoveryGuidance hrAdmin={session.role === "hr_admin"} />
+            </>
           )}
         </CardContent>
       </Card>

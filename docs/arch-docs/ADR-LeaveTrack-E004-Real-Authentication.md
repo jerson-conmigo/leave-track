@@ -9,8 +9,8 @@ adapter (`lib/auth/supabase/`, `@supabase/ssr` 0.12.7, `@supabase/supabase-js` 2
 password sign-in, invite (`npm run user:invite`, which sets `users.auth_user_id`), password
 reset, provider-session refresh in `proxy.ts`, a server-side liveness check in `getSession`,
 and revoking sign-out. The provider session proves identity; the app's signed `lt-session`
-names the linked user. Session policy (TASK-025) is built. MFA (TASK-046), RLS (TASK-042) and the
-admin invite UI remain. TASK-043 built user administration but kept the invite in the CLI
+names the linked user. Session policy (TASK-025) is built. MFA (TASK-046) is built
+(ADR-LeaveTrack-E014). RLS (TASK-042) and the admin invite UI remain. TASK-043 built user administration but kept the invite in the CLI
 (`npm run user:invite`), so the service-role key stays out of the app (ADR-LeaveTrack-E012).
 TASK-044 added the password change on /profile: re-authentication with the current password
 (`signInWithPassword` as the SAME linked identity), `updateUser`, then `signOut({ scope: "others" })`
@@ -52,7 +52,8 @@ Option 1. Concretely:
 - Session policy (TASK-025, **built**): idle timeout (default 30 min, configurable), 8 h absolute limit,
   a new session on every sign-in, sign-in rate limits (token v2 with a sliding `lat`; see AGENTS
   security rules).
-- MFA (TASK-046): TOTP mandatory for HR Admins; optional TOTP or emailed one-time code for others.
+- MFA (TASK-046, **built** — ADR-LeaveTrack-E014): TOTP mandatory for HR Admins; optional TOTP or
+  emailed one-time code for others. Enforced by `getSession` on every request (`aal2`).
 - Versions are resolved from the registry at implementation time and pinned exactly.
 
 ## Consequences

@@ -25,6 +25,7 @@ import {
 } from "@/lib/auth/sign-in";
 import { repository } from "@/lib/data/repositories";
 import { logger } from "@/lib/logger";
+import { needsSecondStep } from "@/lib/mfa";
 import { getRateLimitStore } from "@/lib/rate-limit";
 import { signInIdleSeconds } from "@/lib/settings";
 
@@ -118,13 +119,30 @@ export async function passwordLoginAction(
     );
     return { error: BAD_CREDENTIALS_MESSAGE };
   }
+  return finishFirstFactor(jar, result.authUserId, parsed.data.email, keys, parsed.data.next);
+}
 
-  const user = await repository.getUserByAuthUserId(result.authUserId);
+/**
+ * After the provider accepted a FIRST factor (password or emailed code): find the user ONLY by
+ * users.auth_user_id, refuse unlinked or deactivated people (never leaving a session behind),
+ * then either mint the app session or — TASK-046 — send them to the authenticator step first.
+ */
+async function finishFirstFactor(
+  jar: Awaited<ReturnType<typeof cookies>>,
+  authUserId: string,
+  typedEmail: string,
+  keys: ReturnType<typeof signInKeys>,
+  nextPath: string | undefined,
+): Promise<LoginState> {
+  const provider = getAuthProvider();
+  const io = fromCookieJar(jar);
+  const store = getRateLimitStore();
+  const user = await repository.getUserByAuthUserId(authUserId);
   if (!user) {
     // Valid credentials, but no LeaveTrack user is linked: never leave a session behind.
     await provider.signOut(io);
     clearSessionCookies(jar);
-    logger.warn({ authUserId: result.authUserId }, "sign-in refused: provider user not linked");
+    logger.warn({ authUserId }, "sign-in refused: provider user not linked");
     return { error: NOT_LINKED_MESSAGE };
   }
   if (!user.isActive) {
@@ -136,13 +154,131 @@ export async function passwordLoginAction(
   }
 
   // TASK-045: a confirmed email change whose sync didn't happen (never fails the sign-in).
-  await reconcileSignInEmail(user, parsed.data.email, getIdentityChangeStore());
+  await reconcileSignInEmail(user, typedEmail, getIdentityChangeStore());
   await recordSignInSuccess(store, keys).catch((err: unknown) =>
     logger.error({ event: "auth.signin_throttle_unavailable", err }, "failures not cleared"),
   );
+  // TASK-046 (AC1): HR Admins, and anyone with an authenticator app, enter a code first. No app
+  // session is minted until then — and getSession refuses one without it anyway.
+  if (await needsSecondStep(provider, io, user.role)) {
+    logger.info({ userId: user.id }, "sign-in: authenticator code required");
+    clearSessionCookies(jar);
+    redirect(mfaStepUrl(nextPath));
+  }
   completeSignIn(jar, user, await signInIdleSeconds()); // TASK-040
   logger.info({ userId: user.id, role: user.role }, "sign-in");
-  redirect(safeRedirectPath(parsed.data.next));
+  redirect(safeRedirectPath(nextPath));
+}
+
+/** /login/mfa, carrying a SAFE `next` (re-validated there too). */
+function mfaStepUrl(nextPath: string | undefined): string {
+  const target = safeRedirectPath(nextPath);
+  return target === "/dashboard" ? "/login/mfa" : `/login/mfa?next=${encodeURIComponent(target)}`;
+}
+
+// ── TASK-046 — sign in with an emailed one-time code ──────────────────────────
+
+export type EmailCodeState = { error?: string; sentTo?: string };
+
+const CODE_SENT_FORMAT = "Enter the 6-digit code from the email.";
+const WRONG_EMAIL_CODE_MESSAGE =
+  "That code is wrong or has expired. Check the email, or send a new code.";
+
+const SendCodeSchema = z.object({
+  email: z.email({ error: "Enter your work email." }).max(320),
+});
+const VerifyCodeSchema = z.object({
+  email: z.email({ error: "Enter your work email." }).max(320),
+  code: z
+    .string({ error: CODE_SENT_FORMAT })
+    .transform((v) => v.replace(/\s+/g, ""))
+    .pipe(z.string().regex(/^\d{6}$/, { error: CODE_SENT_FORMAT })),
+  next,
+});
+
+/** Throttle check before the provider is contacted (fails closed), as for passwords. */
+async function emailThrottle(
+  email: string,
+): Promise<{ keys: ReturnType<typeof signInKeys>; error?: string }> {
+  const keys = signInKeys(email, clientIp(await headers(), process.env), getSessionSecret());
+  try {
+    if (await isSignInThrottled(getRateLimitStore(), keys, new Date())) {
+      logger.warn({ event: "auth.signin_throttled" }, "sign-in code refused: too many attempts");
+      return { keys, error: THROTTLED_MESSAGE };
+    }
+  } catch (err) {
+    logger.error({ event: "auth.signin_throttle_unavailable", err }, "rate limiter unavailable");
+    return { keys, error: UNAVAILABLE_MESSAGE };
+  }
+  return { keys };
+}
+
+/**
+ * Step 1: email a code. The answer is the same whether or not the address belongs to anyone
+ * (no account enumeration), and the provider never creates an identity (no self-registration).
+ * Each send counts as an attempt in the sign-in throttle, so codes can't be sprayed.
+ */
+export async function sendEmailCodeAction(
+  _prev: EmailCodeState,
+  formData: FormData,
+): Promise<EmailCodeState> {
+  const provider = getAuthProvider();
+  if (provider.name !== "supabase") return { error: "Sign-in codes aren't enabled." };
+  const parsed = SendCodeSchema.safeParse({ email: formData.get("email") });
+  if (!parsed.success)
+    return { error: parsed.error.issues[0]?.message ?? "Enter your work email." };
+
+  const { keys, error } = await emailThrottle(parsed.data.email);
+  if (error) return { error };
+  await provider.sendEmailCode(parsed.data.email);
+  await recordSignInFailure(getRateLimitStore(), keys, new Date()).catch((err: unknown) =>
+    logger.error({ event: "auth.signin_throttle_unavailable", err }, "code send not recorded"),
+  );
+  logger.info({ event: "auth.signin_code_requested" }, "sign-in code requested");
+  return { sentTo: parsed.data.email };
+}
+
+/** Step 2: the code (single use, expires — enforced by the provider) signs in like a password. */
+export async function verifyEmailCodeAction(
+  _prev: EmailCodeState,
+  formData: FormData,
+): Promise<EmailCodeState> {
+  const provider = getAuthProvider();
+  if (provider.name !== "supabase") return { error: "Sign-in codes aren't enabled." };
+  const parsed = VerifyCodeSchema.safeParse({
+    email: formData.get("email"),
+    code: formData.get("code"),
+    next: formData.get("next") ?? undefined,
+  });
+  const email =
+    typeof formData.get("email") === "string" ? String(formData.get("email")) : undefined;
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? CODE_SENT_FORMAT, sentTo: email };
+  }
+
+  const { keys, error } = await emailThrottle(parsed.data.email);
+  if (error) return { error, sentTo: parsed.data.email };
+
+  const jar = await cookies();
+  const result = await provider.verifyEmailCode(
+    fromCookieJar(jar),
+    parsed.data.email,
+    parsed.data.code,
+  );
+  if (!result.ok) {
+    await recordSignInFailure(getRateLimitStore(), keys, new Date()).catch((err: unknown) =>
+      logger.error({ event: "auth.signin_throttle_unavailable", err }, "failure not recorded"),
+    );
+    return { error: WRONG_EMAIL_CODE_MESSAGE, sentTo: parsed.data.email };
+  }
+  const outcome = await finishFirstFactor(
+    jar,
+    result.authUserId,
+    parsed.data.email,
+    keys,
+    parsed.data.next,
+  );
+  return { ...outcome, sentTo: parsed.data.email };
 }
 
 /**

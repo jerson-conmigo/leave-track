@@ -141,7 +141,9 @@ describe("structure: the harness can only ever touch test identities", () => {
       "auth.spec.ts",
       "harness.ts",
       "identities.ts",
+      "mfa.spec.ts", // TASK-046
       "preflight.ts",
+      "totp.ts", // TASK-046: RFC 6238 codes from the set-up key (no network, no identities)
     ]);
   });
 

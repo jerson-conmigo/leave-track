@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { fromCookieJar } from "@/lib/auth/cookie-io";
 import { SESSION_COOKIE } from "@/lib/auth/cookies";
+import { totpSatisfied } from "@/lib/auth/mfa-policy";
 import { getAuthProvider, NO_PROVIDER_SESSION } from "@/lib/auth/provider";
 import { sessionPolicy } from "@/lib/auth/session-policy";
 import { repository } from "@/lib/data/repositories";
@@ -32,10 +33,10 @@ export const getSession = cache(async (): Promise<Session | null> => {
   // Supabase Auth (TASK-024): the provider session must ALSO be live — checked with the
   // Auth server, so a signed-out session is rejected — and linked by users.auth_user_id
   // to the same user this token names.
-  const providerUser = await provider.currentProviderUser(fromCookieJar(jar));
-  if (providerUser === null) return null; // signed out, revoked or unreachable: fail closed
-  if (providerUser !== NO_PROVIDER_SESSION) {
-    const linked = await repository.getUserByAuthUserId(providerUser);
+  const providerState = await provider.currentProviderState(fromCookieJar(jar));
+  if (providerState === null) return null; // signed out, revoked or unreachable: fail closed
+  if (providerState !== NO_PROVIDER_SESSION) {
+    const linked = await repository.getUserByAuthUserId(providerState.authUserId);
     if (linked?.id !== claims.uid) return null; // unlinked, or another user's token
   }
 
@@ -50,6 +51,12 @@ export const getSession = cache(async (): Promise<Session | null> => {
     user.sessionsValidAfter &&
     claims.iat < Math.floor(Date.parse(user.sessionsValidAfter) / 1000)
   ) {
+    return null;
+  }
+  // TASK-046 (AC1): an HR Admin — or anyone with an authenticator app — needs a provider session
+  // that verified a TOTP code (aal2), on EVERY request, whichever path minted the session. The
+  // mock adapter has no provider session (demo sign-in, refused when deployed): nothing to check.
+  if (providerState !== NO_PROVIDER_SESSION && !totpSatisfied(user.role, providerState)) {
     return null;
   }
 

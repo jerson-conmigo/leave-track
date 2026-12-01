@@ -261,7 +261,11 @@ export async function writeConflictException(tx: SqlClient, id: string): Promise
 export async function writeNotificationTo(
   tx: SqlClient,
   recipientIds: readonly string[],
-  type: "identity_change.requested" | "identity_change.decided" | "identity_change.applied",
+  type:
+    | "identity_change.requested"
+    | "identity_change.decided"
+    | "identity_change.applied"
+    | "security.mfa_changed",
   payload: Record<string, unknown>,
   keyBase: string,
 ): Promise<number> {

@@ -19,7 +19,11 @@ export type UserAdminAction =
   | "name_changed"
   | "email_changed"
   | "photo_changed"
-  | "photo_removed";
+  | "photo_removed"
+  // TASK-046
+  | "mfa_enrolled"
+  | "mfa_removed"
+  | "mfa_reset";
 
 /** One audited change (AC4); actor null = the system (migration, seed, SQL). */
 export type UserAdminEvent = {

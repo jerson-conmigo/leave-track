@@ -117,6 +117,7 @@ and signing out revokes the Supabase session. To invite someone locally:
 | `npm run test:e2e:install`                   | Download Playwright Chromium (CI / no Chrome)                    |
 | `npm run test:e2e:supabase`                  | Real sign-in e2e against local Supabase (Docker)                 |
 | `npm run user:invite -- <email>`             | Invite a user (local stack; `--remote` for hosted)               |
+| `npm run user:mfa-reset -- <email>`          | Reset a lost authenticator (local stack; `--remote` for hosted)  |
 | `npm run db:push:hosted -- --hosted`         | Push migrations to the **hosted** project (CI does this on main) |
 | `npm run db:reset`                           | Same as `db:reset:local` (destructive, needs `-- --yes`)         |
 | `npm run local:*`, `env:local`, `db:*:local` | Local Supabase workflow — see above                              |

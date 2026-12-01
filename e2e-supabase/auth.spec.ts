@@ -14,6 +14,7 @@ import {
 } from "./harness";
 import { enlargeText, expectNoHorizontalOverflow, expectSelectsNotClipped } from "../e2e/helpers";
 import { accessTokenFromCookies, testEmail } from "./identities";
+import { setUpAuthenticator, totp } from "./totp";
 
 /**
  * TASK-024 AC1–AC4 against local Supabase (see playwright.supabase.config.ts).
@@ -80,14 +81,32 @@ async function signOut(page: Page) {
   await expect(page).toHaveURL(/\/login$/);
 }
 
-async function acceptInvite(page: Page, email: string) {
+/** Returns the authenticator secret when the invitee is an HR Admin (TASK-046: set up first). */
+async function acceptInvite(page: Page, email: string, hrAdmin = false): Promise<string | null> {
   invite(env, email);
   await page.goto(await emailedLink(env.mailUrl, email));
   await expect(page).toHaveURL(/\/auth\/set-password$/);
   await page.getByLabel("New password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Repeat new password").fill(PASSWORD);
   await page.getByRole("button", { name: "Set password and sign in" }).click();
+  let secret: string | null = null;
+  if (hrAdmin) {
+    await expect(page).toHaveURL(/\/login\/mfa$/);
+    secret = await setUpAuthenticator(page, /Set up authenticator app/, "Verify and sign in");
+  }
   await expect(page).toHaveURL(/\/dashboard$/);
+  return secret;
+}
+
+/** TASK-046: an HR Admin's sign-in continues on /login/mfa — set up (first use) or a code. */
+async function completeTwoStep(page: Page, secret: string | null): Promise<string> {
+  await expect(page).toHaveURL(/\/login\/mfa/);
+  if (secret) {
+    await page.getByLabel("Authenticator code").fill(totp(secret));
+    await page.getByRole("button", { name: "Verify and sign in" }).click();
+    return secret;
+  }
+  return setUpAuthenticator(page, /Set up authenticator app/, "Verify and sign in");
 }
 
 test("AC1: an invited HR Admin signs in with their own password and gets their DATABASE role", async ({
@@ -95,13 +114,14 @@ test("AC1: an invited HR Admin signs in with their own password and gets their D
 }) => {
   const hr = testEmail("ac1-hr", RUN);
   await createAppUser(sql, { email: hr, name: "E2E HR Admin", role: "hr_admin" });
-  await acceptInvite(page, hr);
+  const secret = await acceptInvite(page, hr, true); // TASK-046: authenticator set up first
   await signOut(page);
 
   await signIn(page, hr, "wrong-password-entirely");
   await expect(appAlert(page)).toHaveText("Email or password is incorrect.");
 
   await signIn(page, hr);
+  await completeTwoStep(page, secret);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/audit");
   await expect(page).toHaveURL(/\/audit$/); // hr_admin from the users row
@@ -144,6 +164,7 @@ test("TASK-056: the local account menu fills the form — sign-in still goes thr
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByRole("button", { name: "Sign in" }).click();
+  await completeTwoStep(page, null); // TASK-046: an HR Admin sets up an authenticator first
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/audit");
   await expect(page).toHaveURL(/\/audit$/); // role from the users row
@@ -312,6 +333,7 @@ test("AC3: sign-out revokes the session — Supabase rejects the old token and r
   });
 
   await signIn(page, email);
+  await completeTwoStep(page, null); // TASK-046
   await expect(page).toHaveURL(/\/dashboard$/);
   const stolen = await page.context().cookies();
   const token = await accessTokenFromCookies(stolen);

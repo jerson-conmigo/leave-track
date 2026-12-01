@@ -96,6 +96,16 @@ export function notificationText(n: Notification): string {
       ? `Your ${what} was approved by ${x.decidedByName}. Open Profile to send the confirmation link to your new address.`
       : `Your ${what} was approved by ${x.decidedByName} and is now in effect.`;
   }
+  // TASK-046 — two-step verification changed (a security alert).
+  if (n.type === "security.mfa_changed") {
+    const x = n.payload;
+    if (x.change === "reset") {
+      return "HR reset your two-step verification: your authenticator apps were removed. If you didn't ask for this, contact HR straight away.";
+    }
+    return x.change === "enrolled"
+      ? "An authenticator app was added to your account. If this wasn't you, contact HR straight away."
+      : "An authenticator app was removed from your account. If this wasn't you, contact HR straight away.";
+  }
   if (n.type === "identity_change.applied") {
     const x = n.payload;
     if (x.kind === "email")
@@ -160,7 +170,11 @@ export function notificationHref(n: Notification): string {
     return n.recipientId === n.payload.employeeId ? "/work-requests" : "/approvals";
   }
   if (n.type === "identity_change.requested") return "/users";
-  if (n.type === "identity_change.decided" || n.type === "identity_change.applied") {
+  if (
+    n.type === "identity_change.decided" ||
+    n.type === "identity_change.applied" ||
+    n.type === "security.mfa_changed"
+  ) {
     return "/profile";
   }
   if (n.type === "resolution.expired") {
