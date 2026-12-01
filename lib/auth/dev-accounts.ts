@@ -48,6 +48,7 @@ const ROLE_ORDER: Role[] = ["employee", "manager", "hr_admin"];
 
 export function toDevAccounts(users: readonly User[]): DevAccount[] {
   return users
+    .filter((u) => u.isActive) // TASK-043: deactivated people can't sign in
     .map(({ name, email, role }) => ({ name, email, role }))
     .sort(
       (a, b) =>

@@ -1,5 +1,5 @@
 import { TriangleAlert } from "lucide-react";
-import { LEAVE_TYPE_META } from "@/components/leave/leave-type-badge";
+import { leaveTypeMeta } from "@/components/leave/leave-type-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BalanceSummary } from "@/lib/data/types";
@@ -20,7 +20,7 @@ type BalanceCardProps = {
  */
 export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
   const { leaveType, confirmed, pending, available, accrualPerMonth, asOf } = balance;
-  const meta = LEAVE_TYPE_META[leaveType.name];
+  const meta = leaveTypeMeta(leaveType.name); // B25: neutral for unknown types
   const Icon = meta.icon;
   const titleId = `balance-${leaveType.id}`;
 

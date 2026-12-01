@@ -29,6 +29,7 @@ const HIGHLIGHTS = [
 const NOTICES: Record<string, string> = {
   link: "That link is invalid or has expired. Ask HR for a new invite, or reset your password.",
   "not-linked": "This account isn't set up for LeaveTrack. Contact HR.",
+  deactivated: "This account is deactivated. Contact HR.", // TASK-043
 };
 
 /** ?reason=… values set by our own sign-outs (TASK-025); anything else is ignored. */
@@ -51,7 +52,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const signedOut = await signedOutNotice(reason);
   const isMock = getAuthProvider().name === "mock";
   // The mock picker lists every seeded user — never rendered with a real provider.
-  const users = isMock ? await repository.listUsers() : [];
+  const users = isMock ? (await repository.listUsers()).filter((u) => u.isActive) : []; // TASK-043
   // TASK-056: the local development account dropdown — decided on the server for THIS request.
   // When any guard fails, neither the password nor the account list is passed (so neither
   // reaches the page).

@@ -192,7 +192,7 @@ Design: ADR-LeaveTrack-E003.
 - **Change rate** schedules a new rate from a month you pick: the current month while it hasn't
   been accrued yet, otherwise next month or later (up to 24 months ahead). Months already
   accrued never change. **Add policy** gives an existing employee their first policy for a type
-  (creating employees is TASK-043). You can't change your own policy.
+  (HR adds people on **Users**). You can't change your own policy.
 - If the new rate is below an agreed negative-balance recovery deduction still to come, you're
   warned; the agreed deduction still applies, so the balance goes down that month.
 - **History** shows every rate with who set it and when (the original rates appear as
@@ -388,6 +388,23 @@ Both are **development only**: they return 404 in every deployed environment.
   none for the health check.
 - The document is generated from the zod schemas (`lib/api/openapi.ts`, `lib/api/schemas.ts`)
   and checked against the OpenAPI 3.1 schema and the real handlers by `tests/api/`.
+
+### Users (TASK-043)
+
+- **Users** (HR Admins): add people (name, email, role, manager), change a role or manager, and
+  deactivate people who leave — nobody is ever deleted. Changes take effect on the person's next
+  action (a role change or deactivation signs them out).
+- New people show **Invite pending** until invited: run `npm run user:invite -- <email>` (the
+  Supabase service-role key stays out of the app — ADR-E004).
+- Deactivating someone who manages people asks who their reports move to; those reports'
+  pending requests then wait for the new manager. A deactivated person can't sign in or approve
+  anything; their own pending requests stay with their approver. They can be reactivated.
+- Refused: your own role change or deactivation, removing the last active HR Admin, a loop of
+  managers, an inactive manager, an employee as manager. The database enforces these too.
+- Every change is recorded — who, what, when — even one made in SQL; it shows on the page and
+  under **User changes** in the audit report.
+- API: `GET/POST /api/users`, `PATCH /api/users/{id}`, `POST /api/users/{id}/deactivate`,
+  `POST /api/users/{id}/reactivate`. Design: ADR-LeaveTrack-E012.
 
 ### HR settings (TASK-040)
 

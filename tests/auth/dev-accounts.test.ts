@@ -84,6 +84,7 @@ describe("toDevAccounts — name, email and role only", () => {
     email: `${name.toLowerCase()}@leavetrack.test`,
     role,
     managerId,
+    isActive: true,
   });
 
   it("drops ids and manager links, and groups employee → manager → HR (by name)", () => {

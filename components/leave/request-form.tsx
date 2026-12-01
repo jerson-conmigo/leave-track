@@ -5,7 +5,7 @@ import { CircleAlert, Loader2, TriangleAlert } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { DateRangeField } from "@/components/leave/date-range-field";
-import { LEAVE_TYPE_META } from "@/components/leave/leave-type-badge";
+import { leaveTypeMeta } from "@/components/leave/leave-type-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -139,11 +139,12 @@ export function RequestForm({
                 </FormControl>
                 <SelectContent>
                   {leaveTypes.map((t) => {
-                    const Icon = LEAVE_TYPE_META[t.name].icon;
+                    const meta = leaveTypeMeta(t.name); // B25: neutral for unknown types
+                    const Icon = meta.icon;
                     const avail = balances.find((b) => b.leaveType.id === t.id)?.available;
                     return (
                       <SelectItem key={t.id} value={t.id}>
-                        <Icon aria-hidden className={LEAVE_TYPE_META[t.name].text} />
+                        <Icon aria-hidden className={meta.text} />
                         {leaveTypeLabel(t.name, { long: true })}
                         <span className="text-muted-foreground">
                           {avail == null ? "· not tracked" : `· ${formatDays(avail)} available`}

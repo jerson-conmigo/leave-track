@@ -25,6 +25,8 @@ export type User = {
   email: string;
   role: Role;
   managerId: string | null;
+  /** TASK-043: false = deactivated — can't sign in, decides nothing (no hard delete). */
+  isActive: boolean;
 };
 
 export type LeaveType = {

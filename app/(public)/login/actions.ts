@@ -16,7 +16,12 @@ import {
   THROTTLED_MESSAGE,
   UNAVAILABLE_MESSAGE,
 } from "@/lib/auth/sign-in-throttle";
-import { clearSessionCookies, completeSignIn, NOT_LINKED_MESSAGE } from "@/lib/auth/sign-in";
+import {
+  clearSessionCookies,
+  completeSignIn,
+  DEACTIVATED_MESSAGE,
+  NOT_LINKED_MESSAGE,
+} from "@/lib/auth/sign-in";
 import { repository } from "@/lib/data/repositories";
 import { logger } from "@/lib/logger";
 import { getRateLimitStore } from "@/lib/rate-limit";
@@ -54,6 +59,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   const user = await repository.getUserById(parsed.data.userId);
   if (!user) return { error: "That account doesn't exist." };
+  if (!user.isActive) return { error: DEACTIVATED_MESSAGE }; // TASK-043 (AC3)
 
   completeSignIn(await cookies(), user, await signInIdleSeconds()); // TASK-040
   logger.info({ userId: user.id, role: user.role }, "mock sign-in");
@@ -119,6 +125,13 @@ export async function passwordLoginAction(
     clearSessionCookies(jar);
     logger.warn({ authUserId: result.authUserId }, "sign-in refused: provider user not linked");
     return { error: NOT_LINKED_MESSAGE };
+  }
+  if (!user.isActive) {
+    // TASK-043 (AC3): valid credentials, but HR deactivated this person.
+    await provider.signOut(io);
+    clearSessionCookies(jar);
+    logger.warn({ userId: user.id }, "sign-in refused: user deactivated");
+    return { error: DEACTIVATED_MESSAGE };
   }
 
   await recordSignInSuccess(store, keys).catch((err: unknown) =>

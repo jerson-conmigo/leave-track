@@ -146,6 +146,11 @@ describe("coverage: exactly the real routes", () => {
         "POST /api/work-requests/{id}/decision", // TASK-038 B
         "POST /api/work-requests/{id}/cancel", // TASK-038 B
         "POST /api/payroll-records/{id}/processed", // TASK-038 B
+        "GET /api/users", // TASK-043
+        "POST /api/users", // TASK-043
+        "PATCH /api/users/{id}", // TASK-043
+        "POST /api/users/{id}/deactivate", // TASK-043
+        "POST /api/users/{id}/reactivate", // TASK-043
         "GET /api/settings", // TASK-040
         "PUT /api/settings/{key}", // TASK-040
         "GET /api/work-requests/conflicts", // TASK-060
@@ -194,6 +199,11 @@ describe("security per operation, as the routes enforce it", () => {
     "post /api/work-requests/{id}/decision": [{ cookieAuth: [] }], // TASK-038 B
     "post /api/work-requests/{id}/cancel": [{ cookieAuth: [] }], // TASK-038 B
     "post /api/payroll-records/{id}/processed": [{ cookieAuth: [] }], // TASK-038 B
+    "get /api/users": [{ cookieAuth: [] }], // TASK-043
+    "post /api/users": [{ cookieAuth: [] }], // TASK-043
+    "patch /api/users/{id}": [{ cookieAuth: [] }], // TASK-043
+    "post /api/users/{id}/deactivate": [{ cookieAuth: [] }], // TASK-043
+    "post /api/users/{id}/reactivate": [{ cookieAuth: [] }], // TASK-043
     "get /api/settings": [{ cookieAuth: [] }], // TASK-040
     "put /api/settings/{key}": [{ cookieAuth: [] }], // TASK-040
     "get /api/work-requests/conflicts": [{ cookieAuth: [] }], // TASK-060

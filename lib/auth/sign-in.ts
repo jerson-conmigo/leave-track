@@ -7,6 +7,8 @@ import { isProduction } from "@/lib/env";
 
 /** Shown when valid provider credentials belong to nobody in LeaveTrack (TASK-024 AC2). */
 export const NOT_LINKED_MESSAGE = "This account isn't set up for LeaveTrack. Contact HR.";
+/** TASK-043 (AC3): an HR Admin deactivated this person — no sign-in. */
+export const DEACTIVATED_MESSAGE = "This account is deactivated. Contact HR.";
 
 type WritableJar = {
   set(name: string, value: string, options?: Record<string, unknown>): unknown;

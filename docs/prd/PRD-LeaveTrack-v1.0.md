@@ -240,6 +240,10 @@ or cash compensation, so that the extra work is recognised.
 **US-19 — User Administration** _(BR-14)_
 - AC1: Given I am an HR Admin, when I change a user's role, manager or active status, then the change is audited and takes effect on the user's next request.
 - AC2: Given the change would remove the last HR Admin, demote myself, or create a manager cycle, when I save, then it is refused.
+- _Built in TASK-043 (ADR-LeaveTrack-E012):_ a deactivated person can't sign in or approve
+  anything; their reports (and those reports' pending approvals) move to the manager HR chooses;
+  their own pending requests stay with their approver. Nobody is deleted. New people sign in
+  after an invite (`npm run user:invite`, ADR-E004).
 
 **US-20 — Profile, Password and Email Change** _(BR-14)_
 - AC1: Given I am signed in, when I change my password, then I must re-enter my current password.

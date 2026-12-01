@@ -1,0 +1,28 @@
+import type { Role, User } from "@/lib/data/types";
+
+/** TASK-043 — a user as HR administers them. */
+export type UserAdminView = User & {
+  managerName: string | null;
+  /** Active people who report to this user. */
+  activeReports: number;
+  /** Linked to a sign-in identity (users.auth_user_id) — false = invite pending (D1). */
+  linked: boolean;
+};
+
+export type UserAdminAction =
+  "created" | "role_changed" | "manager_changed" | "deactivated" | "reactivated";
+
+/** One audited change (AC4); actor null = the system (migration, seed, SQL). */
+export type UserAdminEvent = {
+  id: string;
+  userId: string;
+  userName: string;
+  actorId: string | null;
+  actorName: string | null;
+  action: UserAdminAction;
+  oldValue: unknown;
+  newValue: unknown;
+  occurredAt: string;
+};
+
+export type NewUser = { name: string; email: string; role: Role; managerId: string | null };

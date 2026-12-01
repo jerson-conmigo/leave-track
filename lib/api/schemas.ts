@@ -394,3 +394,36 @@ export const SettingsResultSchema = z.object({
   ),
 });
 export const SettingUpdateResultSchema = z.object({ key: z.string(), value: z.number() });
+
+/** TASK-043 — user administration. */
+const adminUser = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(["employee", "manager", "hr_admin"]),
+  managerId: z.uuid().nullable(),
+  isActive: z.boolean(),
+});
+export const UserResultSchema = z.object({ user: adminUser });
+export const UserListSchema = z.object({
+  users: z.array(
+    adminUser.extend({
+      managerName: z.string().nullable(),
+      activeReports: z.number().int(),
+      linked: z.boolean().describe("false = invite pending"),
+    }),
+  ),
+  events: z.array(
+    z.object({
+      id: z.uuid(),
+      userId: z.uuid(),
+      userName: z.string(),
+      actorId: z.uuid().nullable(),
+      actorName: z.string().nullable().describe("null = the system"),
+      action: z.enum(["created", "role_changed", "manager_changed", "deactivated", "reactivated"]),
+      oldValue: z.unknown(),
+      newValue: z.unknown(),
+      occurredAt: z.string(),
+    }),
+  ),
+});

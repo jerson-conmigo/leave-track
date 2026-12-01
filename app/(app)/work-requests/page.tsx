@@ -47,7 +47,7 @@ export default async function WorkRequestsPage() {
         <ConflictSection
           conflicts={conflicts}
           employees={users
-            .filter((u) => u.id !== session.userId)
+            .filter((u) => u.id !== session.userId && u.isActive) // TASK-043: active only
             .map((u) => ({ id: u.id, name: u.name }))
             .sort((a, b) => a.name.localeCompare(b.name))}
         />

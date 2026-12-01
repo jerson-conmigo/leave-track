@@ -103,6 +103,7 @@ test("mobile nav sheet lists the role's links (HR)", async ({ context, page }) =
     "Holidays", // TASK-038
     "Payroll", // TASK-038 Phase B
     "Resolutions", // TASK-032
+    "Users", // TASK-043
     "Settings", // TASK-040
   ]);
 });

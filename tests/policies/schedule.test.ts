@@ -105,6 +105,7 @@ async function memory(): Promise<Backend> {
         email: "nia@leavetrack.test",
         role: "employee",
         managerId: ben,
+        isActive: true,
       });
     },
     async seedRecovery(period, amount) {

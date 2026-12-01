@@ -11,6 +11,7 @@ import {
   Settings,
   ScrollText,
   SlidersHorizontal,
+  UsersRound,
   Wallet,
 } from "lucide-react";
 import { canAccess } from "@/lib/auth/roles";
@@ -30,6 +31,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/holidays", label: "Holidays", icon: CalendarDays, group: "manage" }, // TASK-038
   { href: "/payroll", label: "Payroll", icon: Banknote, group: "manage" }, // TASK-038 Phase B
   { href: "/resolutions", label: "Resolutions", icon: Scale, group: "manage" },
+  { href: "/users", label: "Users", icon: UsersRound, group: "manage" }, // TASK-043
   { href: "/settings", label: "Settings", icon: Settings, group: "manage" }, // TASK-040
 ];
 

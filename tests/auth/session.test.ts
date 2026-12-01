@@ -71,6 +71,20 @@ describe("getSession", () => {
     expect(await getSession()).toBeNull();
   });
 
+  it("TASK-043 AC1/AC3: HR's role change or deactivation takes effect on the very next request", async () => {
+    const { memoryUserAdminStore } = await import("@/lib/users/memory-store");
+    const { deactivateUser, updateUser } = await import("@/lib/users/service");
+    const HR = { userId: USER_IDS.carla, role: "hr_admin" as const };
+    signIn(USER_IDS.jordan, "employee");
+    expect(await getSession()).not.toBeNull();
+    await updateUser(HR, USER_IDS.jordan, { role: "manager" }, { store: memoryUserAdminStore });
+    expect(await getSession()).toBeNull(); // signs in again with the new role
+    signIn(USER_IDS.jordan, "manager");
+    expect(await getSession()).toMatchObject({ role: "manager" });
+    await deactivateUser(HR, USER_IDS.jordan, {}, { store: memoryUserAdminStore });
+    expect(await getSession()).toBeNull();
+  });
+
   it("user no longer exists → null", async () => {
     signIn("00000000-0000-4000-8000-000000000999", "employee");
     expect(await getSession()).toBeNull();

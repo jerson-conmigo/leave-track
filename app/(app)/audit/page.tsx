@@ -6,10 +6,12 @@ import { ResolutionEventTable } from "@/components/audit/resolution-event-table"
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SettingHistory } from "@/components/settings/setting-history";
+import { UserEvents } from "@/components/users/user-events";
 import { requireRole } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { AUDIT_LOG_LIMIT, type AuditFilter } from "@/lib/data/types";
 import { getHrSettings, getSettingsDeps } from "@/lib/settings";
+import { getUserAdminDeps, listUsersForAdmin } from "@/lib/users";
 
 export const metadata: Metadata = { title: "Audit report" };
 
@@ -29,18 +31,19 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
     to: to && DATE.test(to) ? to : undefined,
   };
 
-  const [users, entries, events, settings] = await Promise.all([
+  const [users, entries, events, settings, admin] = await Promise.all([
     repository.listUsers(),
     repository.listAudit(filter),
     repository.listResolutionEvents(filter), // TASK-036 (AC2): same filters and cap
     getHrSettings(session, getSettingsDeps()), // TASK-040 (AC2): the settings history
+    listUsersForAdmin(session, getUserAdminDeps()), // TASK-043 (AC4): user changes
   ]);
 
   return (
     <>
       <PageHeader
         title="Audit report"
-        description="Every request, decision, negative-balance resolution and settings change — who, what, and when. Records are retained for at least 3 years."
+        description="Every request, decision, negative-balance resolution, settings change and user change — who, what, and when. Records are retained for at least 3 years."
       />
       <div className="flex flex-col gap-6">
         <AuditFilters employees={users.map((u) => ({ id: u.id, name: u.name }))} value={filter} />
@@ -72,6 +75,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
           <ResolutionEventTable events={events} />
         </section>
         <SettingHistory changes={settings.changes} title="Settings changes" className="" />
+        <UserEvents events={admin.events} title="User changes" className="" />
       </div>
     </>
   );

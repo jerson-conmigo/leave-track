@@ -10,7 +10,8 @@ password sign-in, invite (`npm run user:invite`, which sets `users.auth_user_id`
 reset, provider-session refresh in `proxy.ts`, a server-side liveness check in `getSession`,
 and revoking sign-out. The provider session proves identity; the app's signed `lt-session`
 names the linked user. Session policy (TASK-025) is built. MFA (TASK-046), RLS (TASK-042) and the
-admin invite UI (TASK-043) remain.
+admin invite UI remain. TASK-043 built user administration but kept the invite in the CLI
+(`npm run user:invite`), so the service-role key stays out of the app (ADR-LeaveTrack-E012).
 
 ## Context
 

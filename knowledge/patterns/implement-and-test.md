@@ -380,3 +380,13 @@ user runs the idle guard: a heartbeat sent between "clear cookies" and "add cook
 signs out — deleting the NEW cookie, so the test lands on "/login?reason=expired" at random (about
 1 run in 15). `signInAs` now navigates every open page to `about:blank` before swapping. Any helper
 that changes the session underneath live pages needs the same.
+
+## Check auth changes with a REAL sign-in, and suspect a stale `next dev` (found in TASK-043)
+
+e2e runs the mock provider; with `AUTH_PROVIDER=supabase` every request also checks the Supabase
+session, so a hand-signed `lt-session` cookie is always refused — don't use one to reproduce.
+Script a real sign-in instead (Playwright `chromium.launch({ channel: "chrome" })`, the local dev
+account from `lib/auth/dev-accounts.ts`) and record 401s. If one route fails while the same cookie
+works everywhere else, the dev server may be running a stale compile of that route (here: an old
+repository without `is_active`, so everyone looked deactivated) — touching the file or restarting
+`npm run dev` clears it.

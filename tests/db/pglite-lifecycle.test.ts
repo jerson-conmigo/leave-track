@@ -158,6 +158,7 @@ describe("structure: every test file that creates databases is reviewed and clos
     "tests/work-requests/conflict-exceptions.test.ts", // TASK-060
     "tests/calendar/charged-dates.test.ts", // TASK-060
     "tests/settings/settings.test.ts", // TASK-040
+    "tests/users/users.test.ts", // TASK-043
     "tests/resolutions/propose.test.ts",
     "tests/resolutions/expire.test.ts",
     "tests/resolutions/respond.test.ts",

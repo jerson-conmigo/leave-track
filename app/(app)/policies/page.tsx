@@ -24,10 +24,10 @@ export default async function PoliciesPage() {
       <PolicyTable
         policies={policies}
         calendar={calendar}
-        // TASK-039: first policies for existing employees only (user admin is TASK-043), never
-        // the HR Admin themself; tracked types only (US-08).
+        // TASK-039: first policies for existing employees only, never the HR Admin themself;
+        // tracked types only (US-08). TASK-043: active people only.
         employees={users
-          .filter((u) => u.id !== session.userId)
+          .filter((u) => u.id !== session.userId && u.isActive)
           .map((u) => ({ id: u.id, name: u.name }))
           .sort((a, b) => a.name.localeCompare(b.name))}
         // TASK-038: CTO never accrues, so it never gets a policy.

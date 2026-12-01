@@ -78,6 +78,16 @@ function createMockDb() {
       updatedBy?: string | null;
       updatedAt?: string;
     }[],
+    // TASK-043: the append-only user administration history (mirrors user_admin_events).
+    userAdminEvents: [] as {
+      id: string;
+      userId: string;
+      actorId: string | null;
+      action: "created" | "role_changed" | "manager_changed" | "deactivated" | "reactivated";
+      oldValue: unknown;
+      newValue: unknown;
+      occurredAt: string;
+    }[],
     // TASK-040: the append-only settings history (mirrors app_setting_changes).
     appSettingChanges: [] as {
       id: string;

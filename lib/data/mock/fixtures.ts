@@ -83,6 +83,7 @@ export const users: User[] = [
     email: "carla.diaz@leavetrack.test",
     role: "hr_admin",
     managerId: null,
+    isActive: true,
   },
   {
     id: USER_IDS.ben,
@@ -90,6 +91,7 @@ export const users: User[] = [
     email: "ben.ortiz@leavetrack.test",
     role: "manager",
     managerId: USER_IDS.carla,
+    isActive: true,
   },
   {
     id: USER_IDS.maya,
@@ -97,6 +99,7 @@ export const users: User[] = [
     email: "maya.chen@leavetrack.test",
     role: "manager",
     managerId: USER_IDS.carla,
+    isActive: true,
   },
   {
     id: USER_IDS.ana,
@@ -104,6 +107,7 @@ export const users: User[] = [
     email: "ana.reyes@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
+    isActive: true,
   },
   {
     id: USER_IDS.jordan,
@@ -111,6 +115,7 @@ export const users: User[] = [
     email: "jordan.lee@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
+    isActive: true,
   },
   {
     id: USER_IDS.priya,
@@ -118,6 +123,7 @@ export const users: User[] = [
     email: "priya.nair@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
+    isActive: true,
   },
   {
     id: USER_IDS.sam,
@@ -125,6 +131,7 @@ export const users: User[] = [
     email: "sam.okafor@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
+    isActive: true,
   },
   {
     id: USER_IDS.lena,
@@ -132,6 +139,7 @@ export const users: User[] = [
     email: "lena.fischer@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
+    isActive: true,
   },
   {
     id: USER_IDS.diego,
@@ -139,6 +147,7 @@ export const users: User[] = [
     email: "diego.alvarez@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
+    isActive: true,
   },
 ];
 

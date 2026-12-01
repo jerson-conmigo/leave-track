@@ -145,6 +145,42 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     code: "INTERNAL_ERROR",
     message: "A CTO credit must match an approved CTO work request.",
   },
+  // TASK-043 — user administration (the service checks first; these are the backstops).
+  users_last_hr_admin: {
+    sqlstate: "23514",
+    code: "CONFLICT",
+    message: "There must be at least one active HR Admin.",
+  },
+  users_manager_cycle: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "That manager would create a loop of managers.",
+  },
+  users_manager_active: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Choose an active manager.",
+  },
+  users_manager_has_reports: {
+    sqlstate: "23514",
+    code: "CONFLICT",
+    message: "This person still manages people. Move their reports to another manager first.",
+  },
+  users_email_key: {
+    sqlstate: "23505",
+    code: "CONFLICT",
+    message: "A user with this email already exists.",
+  },
+  users_not_own_manager: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "A person can't be their own manager.",
+  },
+  user_admin_events_append_only: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "User history can't be changed.",
+  },
   // TASK-040 — HR settings (the service validates first; these are the backstops).
   app_settings_session_idle_timeout_minutes_range: {
     sqlstate: "23514",

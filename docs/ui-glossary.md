@@ -37,6 +37,14 @@ database are unchanged.
 | `max_request_days`             | **Longest leave request**       | New requests only                              |
 | `cto_hours_per_day`            | **Hours of work per CTO day**   | Work requests approved from now on             |
 
+## User administration (TASK-043)
+
+| Concept                               | On screen                     | Meaning                                                        |
+| ------------------------------------- | ----------------------------- | -------------------------------------------------------------- |
+| `is_active = false`                   | **Deactivated**               | Can't sign in or approve; nothing is deleted; can be reactivated. |
+| No sign-in identity linked yet        | **Invite pending**            | Added by HR; signs in after the invite email.                  |
+| Moving a leaver's direct reports      | **Move their N reports to …** | Their pending requests then wait for that person.              |
+
 ## Strings reviewed (TASK-062)
 
 Scope (decision D3): the 14 examples from the TASK-038 gap analysis, plus a sweep of the same

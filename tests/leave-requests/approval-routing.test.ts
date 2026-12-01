@@ -99,6 +99,7 @@ async function memoryBackend(): Promise<Backend> {
         email: "hana.sato@leavetrack.test",
         role: "hr_admin",
         managerId: null,
+        isActive: true,
       });
     },
     async setManager(userId, managerId) {

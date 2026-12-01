@@ -36,14 +36,22 @@ import type {
   WorkRequestView,
 } from "@/lib/work-requests/types";
 
-type UserRow = { id: string; name: string; email: string; role: Role; manager_id: string | null };
-const USER_COLUMNS = `id, name, email, role::text, manager_id`;
+type UserRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  manager_id: string | null;
+  is_active: boolean;
+};
+const USER_COLUMNS = `id, name, email, role::text, manager_id, is_active`;
 const toUser = (r: UserRow): User => ({
   id: r.id,
   name: r.name,
   email: r.email,
   role: r.role,
   managerId: r.manager_id,
+  isActive: r.is_active,
 });
 
 /**

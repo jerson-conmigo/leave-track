@@ -122,6 +122,7 @@ async function memory(): Promise<Backend> {
         email: "hana.sato@leavetrack.test",
         role: "hr_admin",
         managerId: null,
+        isActive: true,
       });
     },
     async requestCount() {

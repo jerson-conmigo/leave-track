@@ -34,7 +34,7 @@ const ARCH_TABLES = [
 
 /** Columns per ARCH-LeaveTrack-v1.0 › Data Model (+ approved additions). */
 const EXPECTED_COLUMNS: Record<string, string[]> = {
-  users: ["id", "name", "email", "role", "manager_id", "created_at", "auth_user_id"],
+  users: ["id", "name", "email", "role", "manager_id", "created_at", "auth_user_id", "is_active"],
   leave_types: ["id", "name", "tracks_balance", "max_backdate_days", "accrues"], // TASK-027, TASK-038 B
   leave_policy_versions: [
     "id",
@@ -111,6 +111,8 @@ const EXPECTED_FKS: [string, string, string][] = [
   ["work_conflict_exceptions", "work_request_id", "work_requests"],
   ["work_conflict_exceptions", "created_by", "users"],
   ["app_setting_changes", "changed_by", "users"], // TASK-040
+  ["user_admin_events", "user_id", "users"], // TASK-043
+  ["user_admin_events", "actor_id", "users"], // TASK-043
   // TASK-038: the holiday calendar
   ["holidays", "created_by", "users"],
   ["holidays", "removed_by", "users"],
@@ -273,6 +275,7 @@ describe("AC2 — all 6 tables exist with FKs matching the arch doc", () => {
         "payroll_compensation_records", // TASK-038 Phase B
         "work_conflict_exceptions", // TASK-060
         "app_setting_changes", // TASK-040
+        "user_admin_events", // TASK-043
       ].sort(),
     );
   });

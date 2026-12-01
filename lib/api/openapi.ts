@@ -8,6 +8,8 @@ import {
   PayrollRecordResultSchema,
   OpenConflictListSchema,
   SettingsResultSchema,
+  UserListSchema,
+  UserResultSchema,
   SettingUpdateResultSchema,
   WorkConflictExceptionResultSchema,
   WorkRequestDecisionResultSchema,
@@ -45,6 +47,7 @@ import {
   ReproposeResolutionSchema,
 } from "@/lib/resolutions/validation";
 import { SchedulePolicySchema } from "@/lib/policies/validation";
+import { CreateUserSchema, DeactivateUserSchema, UpdateUserSchema } from "@/lib/users/validation";
 import { AddHolidaySchema } from "@/lib/holidays/validation";
 import {
   DecideWorkRequestSchema,
@@ -92,6 +95,8 @@ const COMPONENTS = {
   WorkConflictExceptionResult: WorkConflictExceptionResultSchema, // TASK-060
   OpenConflictList: OpenConflictListSchema, // TASK-060
   SettingsResult: SettingsResultSchema, // TASK-040
+  UserList: UserListSchema, // TASK-043
+  UserResult: UserResultSchema, // TASK-043
   SettingUpdateResult: SettingUpdateResultSchema, // TASK-040
   HolidayList: HolidayListSchema,
   PublicHolidayList: PublicHolidayListSchema, // TASK-061
@@ -609,6 +614,131 @@ export function buildOpenApiDocument() {
               400: "VALIDATION_ERROR — out of range or not a number.",
               403: "FORBIDDEN — not an HR Admin.",
               404: "NOT_FOUND — no such setting.",
+            }),
+          },
+        },
+      },
+      "/api/users": {
+        get: {
+          tags: ["Users"],
+          operationId: "listUsers",
+          summary: "Every user and the recent change history",
+          description:
+            "HR Admins only (TASK-043). Role, manager, active status, whether they can sign in " +
+            "yet (`linked`), how many active people they manage, and the latest changes.",
+          security: COOKIE,
+          responses: {
+            ...success(200, "The users.", ref("UserList")),
+            ...errors([401, 403, 500], { 403: "FORBIDDEN — not an HR Admin." }),
+          },
+        },
+        post: {
+          tags: ["Users"],
+          operationId: "createUser",
+          summary: "Add a person",
+          description:
+            "HR Admins only (TASK-043). Creates the user; they can sign in once invited " +
+            "(`npm run user:invite -- <email>` — identities are linked only by invite, ADR-E004). " +
+            "The manager must be an active manager or HR Admin.",
+          security: COOKIE,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(CreateUserSchema) } },
+          },
+          responses: {
+            ...success(201, "Created.", ref("UserResult")),
+            ...errors([400, 401, 403, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin.",
+              409: "CONFLICT — a user with this email already exists.",
+            }),
+          },
+        },
+      },
+      "/api/users/{id}": {
+        patch: {
+          tags: ["Users"],
+          operationId: "updateUser",
+          summary: "Change a role or manager",
+          description:
+            "HR Admins only (TASK-043), never your own role. Effective on the person's next " +
+            "request (a role change signs them out once). The last active HR Admin can't be " +
+            "demoted; manager loops and inactive managers are refused.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(UpdateUserSchema) } },
+          },
+          responses: {
+            ...success(200, "Saved.", ref("UserResult")),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or your own role.",
+              409: "CONFLICT — the last active HR Admin, or they still manage people.",
+            }),
+          },
+        },
+      },
+      "/api/users/{id}/deactivate": {
+        post: {
+          tags: ["Users"],
+          operationId: "deactivateUser",
+          summary: "Deactivate a person (no delete)",
+          description:
+            "HR Admins only (TASK-043), never yourself or the last active HR Admin. " +
+            "`reassignTo` is required when they manage active people: their reports — and the " +
+            "reports' pending approvals — move there. They can't sign in or approve anything.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          requestBody: {
+            required: false,
+            content: { "application/json": { schema: input(DeactivateUserSchema) } },
+          },
+          responses: {
+            ...success(200, "Deactivated.", ref("UserResult")),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or yourself.",
+              409: "CONFLICT — the last active HR Admin, or already deactivated.",
+            }),
+          },
+        },
+      },
+      "/api/users/{id}/reactivate": {
+        post: {
+          tags: ["Users"],
+          operationId: "reactivateUser",
+          summary: "Reactivate a person",
+          description: "HR Admins only (TASK-043). Audited like every user change.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Reactivated.", ref("UserResult")),
+            ...errors([401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin.",
+              409: "CONFLICT — already active.",
             }),
           },
         },

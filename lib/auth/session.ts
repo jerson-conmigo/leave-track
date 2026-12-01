@@ -40,9 +40,10 @@ export const getSession = cache(async (): Promise<Session | null> => {
   }
 
   const user = await repository.getUserById(claims.uid);
-  // A role changed since sign-in invalidates the session. TODO(TASK-043): also reject
-  // deactivated users here.
-  if (!user || user.role !== claims.role) return null;
+  // A role changed since sign-in invalidates the session (AC1: the change takes effect on the
+  // next request — they sign in again with the new role), and so does deactivation (TASK-043
+  // AC3, checked on every request).
+  if (!user || !user.isActive || user.role !== claims.role) return null;
 
   return {
     userId: user.id,

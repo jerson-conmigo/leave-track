@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockAuthProvider } from "@/lib/auth/provider";
 import { SESSION_COOKIE } from "@/lib/auth/cookies";
-import { NOT_LINKED_MESSAGE } from "@/lib/auth/sign-in";
+import { DEACTIVATED_MESSAGE, NOT_LINKED_MESSAGE } from "@/lib/auth/sign-in";
 import { USER_IDS } from "@/lib/data/mock/fixtures";
 import { mockDb, resetMockDb } from "@/lib/data/mock/store";
 import { memoryRateLimitStore } from "@/lib/rate-limit/memory-store";
@@ -252,5 +252,39 @@ describe("forgotPasswordAction (no account enumeration)", () => {
     expect((await forgotPasswordAction({}, form({ email: "a@x.co" }))).error).toMatch(
       /isn't enabled/,
     );
+  });
+});
+
+/** TASK-043 (AC3) — a person HR deactivated can't sign in by any path; no session is left. */
+describe("deactivated users can't sign in (TASK-043)", () => {
+  beforeEach(() => {
+    mockDb.users.find((u) => u.id === USER_IDS.ana)!.isActive = false;
+  });
+
+  it("password sign-in: valid credentials are refused, the provider session revoked", async () => {
+    provider.signInWithPassword.mockResolvedValue({ ok: true, authUserId: ANA_AUTH });
+    const out = await passwordLoginAction(
+      {},
+      form({ email: "ana@example.com", password: "correct horse battery" }),
+    );
+    expect(out).toEqual({ error: DEACTIVATED_MESSAGE });
+    expect(provider.signOut).toHaveBeenCalledOnce();
+    expect(jar.store.has(SESSION_COOKIE)).toBe(false);
+  });
+
+  it("setting a password from an invite link: refused, /login?error=deactivated, no session", async () => {
+    provider.setPassword.mockResolvedValue({ ok: true, authUserId: ANA_AUTH });
+    const pw = { password: "a-long-new-password", confirm: "a-long-new-password" };
+    expect(await redirectOf(setPasswordAction({}, form(pw)))).toEqual({
+      redirect: "/login?error=deactivated",
+    });
+    expect(jar.store.has(SESSION_COOKIE)).toBe(false);
+  });
+
+  it("the mock picker refuses them too", async () => {
+    state.provider = mockAuthProvider;
+    expect(await loginAction({}, form({ userId: USER_IDS.ana }))).toEqual({
+      error: DEACTIVATED_MESSAGE,
+    });
   });
 });

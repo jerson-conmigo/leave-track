@@ -7,7 +7,10 @@ import type { User } from "@/lib/data/types";
  * never filters database results with these functions. tests/leave-requests/approval-routing
  * runs one case table against both, so they cannot drift apart.
  */
-type Person = Pick<User, "id" | "name" | "role" | "managerId">;
+type Person = Pick<User, "id" | "name" | "role" | "managerId"> & {
+  /** TASK-043: absent = active (callers built before is_active). */
+  isActive?: boolean;
+};
 
 /** May `actorId` decide requests made by `requesterId`? Never their own. */
 export function canDecide(users: readonly Person[], actorId: string, requesterId: string): boolean {
@@ -15,6 +18,7 @@ export function canDecide(users: readonly Person[], actorId: string, requesterId
   const requester = users.find((u) => u.id === requesterId);
   const actor = users.find((u) => u.id === actorId);
   if (!requester || !actor) return false;
+  if (actor.isActive === false) return false; // TASK-043: a deactivated user decides nothing
   return (
     requester.managerId === actor.id ||
     (requester.role === "hr_admin" && requester.managerId === null && actor.role === "hr_admin")

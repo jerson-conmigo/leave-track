@@ -44,6 +44,13 @@ export async function setPasswordAction(
     logger.warn({ authUserId: result.authUserId }, "password set, but provider user not linked");
     redirect("/login?error=not-linked");
   }
+  if (!user.isActive) {
+    // TASK-043 (AC3): HR deactivated this person — no session.
+    await provider.signOut(io);
+    clearSessionCookies(jar);
+    logger.warn({ userId: user.id }, "password set, but user deactivated");
+    redirect("/login?error=deactivated");
+  }
 
   completeSignIn(jar, user, await signInIdleSeconds()); // TASK-040
   logger.info({ userId: user.id, role: user.role }, "password set; signed in");
