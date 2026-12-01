@@ -29,6 +29,12 @@ export type SessionClaims = {
   lat: number;
   /** Absolute expiry (seconds): iat + 8 h. Never changes for a session. */
   exp: number;
+  /**
+   * TASK-040: this session's idle timeout (seconds), copied from HR's setting at sign-in — so a
+   * changed setting applies to NEW sessions only. Absent on older tokens (→ the env default).
+   * Signed like every claim; bounded 5–480 minutes when read.
+   */
+  idl?: number;
 };
 
 export type VerifyResult =
@@ -83,7 +89,9 @@ function isClaims(value: unknown): value is SessionClaims {
     Number.isInteger(c.lat) &&
     (c.exp as number) > (c.iat as number) &&
     (c.lat as number) >= (c.iat as number) &&
-    (c.lat as number) <= (c.exp as number)
+    (c.lat as number) <= (c.exp as number) &&
+    (c.idl === undefined ||
+      (Number.isInteger(c.idl) && (c.idl as number) >= 300 && (c.idl as number) <= 28_800))
   );
 }
 
@@ -91,7 +99,10 @@ export function verifySessionToken(
   token: unknown,
   secret: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
-  /** When given, a session idle for this long (now − lat) is rejected with reason "idle". */
+  /**
+   * When given, a session idle for this long (now − lat) is rejected with reason "idle". The
+   * token's own `idl` (TASK-040, set at sign-in) wins over it.
+   */
   idleSeconds?: number,
 ): VerifyResult {
   if (typeof token !== "string" || token.length === 0 || token.length > MAX_TOKEN_LENGTH) {
@@ -119,7 +130,8 @@ export function verifySessionToken(
   if (claims.exp <= nowSeconds) return { ok: false, reason: "expired" };
   if (claims.iat > nowSeconds + MAX_FUTURE_SKEW_SECONDS) return { ok: false, reason: "future" };
   if (claims.lat > nowSeconds + MAX_FUTURE_SKEW_SECONDS) return { ok: false, reason: "future" };
-  if (idleSeconds !== undefined && nowSeconds - claims.lat >= idleSeconds) {
+  const idleLimit = idleSeconds === undefined ? undefined : (claims.idl ?? idleSeconds);
+  if (idleLimit !== undefined && nowSeconds - claims.lat >= idleLimit) {
     return { ok: false, reason: "idle" };
   }
   return { ok: true, claims };

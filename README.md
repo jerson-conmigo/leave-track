@@ -305,8 +305,7 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
   a negative CTO balance and any CTO credit that doesn't match an approved CTO work request.
   Before deploying `20261217000000_cto_integrity.sql`, run `supabase/checks/cto_integrity.sql`. **No value ships with the app:** until an HR Admin
   confirms one (recorded with who set it), CTO approvals are refused. Local dev data uses a
-  sample of 8. To set it before the TASK-040 settings page exists, see migration
-  `20261216000000_work_request_guards.sql`.
+  sample of 8. HR sets it on the **Settings** page (TASK-040).
 - **Cash:** an approved request becomes a record on **Payroll** (HR Admins), marked **payroll done** with
   an optional payroll reference. **LeaveTrack never calculates pay** — payroll applies the
   treatment for the day type under the employee's terms.
@@ -390,11 +389,26 @@ Both are **development only**: they return 404 in every deployed environment.
 - The document is generated from the zod schemas (`lib/api/openapi.ts`, `lib/api/schemas.ts`)
   and checked against the OpenAPI 3.1 schema and the real handlers by `tests/api/`.
 
+### HR settings (TASK-040)
+
+- **Settings** (HR Admins): days to respond to a proposal (1–14, default 3), sign out after
+  inactivity (5–480 minutes, default from `SESSION_IDLE_TIMEOUT_MINUTES`), longest leave request
+  (1–365 calendar days, default 90) and hours of work per CTO day (1–24, no default — CTO
+  approvals are refused until HR sets it).
+- Every change applies to new things only: open proposals keep their deadline, signed-in people
+  keep their inactivity limit, and existing requests stay valid. Out-of-range values are refused
+  (in the form, the server and the database).
+- Every change is recorded by the database — who, from, to, when — even one made in SQL; the
+  history shows on the page and under **Settings changes** in the audit report.
+- API: `GET /api/settings`, `PUT /api/settings/{key}`. Design: ADR-LeaveTrack-E011.
+
 ### Sessions and sign-in protection (TASK-025)
 
-- You're signed out after **30 minutes without activity** (`SESSION_IDLE_TIMEOUT_MINUTES`,
-  5–480) and always **8 hours after signing in**, however active you are. The server enforces
-  both on every request.
+- You're signed out after **30 minutes without activity** and always **8 hours after signing
+  in**, however active you are. The server enforces both on every request. HR can change the
+  inactivity limit (5–480 minutes) on the **Settings** page; it applies to new sign-ins (each
+  session keeps the limit it started with). `SESSION_IDLE_TIMEOUT_MINUTES` is only the default
+  until HR sets one.
 - A minute before the idle limit, a warning shows a countdown. Pressing a key, clicking or
   scrolling the page, **Stay signed in** or Esc keeps you signed in; **Log out** signs out every
   open tab. Near the 8-hour limit the warning can't extend the session.

@@ -37,8 +37,14 @@ test("HR schedules a rate, sees it scheduled and in the history, then withdraws 
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Now 1.25 days a month");
-  const month = (await dialog.getByLabel("Takes effect from").textContent())!.trim();
+  // B62: pick the SECOND month offered — always in the future, so the rate is "scheduled" on any
+  // date (the first can be the current, not-yet-accrued month, which takes effect at once).
+  await dialog.getByLabel("Takes effect from").click();
+  const option = page.getByRole("option").nth(1);
+  const month = (await option.textContent())!.trim();
   expect(month).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+  await option.click();
+  await expect(page.getByRole("listbox")).toBeHidden();
   await dialog.getByLabel("Days accrued per month").fill("2");
   await checkPage(page);
   await dialog.getByRole("button", { name: "Schedule rate" }).click();

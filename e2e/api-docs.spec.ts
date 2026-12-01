@@ -31,6 +31,8 @@ const OPERATIONS = [
   "POST /api/work-requests/{id}/decision", // TASK-038 B
   "POST /api/work-requests/{id}/cancel", // TASK-038 B
   "POST /api/payroll-records/{id}/processed", // TASK-038 B
+  "GET /api/settings", // TASK-040
+  "PUT /api/settings/{key}", // TASK-040
   "GET /api/work-requests/conflicts", // TASK-060
   "POST /api/work-requests/conflict-exceptions", // TASK-060
   "POST /api/policies/versions/{id}/withdraw", // TASK-039

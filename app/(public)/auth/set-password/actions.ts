@@ -8,6 +8,7 @@ import { clearSessionCookies, completeSignIn } from "@/lib/auth/sign-in";
 import { repository } from "@/lib/data/repositories";
 import { logger } from "@/lib/logger";
 import { SetPasswordSchema } from "@/lib/validation/auth";
+import { signInIdleSeconds } from "@/lib/settings";
 
 export type SetPasswordState = { error?: string };
 
@@ -44,7 +45,7 @@ export async function setPasswordAction(
     redirect("/login?error=not-linked");
   }
 
-  completeSignIn(jar, user);
+  completeSignIn(jar, user, await signInIdleSeconds()); // TASK-040
   logger.info({ userId: user.id, role: user.role }, "password set; signed in");
   redirect("/dashboard");
 }

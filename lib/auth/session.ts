@@ -76,10 +76,11 @@ export async function getSessionTiming(
   const claims = getAuthProvider().readSessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return null;
   const policy = sessionPolicy();
+  const idleSeconds = claims.idl ?? policy.idleSeconds; // TASK-040: fixed at sign-in
   return {
-    idleExpiresAt: Math.min(Math.max(claims.lat, activityAt) + policy.idleSeconds, claims.exp),
+    idleExpiresAt: Math.min(Math.max(claims.lat, activityAt) + idleSeconds, claims.exp),
     absoluteExpiresAt: claims.exp,
-    idleTimeoutSeconds: policy.idleSeconds,
+    idleTimeoutSeconds: idleSeconds,
     warningSeconds: policy.warningSeconds,
     heartbeatIntervalSeconds: policy.heartbeatIntervalSeconds,
   };

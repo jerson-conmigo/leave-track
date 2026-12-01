@@ -9,7 +9,7 @@ import type { Notifier } from "@/lib/leave-requests/notifier";
 import { InsufficientBalanceError, type SubmitStore } from "@/lib/leave-requests/store";
 import { logger } from "@/lib/logger";
 import {
-  LeaveRequestSchema,
+  leaveRequestSchema,
   OVERLAP_MESSAGE,
   WORK_CONFLICT_MESSAGE,
 } from "@/lib/validation/leave-request";
@@ -39,7 +39,8 @@ export async function submitLeaveRequest(
   rawInput: unknown,
   { store, notifier, now = new Date() }: SubmitDeps,
 ): Promise<SubmitLeaveRequestResult> {
-  const parsed = LeaveRequestSchema.safeParse(rawInput);
+  // TASK-040: validated against HR's current maximum (new requests only).
+  const parsed = leaveRequestSchema(await store.getMaxRequestDays()).safeParse(rawInput);
   if (!parsed.success) {
     throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid request.");
   }

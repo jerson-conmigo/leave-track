@@ -4,10 +4,12 @@ import { z } from "zod";
  * Leave request input (US-01). Shared by the client form and — on Day 1 — the
  * POST /api/leave-requests handler, which MUST re-validate server-side (AC2).
  */
-/** TASK-027 (ARCH D10): the longest request, in calendar days inclusive. TASK-040 will make it an
- *  HR setting; until then this constant is the single source (zod, service, DB CHECK = 90). */
+/** TASK-027 (ARCH D10): the longest request, in calendar days inclusive — the DEFAULT. TASK-040
+ *  made it an HR setting (max_request_days, 1–365), checked for new requests only. */
 export const MAX_REQUEST_DAYS = 90;
-export const MAX_LENGTH_MESSAGE = `A request can be at most ${MAX_REQUEST_DAYS} days.`;
+export const maxLengthMessage = (maxDays: number) =>
+  `A request can be at most ${maxDays} ${maxDays === 1 ? "day" : "days"}.`;
+export const MAX_LENGTH_MESSAGE = maxLengthMessage(MAX_REQUEST_DAYS);
 export const OVERLAP_MESSAGE =
   "You already have a pending or approved request for some of these days.";
 
@@ -21,26 +23,30 @@ function spanDays(startDate: string, endDate: string): number {
   return Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86_400_000) + 1;
 }
 
-export const LeaveRequestSchema = z
-  .object({
-    leaveTypeId: z.uuid({ error: "Choose a leave type." }),
-    startDate: z.iso.date({ error: "Enter a valid start date." }),
-    endDate: z.iso.date({ error: "Enter a valid end date." }),
-    reason: z
-      .string()
-      .trim()
-      .min(3, { error: "Add a short reason (at least 3 characters)." })
-      .max(500, { error: "Keep the reason under 500 characters." }),
-  })
-  .refine((v) => v.endDate >= v.startDate, {
-    path: ["endDate"],
-    error: "End date can't be before the start date.",
-  })
-  .refine((v) => v.endDate < v.startDate || spanDays(v.startDate, v.endDate) <= MAX_REQUEST_DAYS, {
-    path: ["endDate"],
-    error: MAX_LENGTH_MESSAGE,
-  });
+/** TASK-040: the request schema for a given maximum (HR's setting; default 90). */
+export const leaveRequestSchema = (maxDays: number = MAX_REQUEST_DAYS) =>
+  z
+    .object({
+      leaveTypeId: z.uuid({ error: "Choose a leave type." }),
+      startDate: z.iso.date({ error: "Enter a valid start date." }),
+      endDate: z.iso.date({ error: "Enter a valid end date." }),
+      reason: z
+        .string()
+        .trim()
+        .min(3, { error: "Add a short reason (at least 3 characters)." })
+        .max(500, { error: "Keep the reason under 500 characters." }),
+    })
+    .refine((v) => v.endDate >= v.startDate, {
+      path: ["endDate"],
+      error: "End date can't be before the start date.",
+    })
+    .refine((v) => v.endDate < v.startDate || spanDays(v.startDate, v.endDate) <= maxDays, {
+      path: ["endDate"],
+      error: maxLengthMessage(maxDays),
+    });
 
+/** The default (90-day) schema — OpenAPI and callers without a setting. */
+export const LeaveRequestSchema = leaveRequestSchema();
 export type LeaveRequestInput = z.infer<typeof LeaveRequestSchema>;
 
 /** Rejection requires a reason (US-03 AC2). */

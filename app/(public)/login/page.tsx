@@ -13,9 +13,9 @@ import {
 } from "@/lib/auth/dev-accounts";
 import { getAuthProvider } from "@/lib/auth/provider";
 import { safeRedirectPath } from "@/lib/auth/roles";
-import { sessionPolicy } from "@/lib/auth/session-policy";
 import { getSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
+import { signInIdleSeconds } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -32,9 +32,10 @@ const NOTICES: Record<string, string> = {
 };
 
 /** ?reason=… values set by our own sign-outs (TASK-025); anything else is ignored. */
-function signedOutNotice(reason: unknown): string | undefined {
+async function signedOutNotice(reason: unknown): Promise<string | undefined> {
   if (reason === "idle") {
-    const minutes = Math.round(sessionPolicy().idleSeconds / 60);
+    // TASK-040: the HR setting (else the env default) — what sessions started now get.
+    const minutes = Math.round((await signInIdleSeconds()) / 60);
     return `You were signed out after ${minutes} minutes without activity. Sign in to continue.`;
   }
   if (reason === "expired") return "Your session has ended. Sign in to continue.";
@@ -47,7 +48,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // B16 (TASK-025): already signed in → go where they were heading, if that's a safe
   // same-origin path (never /login or /api; defaults to /dashboard).
   if (await getSession()) redirect(safeRedirectPath(nextPath));
-  const signedOut = signedOutNotice(reason);
+  const signedOut = await signedOutNotice(reason);
   const isMock = getAuthProvider().name === "mock";
   // The mock picker lists every seeded user — never rendered with a real provider.
   const users = isMock ? await repository.listUsers() : [];

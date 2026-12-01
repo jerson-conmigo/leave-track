@@ -33,13 +33,15 @@ import { leaveTypeLabel } from "@/lib/leave-types/labels";
 import type { CalendarHoliday } from "@/lib/calendar/day-kind";
 import { formatDayNumber, formatDays } from "@/lib/format";
 import {
-  LeaveRequestSchema,
+  leaveRequestSchema,
   MAX_REQUEST_DAYS,
   type LeaveRequestInput,
 } from "@/lib/validation/leave-request";
 
 type RequestFormProps = {
   leaveTypes: LeaveType[];
+  /** TASK-040: HR's longest request, in calendar days (default 90). The server re-checks. */
+  maxRequestDays?: number;
   /** Current balances — drive the non-blocking over-balance warning (US-01 AC3). */
   balances: BalanceSummary[];
   /**
@@ -63,9 +65,10 @@ export function RequestForm({
   balances,
   onSubmit = mockSubmit,
   holidays = [],
+  maxRequestDays = MAX_REQUEST_DAYS,
 }: RequestFormProps) {
   const form = useForm<LeaveRequestInput>({
-    resolver: zodResolver(LeaveRequestSchema),
+    resolver: zodResolver(leaveRequestSchema(maxRequestDays)),
     defaultValues: EMPTY,
     mode: "onTouched",
   });
@@ -83,7 +86,7 @@ export function RequestForm({
   // today minus the selected type's allowance; latest end = start + 89 days (90 inclusive).
   const selectedType = leaveTypes.find((t) => t.id === leaveTypeId);
   const earliestStart = shiftLocalDate(localToday(), -(selectedType?.maxBackdateDays ?? 0));
-  const latestEnd = startDate ? shiftLocalDate(startDate, MAX_REQUEST_DAYS - 1) : undefined;
+  const latestEnd = startDate ? shiftLocalDate(startDate, maxRequestDays - 1) : undefined;
   // Untracked types (Unpaid) are never balance-checked (US-08 AC2).
   const afterRequest = balance?.available != null && days > 0 ? balance.available - days : null;
   const overBy =

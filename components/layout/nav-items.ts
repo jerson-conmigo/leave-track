@@ -8,6 +8,7 @@ import {
   ListChecks,
   type LucideIcon,
   Scale,
+  Settings,
   ScrollText,
   SlidersHorizontal,
   Wallet,
@@ -29,6 +30,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/holidays", label: "Holidays", icon: CalendarDays, group: "manage" }, // TASK-038
   { href: "/payroll", label: "Payroll", icon: Banknote, group: "manage" }, // TASK-038 Phase B
   { href: "/resolutions", label: "Resolutions", icon: Scale, group: "manage" },
+  { href: "/settings", label: "Settings", icon: Settings, group: "manage" }, // TASK-040
 ];
 
 /** Nav visibility derives from the same ROUTE_ACCESS matrix the proxy enforces. */

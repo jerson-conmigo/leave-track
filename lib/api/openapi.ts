@@ -7,6 +7,8 @@ import {
   PublicHolidayListSchema,
   PayrollRecordResultSchema,
   OpenConflictListSchema,
+  SettingsResultSchema,
+  SettingUpdateResultSchema,
   WorkConflictExceptionResultSchema,
   WorkRequestDecisionResultSchema,
   WorkRequestListSchema,
@@ -89,6 +91,8 @@ const COMPONENTS = {
   PayrollRecordResult: PayrollRecordResultSchema,
   WorkConflictExceptionResult: WorkConflictExceptionResultSchema, // TASK-060
   OpenConflictList: OpenConflictListSchema, // TASK-060
+  SettingsResult: SettingsResultSchema, // TASK-040
+  SettingUpdateResult: SettingUpdateResultSchema, // TASK-040
   HolidayList: HolidayListSchema,
   PublicHolidayList: PublicHolidayListSchema, // TASK-061
   SchedulePolicyResult: SchedulePolicyResultSchema,
@@ -540,6 +544,71 @@ export function buildOpenApiDocument() {
             ...errors([400, 401, 403, 404, 409, 500], {
               403: "FORBIDDEN — not an HR Admin, or your own record.",
               409: "CONFLICT — already processed.",
+            }),
+          },
+        },
+      },
+      "/api/settings": {
+        get: {
+          tags: ["Settings"],
+          operationId: "getSettings",
+          summary: "Operational settings and their history",
+          description:
+            "HR Admins only (TASK-040). Each setting's effective value (stored, else today's " +
+            "default), whether HR has set it, and the most recent changes (who, from, to, when).",
+          security: COOKIE,
+          responses: {
+            ...success(200, "The settings.", ref("SettingsResult")),
+            ...errors([401, 403, 500], { 403: "FORBIDDEN — not an HR Admin." }),
+          },
+        },
+      },
+      "/api/settings/{key}": {
+        put: {
+          tags: ["Settings"],
+          operationId: "updateSetting",
+          summary: "Change one setting",
+          description:
+            "HR Admins only (TASK-040). `resolution_response_days` 1–14, " +
+            "`session_idle_timeout_minutes` 5–480, `max_request_days` 1–365, " +
+            "`cto_hours_per_day` 1–24. Out-of-range values are refused; every change is recorded. " +
+            "It applies to new proposals, sign-ins and requests only.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "key",
+              in: "path",
+              required: true,
+              description: "Setting key",
+              schema: {
+                type: "string",
+                enum: [
+                  "resolution_response_days",
+                  "session_idle_timeout_minutes",
+                  "max_request_days",
+                  "cto_hours_per_day",
+                ],
+              },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["value"],
+                  properties: { value: { type: "number" } },
+                },
+              },
+            },
+          },
+          responses: {
+            ...success(200, "Saved.", ref("SettingUpdateResult")),
+            ...errors([400, 401, 403, 404, 500], {
+              400: "VALIDATION_ERROR — out of range or not a number.",
+              403: "FORBIDDEN — not an HR Admin.",
+              404: "NOT_FOUND — no such setting.",
             }),
           },
         },

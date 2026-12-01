@@ -16,6 +16,10 @@ import { createPostgresResolutionStore } from "@/lib/resolutions/postgres-store"
 import { proposeResolution } from "@/lib/resolutions/propose";
 import type { ResolutionStore } from "@/lib/resolutions/store";
 import { earliestRecoveryStart } from "@/lib/resolutions/validation";
+import { memorySettingsStore } from "@/lib/settings/memory-store";
+import { createPostgresSettingsStore } from "@/lib/settings/postgres-store";
+import { updateSetting } from "@/lib/settings/service";
+import type { SettingsStore } from "@/lib/settings/store";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
 import { setRateMemory, setRateSql } from "../support/policies";
 
@@ -37,6 +41,7 @@ type Backend = {
   setAccrual(v: number): Promise<void>;
   setBalance(v: number): Promise<void>;
   events(): Promise<number>;
+  settings: SettingsStore; // TASK-040
 };
 let db: PGlite;
 let sql: SqlClient;
@@ -48,6 +53,7 @@ async function postgres(): Promise<Backend> {
   return {
     store: createPostgresResolutionStore(sql),
     decide: createPostgresDecideStore(sql),
+    settings: createPostgresSettingsStore(sql),
     repo: createPostgresRepository(sql),
     // TASK-039: D4 compares against the rate in effect at the recovery start month (`start`).
     async setAccrual(v) {
@@ -71,6 +77,7 @@ async function memory(): Promise<Backend> {
   return {
     store: memoryResolutionStore,
     decide: memoryDecideStore,
+    settings: memorySettingsStore,
     repo: mockRepository,
     async setAccrual(v) {
       setRateMemory(sam, Vacation, v, start);
@@ -125,6 +132,19 @@ describe.each<[string, () => Promise<Backend>]>([
       { userId: sam, leaveTypeId: Vacation, ...input },
       { store: b.store },
     );
+
+  it("TASK-040 AC3: a new proposal uses HR's response days; changing them later doesn't move an open proposal's deadline", async () => {
+    const HR_ADMIN = { userId: HR.userId, role: "hr_admin" as const };
+    const days = (r: { respondBy: string; proposedAt: string }) =>
+      Math.round((Date.parse(r.respondBy) - Date.parse(r.proposedAt)) / 86_400_000);
+    await updateSetting(HR_ADMIN, "resolution_response_days", { value: 10 }, { store: b.settings });
+    const { resolution } = await propose({ unpaidDays: 1.25, recoveryDays: 0 });
+    expect(days(resolution)).toBe(10);
+    await updateSetting(HR_ADMIN, "resolution_response_days", { value: 2 }, { store: b.settings });
+    const [open] = await b.repo.listResolutions("awaiting");
+    expect(open).toMatchObject({ id: resolution.id, respondBy: resolution.respondBy });
+    expect(days(open!)).toBe(10);
+  });
 
   it("AC1: the queue lists only tracked balances below 0 with no open resolution", async () => {
     const queue = await b.repo.listResolutionQueue();

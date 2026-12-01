@@ -60,6 +60,8 @@ export interface SubmitStore {
    * A friendly pre-check — the database trigger (leave_requests_work_conflict) is the guarantee.
    */
   findWorkConflict(userId: string, dates: readonly string[]): Promise<string | null>;
+  /** TASK-040: HR's maximum request length in calendar days (default 90) — for new requests. */
+  getMaxRequestDays(): Promise<number>;
   /** TASK-038: LIVE holiday dates (YYYY-MM-DD) in [startDate, endDate] — for businessDays. */
   getHolidayDates(startDate: string, endDate: string): Promise<string[]>;
   /** Inserts the pending request AND its `submitted` audit row atomically (BR-04). */

@@ -4,16 +4,18 @@ import { RequestForm } from "@/components/leave/request-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
+import { getSettingsDeps, readSettings } from "@/lib/settings";
 import { submitLeaveRequestAction } from "./actions";
 
 export const metadata: Metadata = { title: "New request" };
 
 export default async function NewRequestPage() {
   const session = await requireSession();
-  const [leaveTypes, balances, holidays] = await Promise.all([
+  const [leaveTypes, balances, holidays, settings] = await Promise.all([
     repository.listLeaveTypes(),
     repository.getBalances(session.userId),
     repository.listHolidays(), // TASK-038: the form's business-day preview
+    readSettings(getSettingsDeps()), // TASK-040: the longest request (HR setting)
   ]);
 
   return (
@@ -28,6 +30,7 @@ export default async function NewRequestPage() {
             leaveTypes={leaveTypes}
             balances={balances}
             onSubmit={submitLeaveRequestAction}
+            maxRequestDays={settings.max_request_days ?? undefined}
             // TASK-061: live holidays with name and type only — never HR metadata (audit L2).
             holidays={holidays
               .filter((h) => h.removedAt === null)

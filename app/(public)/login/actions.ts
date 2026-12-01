@@ -20,6 +20,7 @@ import { clearSessionCookies, completeSignIn, NOT_LINKED_MESSAGE } from "@/lib/a
 import { repository } from "@/lib/data/repositories";
 import { logger } from "@/lib/logger";
 import { getRateLimitStore } from "@/lib/rate-limit";
+import { signInIdleSeconds } from "@/lib/settings";
 
 export type LoginState = { error?: string };
 
@@ -54,7 +55,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const user = await repository.getUserById(parsed.data.userId);
   if (!user) return { error: "That account doesn't exist." };
 
-  completeSignIn(await cookies(), user);
+  completeSignIn(await cookies(), user, await signInIdleSeconds()); // TASK-040
   logger.info({ userId: user.id, role: user.role }, "mock sign-in");
   redirect(safeRedirectPath(parsed.data.next));
 }
@@ -123,7 +124,7 @@ export async function passwordLoginAction(
   await recordSignInSuccess(store, keys).catch((err: unknown) =>
     logger.error({ event: "auth.signin_throttle_unavailable", err }, "failures not cleared"),
   );
-  completeSignIn(jar, user);
+  completeSignIn(jar, user, await signInIdleSeconds()); // TASK-040
   logger.info({ userId: user.id, role: user.role }, "sign-in");
   redirect(safeRedirectPath(parsed.data.next));
 }

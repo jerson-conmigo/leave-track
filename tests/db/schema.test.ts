@@ -110,6 +110,7 @@ const EXPECTED_FKS: [string, string, string][] = [
   ["work_conflict_exceptions", "leave_request_id", "leave_requests"],
   ["work_conflict_exceptions", "work_request_id", "work_requests"],
   ["work_conflict_exceptions", "created_by", "users"],
+  ["app_setting_changes", "changed_by", "users"], // TASK-040
   // TASK-038: the holiday calendar
   ["holidays", "created_by", "users"],
   ["holidays", "removed_by", "users"],
@@ -271,6 +272,7 @@ describe("AC2 — all 6 tables exist with FKs matching the arch doc", () => {
         "work_request_events", // TASK-038 Phase B
         "payroll_compensation_records", // TASK-038 Phase B
         "work_conflict_exceptions", // TASK-060
+        "app_setting_changes", // TASK-040
       ].sort(),
     );
   });

@@ -207,6 +207,9 @@ so that I can plan around it.
 **US-18 — Policy and Settings Administration** _(BR-12)_
 - AC1: Given I am an HR Admin, when I change an accrual rate with an effective month, then the previous rate is kept and accrual uses the rate in effect for each month.
 - AC2: Given I change the response deadline, idle timeout or maximum request length, when I save, then the value is validated, audited and applies only to new proposals/sessions/requests.
+- _Built in TASK-040 (ADR-LeaveTrack-E011):_ the HR **Settings** page also holds the CTO
+  hours-per-day value (D-1), so HR confirms it there. Every change — including one made in SQL —
+  is recorded by the database; the history shows on the page and in the audit report.
 
 **US-25 — Holiday / Rest Day Work Requests** _(TASK-038 Phase B)_
 As an Employee who worked on a weekend, rest day or holiday, I want to ask for paid time off (CTO)

@@ -19,10 +19,15 @@ type WritableJar = {
  * the mock picker, or a provider identity matched by users.auth_user_id.
  * A fresh token on every sign-in; the Day 0 unsigned cookies are dropped.
  */
-export function completeSignIn(jar: WritableJar, user: Pick<User, "id" | "role">): void {
+export function completeSignIn(
+  jar: WritableJar,
+  user: Pick<User, "id" | "role">,
+  /** TASK-040: HR's idle timeout (seconds) at this sign-in; omitted → the env default. */
+  idleSeconds?: number,
+): void {
   jar.set(
     SESSION_COOKIE,
-    getAuthProvider().createSessionToken(user),
+    getAuthProvider().createSessionToken(user, { idleSeconds }),
     sessionCookieOptions(isProduction),
   );
   for (const legacy of LEGACY_SESSION_COOKIES) jar.delete(legacy);

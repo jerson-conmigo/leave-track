@@ -33,7 +33,8 @@ export const NO_PROVIDER_SESSION = "no-provider-session";
 export interface AuthProvider {
   readonly name: "mock" | "supabase";
   /** A new signed session token for `user`: a NEW session (new sid) on every sign-in. */
-  createSessionToken(user: Pick<User, "id" | "role">): string;
+  /** `idleSeconds` (TASK-040): HR's idle timeout at sign-in, carried by the session. */
+  createSessionToken(user: Pick<User, "id" | "role">, opts?: { idleSeconds?: number }): string;
   /** Verified claims, or null for a missing, forged, tampered, expired or IDLE token. */
   readSessionToken(token: string | undefined): SessionClaims | null;
   /** proxy.ts: keep the provider session fresh. False = no live provider session. */
@@ -57,7 +58,7 @@ export interface AuthProvider {
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 const sessionTokens = {
-  createSessionToken(user: Pick<User, "id" | "role">) {
+  createSessionToken(user: Pick<User, "id" | "role">, opts?: { idleSeconds?: number }) {
     const iat = nowSeconds();
     return signSessionToken(
       {
@@ -67,6 +68,7 @@ const sessionTokens = {
         iat,
         lat: iat,
         exp: iat + SESSION_MAX_AGE_SECONDS,
+        ...(opts?.idleSeconds !== undefined ? { idl: opts.idleSeconds } : {}),
       },
       getSessionSecret(),
     );

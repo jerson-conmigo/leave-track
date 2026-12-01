@@ -48,3 +48,11 @@ second waits and its next statement sees the first's committed row. Give the ser
 pre-check with the specific message; map the trigger's constraint name in `lib/db/errors.ts`; mirror
 it in the memory store with the same name. Prove the logic on PGlite with the pre-checks bypassed;
 the lock itself needs real Postgres.
+
+## Never edit a migration once it may have run anywhere (TASK-040)
+
+A local database applied `20261219000000_hr_settings.sql` mid-task; the file was then edited to add
+a column, so that database lacked it and the settings page failed on `column c.seq does not exist`
+(tests passed: they always build from the current files). Rule: once a migration file exists in
+a shared tree, treat it as applied — put any change in a NEW migration (`20261220000000_…`), and
+check a real local database (`supabase migration up`) before handing over, not only PGlite.

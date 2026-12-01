@@ -6,9 +6,10 @@ import { IdleTimeoutMinutesSchema } from "@/lib/env";
  * checks (readSessionToken), the proxy's sliding renewal and the client idle warning all read
  * it, so the warning can never disagree with what the server enforces.
  *
- * The idle timeout comes from SESSION_IDLE_TIMEOUT_MINUTES (default 30, 5–480); TASK-040 will
- * move it to the HR settings page by changing this function only. The absolute limit (8 h
- * since sign-in) is fixed.
+ * The idle timeout here is the DEFAULT from SESSION_IDLE_TIMEOUT_MINUTES (default 30, 5–480).
+ * TASK-040: HR's setting is copied into each new session token at sign-in (`idl`), and the
+ * checks prefer it — so a change applies to new sessions only. The absolute limit (8 h since
+ * sign-in) is fixed.
  */
 export type SessionPolicy = {
   /** Sign out after this long without activity. */

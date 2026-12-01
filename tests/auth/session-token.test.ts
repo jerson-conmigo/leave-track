@@ -193,3 +193,37 @@ describe("session token v2 (TASK-025): sid, last activity, idle, absolute limit"
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{22}$/);
   });
 });
+
+/** TASK-040 (D1) — a session carries HR's idle timeout from sign-in (`idl`), so changes apply to new sessions only. */
+describe("session token — idle timeout fixed at sign-in (idl)", () => {
+  const ENV_IDLE = 30 * 60;
+
+  it("a token's own idl wins over the env default", () => {
+    const short = signSessionToken({ ...claims, idl: 5 * 60 }, SECRET);
+    expect(verifySessionToken(short, SECRET, NOW + 5 * 60, ENV_IDLE)).toEqual({
+      ok: false,
+      reason: "idle",
+    });
+    const long = signSessionToken({ ...claims, idl: 60 * 60 }, SECRET);
+    expect(verifySessionToken(long, SECRET, NOW + 45 * 60, ENV_IDLE).ok).toBe(true);
+  });
+
+  it("a token without idl (issued before TASK-040) uses the env default", () => {
+    const old = signSessionToken(claims, SECRET);
+    expect(verifySessionToken(old, SECRET, NOW + 29 * 60, ENV_IDLE).ok).toBe(true);
+    expect(verifySessionToken(old, SECRET, NOW + 30 * 60, ENV_IDLE)).toMatchObject({ ok: false });
+  });
+
+  it("renewal keeps the session's idl (only lat moves)", () => {
+    const renewed = renewClaims({ ...claims, idl: 600 }, NOW + 60);
+    expect(renewed).toMatchObject({ idl: 600, lat: NOW + 60, exp: claims.exp });
+  });
+
+  it("an idl outside 5–480 minutes is malformed, even when correctly signed", () => {
+    for (const idl of [299, 28_801, 90.5]) {
+      expect(verifySessionToken(signedRaw(b64({ ...claims, idl })), SECRET, NOW, ENV_IDLE)).toEqual(
+        { ok: false, reason: "malformed" },
+      );
+    }
+  });
+});

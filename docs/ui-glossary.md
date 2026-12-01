@@ -28,6 +28,15 @@ database are unchanged.
 | Cash request approved, not yet handled      | **Approved — HR/payroll will arrange your pay** (employee); **Approved — not yet done in payroll** (HR) | Awaiting payroll processing | Approved; payroll still has to act.                                                                         |
 | A record the system won't change            | **This record can't be changed or deleted.**     | Records are never deleted (retention policy)   | History is kept permanently, so the change was refused.                                                     |
 
+## Settings names (TASK-040)
+
+| Setting key                    | On screen                       | Applies to                                     |
+| ------------------------------ | ------------------------------- | ---------------------------------------------- |
+| `resolution_response_days`     | **Days to respond to a proposal** | New proposals only                           |
+| `session_idle_timeout_minutes` | **Sign out after inactivity**   | New sign-ins only                              |
+| `max_request_days`             | **Longest leave request**       | New requests only                              |
+| `cto_hours_per_day`            | **Hours of work per CTO day**   | Work requests approved from now on             |
+
 ## Strings reviewed (TASK-062)
 
 Scope (decision D3): the 14 examples from the TASK-038 gap analysis, plus a sweep of the same

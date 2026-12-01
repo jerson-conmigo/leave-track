@@ -75,6 +75,17 @@ function createMockDb() {
     ] as {
       key: string;
       value: number;
+      updatedBy?: string | null;
+      updatedAt?: string;
+    }[],
+    // TASK-040: the append-only settings history (mirrors app_setting_changes).
+    appSettingChanges: [] as {
+      id: string;
+      key: string;
+      oldValue: unknown;
+      newValue: unknown;
+      changedBy: string | null;
+      changedAt: string;
     }[],
     // users.auth_user_id links (TASK-024). Empty: the mock sign-in never uses them.
     authLinks: [] as { authUserId: string; userId: string }[],

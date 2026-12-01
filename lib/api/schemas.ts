@@ -367,3 +367,30 @@ export const ResolutionExpiryResultSchema = z.object({
   convertedDays: z.number().describe("Total days converted to Unpaid in this run"),
   skipped: z.number().int().describe("Proposals left for the next run"),
 });
+
+/** TASK-040 — HR settings. */
+const settingValues = z.object({
+  resolution_response_days: z.number().nullable(),
+  session_idle_timeout_minutes: z.number().nullable(),
+  max_request_days: z.number().nullable(),
+  cto_hours_per_day: z
+    .number()
+    .nullable()
+    .describe("null until HR sets it (CTO approvals refused)"),
+});
+export const SettingsResultSchema = z.object({
+  values: settingValues.describe("Effective values: stored, else the default"),
+  isSet: z.record(z.string(), z.boolean()).describe("Whether HR has set each key"),
+  changes: z.array(
+    z.object({
+      id: z.uuid(),
+      key: z.string(),
+      oldValue: z.unknown(),
+      newValue: z.unknown(),
+      changedBy: z.uuid().nullable(),
+      changedByName: z.string().nullable().describe("null = the system"),
+      changedAt: z.string(),
+    }),
+  ),
+});
+export const SettingUpdateResultSchema = z.object({ key: z.string(), value: z.number() });

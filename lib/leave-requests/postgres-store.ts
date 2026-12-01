@@ -11,6 +11,7 @@ import {
   writeRequestDecided,
   writeRequestSubmitted,
 } from "@/lib/notifications/postgres";
+import { MAX_REQUEST_DAYS } from "@/lib/validation/leave-request";
 
 type RequestRow = {
   id: string;
@@ -141,6 +142,13 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
         [userId, startDate, endDate],
       );
       return row?.overlap ?? false;
+    },
+
+    async getMaxRequestDays() {
+      const [row] = await sql.query<{ v: unknown }>(
+        `select value v from app_settings where key = 'max_request_days'`,
+      );
+      return row ? toNumber(row.v) : MAX_REQUEST_DAYS;
     },
 
     async findWorkConflict(userId, dates) {

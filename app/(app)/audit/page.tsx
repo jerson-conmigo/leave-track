@@ -5,9 +5,11 @@ import { AuditTable } from "@/components/audit/audit-table";
 import { ResolutionEventTable } from "@/components/audit/resolution-event-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { SettingHistory } from "@/components/settings/setting-history";
 import { requireRole } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { AUDIT_LOG_LIMIT, type AuditFilter } from "@/lib/data/types";
+import { getHrSettings, getSettingsDeps } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Audit report" };
 
@@ -15,7 +17,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
-  await requireRole("hr_admin");
+  const session = await requireRole("hr_admin");
   const params = await searchParams;
   const employee = one(params.employee);
   const from = one(params.from);
@@ -27,17 +29,18 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
     to: to && DATE.test(to) ? to : undefined,
   };
 
-  const [users, entries, events] = await Promise.all([
+  const [users, entries, events, settings] = await Promise.all([
     repository.listUsers(),
     repository.listAudit(filter),
     repository.listResolutionEvents(filter), // TASK-036 (AC2): same filters and cap
+    getHrSettings(session, getSettingsDeps()), // TASK-040 (AC2): the settings history
   ]);
 
   return (
     <>
       <PageHeader
         title="Audit report"
-        description="Every request, decision and negative-balance resolution — who, what, and when. Records are retained for at least 3 years."
+        description="Every request, decision, negative-balance resolution and settings change — who, what, and when. Records are retained for at least 3 years."
       />
       <div className="flex flex-col gap-6">
         <AuditFilters employees={users.map((u) => ({ id: u.id, name: u.name }))} value={filter} />
@@ -68,6 +71,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
           ) : null}
           <ResolutionEventTable events={events} />
         </section>
+        <SettingHistory changes={settings.changes} title="Settings changes" className="" />
       </div>
     </>
   );

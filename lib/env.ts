@@ -122,7 +122,8 @@ const EnvSchema = z.object({
     .min(32, { error: "SESSION_SECRET must be at least 32 characters" })
     .optional(),
   // Sign out after this many minutes without activity (TASK-025). Default 30, 5–480.
-  // The 8-hour absolute limit is fixed. TASK-040 will move this to the HR settings page.
+  // The 8-hour absolute limit is fixed. TASK-040: only the default — HR's setting
+  // (session_idle_timeout_minutes) wins, copied into each new session at sign-in.
   SESSION_IDLE_TIMEOUT_MINUTES: IdleTimeoutMinutesSchema,
   // Test-only reset hook (playwright.config.ts). Refused in deployed environments.
   E2E_RESET_TOKEN: optionalSecret,

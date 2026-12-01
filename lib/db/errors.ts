@@ -145,6 +145,32 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     code: "INTERNAL_ERROR",
     message: "A CTO credit must match an approved CTO work request.",
   },
+  // TASK-040 — HR settings (the service validates first; these are the backstops).
+  app_settings_session_idle_timeout_minutes_range: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Enter a whole number from 5 to 480 minutes.",
+  },
+  app_settings_max_request_days_range: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Enter a whole number from 1 to 365 calendar days.",
+  },
+  app_settings_cto_hours_per_day_range: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Enter a number from 1 to 24 hours.",
+  },
+  app_settings_hr_setting_attributed: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "A setting change must record the HR Admin who made it.",
+  },
+  app_setting_changes_append_only: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "Settings history can't be changed.",
+  },
   // TASK-060 — leave ↔ work-request conflicts (the services' own pre-checks give the specific
   // message; these are the race-proof backstops) and HR exception records.
   work_requests_leave_conflict: {

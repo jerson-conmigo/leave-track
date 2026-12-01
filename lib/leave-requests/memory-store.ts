@@ -18,6 +18,10 @@ import {
   type SubmitStore,
 } from "@/lib/leave-requests/store";
 
+/** TASK-040: HR's maximum request length (default 90) — mirrors the insert trigger. */
+const memoryMaxRequestDays = () =>
+  mockDb.appSettings.find((s) => s.key === "max_request_days")?.value ?? MAX_REQUEST_DAYS;
+
 /** Pending/approved, not deleted, any type, overlapping [start, end] (inclusive) — as SQL `&&`. */
 function overlaps(userId: string, startDate: string, endDate: string): boolean {
   return mockDb.leaveRequests.some(
@@ -85,6 +89,10 @@ export const memorySubmitStore: SubmitStore = {
     return overlaps(userId, startDate, endDate);
   },
 
+  async getMaxRequestDays() {
+    return memoryMaxRequestDays();
+  },
+
   async findWorkConflict(userId, dates) {
     const wanted = new Set(dates);
     return (
@@ -113,7 +121,8 @@ export const memorySubmitStore: SubmitStore = {
     if (!hasApprover(mockDb.users, input.userId)) return null;
     // TASK-027: the database's backstops, mirrored (same SQLSTATE + constraint name, so
     // lib/db/errors.ts toAppError maps them exactly like Postgres errors).
-    if (calendarDays(input.startDate, input.endDate) > MAX_REQUEST_DAYS) {
+    // TASK-040: HR's maximum (default 90), checked for NEW requests — mirrors the trigger.
+    if (calendarDays(input.startDate, input.endDate) > memoryMaxRequestDays()) {
       throw dbError("23514", "leave_requests_max_length");
     }
     const type = mockDb.leaveTypes.find((t) => t.id === input.leaveTypeId);
