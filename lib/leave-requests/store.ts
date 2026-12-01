@@ -11,7 +11,21 @@ export type NewLeaveRequest = {
   /** TASK-038: the day count computed by the service at submission — stored, never recounted. */
   days: number;
   dayCountRule: DayCountRule;
+  /**
+   * TASK-059 (M1): the leave type is NON-ACCRUING (CTO) — the store re-checks, inside the insert
+   * transaction and under the balance row lock, that confirmed − pending (this request included)
+   * stays ≥ 0, and throws InsufficientBalanceError (nothing written) when it doesn't.
+   */
+  enforceFloor?: boolean;
 };
+
+/** TASK-059: the in-transaction floor refused a non-accruing request (nothing was written). */
+export class InsufficientBalanceError extends Error {
+  /** Available before this request: confirmed − the OTHER pending requests. */
+  constructor(readonly available: number) {
+    super("insufficient non-accruing balance");
+  }
+}
 
 export type Requester = {
   id: string;
@@ -40,6 +54,12 @@ export interface SubmitStore {
    *  [startDate, endDate], any leave type? A friendly pre-check — the database's exclusion
    *  constraint is the atomic guarantee. */
   hasOverlap(userId: string, startDate: string, endDate: string): Promise<boolean>;
+  /**
+   * TASK-060 (PRD R-12): the first of `dates` (the days the new request would charge) on which
+   * the employee has a live holiday / rest day work request without an HR keep_both exception.
+   * A friendly pre-check — the database trigger (leave_requests_work_conflict) is the guarantee.
+   */
+  findWorkConflict(userId: string, dates: readonly string[]): Promise<string | null>;
   /** TASK-038: LIVE holiday dates (YYYY-MM-DD) in [startDate, endDate] — for businessDays. */
   getHolidayDates(startDate: string, endDate: string): Promise<string[]>;
   /** Inserts the pending request AND its `submitted` audit row atomically (BR-04). */
@@ -72,7 +92,19 @@ export type DecideOutcome =
       /** Balance after the decrement; null when no balance changed (reject / untracked). */
       balanceAfter: number | null;
     }
-  | { ok: false; reason: "not_found" | "own_request" | "not_report" | "already_decided" };
+  | { ok: false; reason: "not_found" | "own_request" | "not_report" | "already_decided" }
+  /**
+   * TASK-059 (M1): approving would take a NON-ACCRUING balance (CTO) below zero. Nothing was
+   * written — the request stays pending. No override exists for these types (D-6, decided).
+   */
+  | {
+      ok: false;
+      reason: "insufficient_balance";
+      employeeName: string;
+      leaveTypeName: string;
+      available: number;
+      requested: number;
+    };
 
 /** Persistence port for manager decisions (TASK-014). */
 export interface DecideStore {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WORK_COMPENSATIONS } from "@/lib/work-requests/types";
+import { CONFLICT_DISPOSITIONS, WORK_COMPENSATIONS } from "@/lib/work-requests/types";
 
 /**
  * TASK-038 Phase B — shared by the form and the server (which re-validates). The classification is
@@ -42,4 +42,22 @@ export const ProcessPayrollSchema = z.object({
     .max(100, { error: "Keep the reference under 100 characters." })
     .optional()
     .transform((v) => (v ? v : undefined)),
+});
+
+/**
+ * TASK-060 — HR records how a leave ↔ work-request conflict on one employee's date is handled.
+ * With BOTH records named it is a disposition of an EXISTING conflict (keep_both or follow_up);
+ * otherwise it is an exception for a NEW one (keep_both only — the employee then resubmits).
+ */
+export const RecordConflictExceptionSchema = z.object({
+  userId: z.uuid({ error: "Choose the employee." }),
+  workDate: z.iso.date({ error: "Enter the date." }),
+  disposition: z.enum(CONFLICT_DISPOSITIONS, { error: "Choose how it's handled." }),
+  reason: z
+    .string()
+    .trim()
+    .min(3, { error: "Give a reason (at least 3 characters)." })
+    .max(500, { error: "Keep the reason under 500 characters." }),
+  leaveRequestId: z.uuid().nullish(),
+  workRequestId: z.uuid().nullish(),
 });

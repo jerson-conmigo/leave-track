@@ -1,0 +1,50 @@
+# Postgres guards and backfills (learned in TASK-059)
+
+## A BEFORE INSERT trigger sees the proposed row of an upsert
+
+In `insert … on conflict … do update`, BEFORE INSERT row triggers run on the **proposed insert
+row before the conflict is detected**. A floor trigger (`balance >= 0`) therefore refuses
+`values (…, 0 - $days) on conflict do update set balance = balance - $days` even when the row
+exists and the update alone would be fine.
+
+- When a guard trigger exists, decrement with a plain guarded `update … where balance >= $n`
+  (row-locked, single statement) and treat "no row returned" as the refusal.
+- See `createPostgresDecideStore` (non-accruing branch) and `leave_balances_non_accruing_floor`.
+
+## Link an append-only table without an UPDATE
+
+To add a derived reference to rows of an append-only table (its trigger refuses UPDATE), add a
+**stored generated column** with the foreign key:
+
+```sql
+alter table balance_ledger add column work_request_id uuid
+  generated always as (case when source = 'compensation'
+    then substring(source_key from 14)::uuid end) stored
+  references work_requests (id) on delete restrict;
+```
+
+- Adding it computes existing rows without firing row triggers, so append-only protection is never
+  disabled, and the link can never disagree with its source column.
+- A malformed value fails the cast and an unknown id fails the foreign key: the migration stops.
+- Generated columns are computed **after** BEFORE triggers — a trigger that needs the value must
+  be AFTER INSERT (raising there still aborts the statement).
+- A migration file runs as one transaction (PGlite `exec` and the Supabase CLI): a failing check
+  leaves nothing applied — `tests/db/cto-integrity-migration.test.ts` proves it.
+
+## Re-check under a lock: insert first, then lock
+
+For "sum of pending + this one ≤ balance" at submission, insert the new row, then
+`select … for update` the balance row, then re-sum. A concurrent submission waits on the lock and
+its next statement sees the committed row. Taking the balance lock **before** the insert can
+deadlock against an approval that holds the request row and waits for the balance row — keep
+request-level locks before balance-row locks (ADR-LeaveTrack-E009, TASK-059 amendment).
+
+## A rule across two tables: lock per owner, then check (TASK-060)
+
+An exclusion constraint can't span tables. For "a day can't be both leave and claimed work", a
+`before insert` trigger on EACH table takes the same `pg_advisory_xact_lock(hashtext('user-dates:'
+|| user_id))` and only then reads the other table: of two concurrent inserts for one employee, the
+second waits and its next statement sees the first's committed row. Give the service a friendly
+pre-check with the specific message; map the trigger's constraint name in `lib/db/errors.ts`; mirror
+it in the memory store with the same name. Prove the logic on PGlite with the pre-checks bypassed;
+the lock itself needs real Postgres.

@@ -71,6 +71,16 @@ export function notificationText(n: Notification): string {
       ? `Your work request for ${formatDate(w.workDate)} was approved by ${w.decidedByName}: ${formatDays(w.ctoDays ?? 0)} of CTO added to your balance.`
       : `Your work request for ${formatDate(w.workDate)} was approved by ${w.decidedByName} and sent to HR/payroll for processing.`;
   }
+  if (n.type === "work_request.conflict_exception") {
+    const x = n.payload;
+    const you = n.recipientId === x.employeeId;
+    const whose = you ? "your" : `${x.employeeName}'s`;
+    const what =
+      x.disposition === "keep_both"
+        ? `${whose} leave and holiday / rest day work on ${formatDate(x.workDate)} may both stand`
+        : `${whose} leave and holiday / rest day work on ${formatDate(x.workDate)} will be resolved by HR outside LeaveTrack`;
+    return `${x.recordedByName} (HR) recorded that ${what}. Reason: ${x.reason}`;
+  }
   const p = n.payload;
   const when = formatDateRange(p.startDate, p.endDate);
   if (n.type === "request.reminder") {
@@ -119,6 +129,9 @@ export function notificationHref(n: Notification): string {
   if (n.type === "accrual.missed") return "/dashboard";
   if (n.type === "work_request.submitted") return "/approvals";
   if (n.type === "work_request.decided") return "/work-requests";
+  if (n.type === "work_request.conflict_exception") {
+    return n.recipientId === n.payload.employeeId ? "/work-requests" : "/approvals";
+  }
   if (n.type === "resolution.expired") {
     return n.recipientId === n.payload.employeeId ? "/balance" : "/resolutions?tab=history";
   }

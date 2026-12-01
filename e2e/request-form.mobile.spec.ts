@@ -264,3 +264,47 @@ test("TASK-038 B: the holiday / rest day work page passes at every viewport", as
   await expectTapTargets(page);
   expect(await seriousA11yViolations(page)).toEqual([]);
 });
+
+test("TASK-060: the leave calendar — a range across a weekend, at every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/requests/new");
+  const monday = future("2027-03-01");
+  await page.locator('input[name="startDate"]').fill(monday);
+  await page.locator('input[name="endDate"]').fill(monday);
+  // Sunday of that week, picked on the calendar (muted, still selectable).
+  const d = new Date(`${monday}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 6);
+  const month = d.toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
+  const sunday = page.getByRole("button", {
+    name: new RegExp(`^(Today, )?Sunday ${d.getUTCDate()} ${month} ${d.getUTCFullYear()}, `),
+  });
+  await expect(sunday).toBeEnabled();
+  await sunday.tap();
+  await expect(page.getByText("5 days requested (working days")).toBeVisible();
+  await expect(page.getByText(/\(7 calendar days\)/)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+});
+
+test("TASK-061: holiday names and the balance after the request fit every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/requests/new");
+  await page.locator('main button[role="combobox"]').tap();
+  await page.getByRole("option", { name: /^Sick/ }).tap();
+  await page.locator('input[name="startDate"]').fill("2026-12-21"); // Mon, with the sample holidays
+  await page.locator('input[name="endDate"]').fill("2026-12-31"); // Christmas and Rizal Day
+  await expect(
+    page.getByRole("list", { name: "Holidays in your range (not counted)" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await expect(page.getByText(/Balance after this request:/)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+});

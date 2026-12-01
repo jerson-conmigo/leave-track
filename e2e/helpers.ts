@@ -53,6 +53,12 @@ export async function signInAs(
   // Last activity can't precede sign-in: an idle-only backdate moves the sign-in back too.
   const iat = now - Math.max(signedInSecondsAgo, idleSecondsAgo);
   const lat = now - idleSecondsAgo;
+  // Unload the previous user's pages first: their idle guard could otherwise send a heartbeat in
+  // the gap between clearing and setting the cookie, get a 401, and sign out — deleting the NEW
+  // session cookie (an intermittent "Your session has ended" mid-test).
+  for (const open of context.pages()) {
+    if (open.url() !== "about:blank") await open.goto("about:blank");
+  }
   await context.clearCookies();
   await context.addCookies([
     {

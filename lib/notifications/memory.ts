@@ -302,3 +302,34 @@ export function writeWorkRequestDecidedMemory(id: string, now: string): number {
   );
   return 1;
 }
+
+/** TASK-060 — mirrors writeConflictException. */
+export function writeConflictExceptionMemory(id: string, now: string): number {
+  const e = mockDb.workConflictExceptions.find((x) => x.id === id)!;
+  const employee = mockDb.users.find((u) => u.id === e.userId)!;
+  const recordedBy = mockDb.users.find((u) => u.id === e.createdBy)!;
+  const recipients = [employee.id];
+  if (employee.managerId && employee.managerId !== e.createdBy) recipients.push(employee.managerId);
+  for (const recipientId of recipients) {
+    append(
+      {
+        id: crypto.randomUUID(),
+        recipientId,
+        type: "work_request.conflict_exception",
+        payload: {
+          exceptionId: e.id,
+          employeeId: employee.id,
+          employeeName: employee.name,
+          workDate: e.workDate,
+          disposition: e.disposition,
+          reason: e.reason,
+          recordedByName: recordedBy.name,
+        },
+        readAt: null,
+        createdAt: now,
+      },
+      `work_request.conflict_exception:${e.id}:${recipientId}`,
+    );
+  }
+  return recipients.length;
+}

@@ -634,12 +634,16 @@ describe("postgres only — the database enforces it", () => {
     expect(await b.ctoBalance(ana)).toBe(1);
   });
 
-  it("the resolution queue never lists a CTO balance (D-6)", async () => {
+  it("a CTO balance can't even be made negative, so the resolution queue never lists one (D-6)", async () => {
+    // TASK-059: D-6's below-zero part is decided — the floor trigger refuses it outright, so
+    // CTO can never reach the resolution queue (which also filters non-accruing types).
     const b = await postgres();
-    await db.query(
-      `insert into leave_balances (user_id, leave_type_id, balance) values ($1, $2, -1)`,
-      [ana, CTO],
-    );
+    await expect(
+      db.query(`insert into leave_balances (user_id, leave_type_id, balance) values ($1, $2, -1)`, [
+        ana,
+        CTO,
+      ]),
+    ).rejects.toMatchObject({ code: "23514", constraint: "leave_balances_non_accruing_floor" });
     expect((await b.repo.listResolutionQueue()).some((r) => r.leaveTypeId === CTO)).toBe(false);
   });
 });

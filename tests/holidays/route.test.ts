@@ -42,6 +42,41 @@ describe("/api/holidays", () => {
     expect((await GET(req("GET", "/api/holidays"), undefined as never)).status).toBe(401);
   });
 
+  it("TASK-061 (audit L2): non-HR users get live holidays as { id, date, name, kind } only; HR gets everything", async () => {
+    const live = {
+      id: ID,
+      date: "2026-12-25",
+      name: "Christmas Day",
+      kind: "regular",
+      createdBy: HR.userId,
+      createdByName: "Carla Diaz",
+      createdAt: "2026-11-01T02:00:00.000Z",
+      removedAt: null,
+      removedBy: null,
+      removedByName: null,
+    };
+    const removed = {
+      ...live,
+      id: "80000000-0000-4000-8000-000000000009",
+      date: "2026-12-26",
+      removedAt: "2026-11-02T02:00:00.000Z",
+      removedBy: HR.userId,
+      removedByName: "Carla Diaz",
+    };
+    listHolidays.mockResolvedValue([live, removed]);
+    for (const role of ["employee", "manager"]) {
+      getSession.mockResolvedValue({ userId: "u", role, name: "Ana" });
+      const body = await (await GET(req("GET", "/api/holidays"), undefined as never)).json();
+      expect(body.data).toEqual({
+        holidays: [{ id: ID, date: "2026-12-25", name: "Christmas Day", kind: "regular" }],
+      });
+      expect(JSON.stringify(body)).not.toMatch(/Carla|createdBy|removedBy/);
+    }
+    getSession.mockResolvedValue(HR);
+    const hr = await (await GET(req("GET", "/api/holidays"), undefined as never)).json();
+    expect(hr.data.holidays).toEqual([live, removed]);
+  });
+
   it("POST → 201; 401 before the service; a service 409 passes through", async () => {
     expect((await POST(req("POST", "/api/holidays", {}), undefined as never)).status).toBe(201);
     addHoliday.mockRejectedValue(

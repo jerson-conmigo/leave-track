@@ -21,6 +21,7 @@ import { toMemoryResolutionView, toResolutionEventView } from "@/lib/resolutions
 import { currentPeriod } from "@/lib/accrual/periods";
 import { ratesAt } from "@/lib/policies/rates";
 import type { WorkRequest, WorkRequestView } from "@/lib/work-requests/types";
+import { hasKeepBothException, memoryCoveringLeave } from "@/lib/data/mock/conflicts";
 
 // Same array instances as mockDb, so in-memory writes are visible to every read.
 const { auditLog, leaveBalances, leavePolicyVersions, leaveRequests, leaveTypes, users } = mockDb;
@@ -68,10 +69,20 @@ function workRequestViews(keep: (w: WorkRequest) => boolean): WorkRequestView[] 
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
     .map((w) => {
       const p = mockDb.payrollRecords.find((x) => x.workRequestId === w.id);
+      const cover = memoryCoveringLeave(w.userId, w.workDate);
       return {
         ...w,
         employeeName: userName(w.userId) ?? "Unknown",
         decidedByName: userName(w.decidedBy),
+        coveringLeave: cover
+          ? {
+              leaveType: mockDb.leaveTypes.find((t) => t.id === cover.leaveTypeId)!.name,
+              startDate: cover.startDate,
+              endDate: cover.endDate,
+              status: cover.status as "pending" | "approved",
+            }
+          : null,
+        hasException: hasKeepBothException(w.userId, w.workDate),
         payroll: p
           ? {
               id: p.id,

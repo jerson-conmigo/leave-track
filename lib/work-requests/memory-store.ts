@@ -1,12 +1,24 @@
 import { addDays } from "@/lib/data/decimal";
+import {
+  hasKeepBothException,
+  memoryChargingLeave,
+  memoryLeaveCharges,
+} from "@/lib/data/mock/conflicts";
 import { appendLedger, atomically, mockDb } from "@/lib/data/mock/store";
 import { canDecide, hasApprover } from "@/lib/leave-requests/approver";
 import {
+  writeConflictExceptionMemory,
   writeWorkRequestDecidedMemory,
   writeWorkRequestSubmittedMemory,
 } from "@/lib/notifications/memory";
 import type { WorkRequestStore } from "@/lib/work-requests/store";
-import type { PayrollRecord, WorkRequest, WorkRequestEvent } from "@/lib/work-requests/types";
+import type {
+  OpenConflict,
+  PayrollRecord,
+  WorkConflictException,
+  WorkRequest,
+  WorkRequestEvent,
+} from "@/lib/work-requests/types";
 
 const dbError = (code: string, constraint: string) =>
   Object.assign(new Error(`${constraint} violated`), { code, constraint });
@@ -48,8 +60,27 @@ export const memoryWorkRequestStore: WorkRequestStore = {
     return s ? s.value : null;
   },
 
+  async findChargingLeave(userId, date) {
+    if (hasKeepBothException(userId, date)) return null;
+    const leave = memoryChargingLeave(userId, date);
+    if (!leave) return null;
+    return {
+      leaveType: mockDb.leaveTypes.find((t) => t.id === leave.leaveTypeId)!.name,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      status: leave.status as "pending" | "approved",
+    };
+  },
+
   async insertWithAudit(input) {
     if (!hasApprover(mockDb.users, input.userId)) return null;
+    // TASK-060: mirrors the work_requests_leave_conflict trigger (same SQLSTATE + constraint).
+    if (
+      memoryChargingLeave(input.userId, input.workDate) &&
+      !hasKeepBothException(input.userId, input.workDate)
+    ) {
+      throw dbError("23514", "work_requests_leave_conflict");
+    }
     if (
       mockDb.workRequests.some(
         (w) =>
@@ -207,5 +238,99 @@ export const memoryWorkRequestStore: WorkRequestStore = {
       event(p.workRequestId, "payroll_processed", actorId, { payrollReference }, now);
     });
     return { ok: true, record: { ...p } };
+  },
+
+  // TASK-060 — mirrors work_conflict_exceptions_valid + its constraints (same names).
+  async recordConflictException(input) {
+    const actor = mockDb.users.find((u) => u.id === input.createdBy);
+    if (actor?.role !== "hr_admin") throw dbError("23514", "work_conflict_exceptions_hr_only");
+    if (input.createdBy === input.userId) {
+      throw dbError("23514", "work_conflict_exceptions_not_own");
+    }
+    if (input.origin === "new_conflict" && input.disposition !== "keep_both") {
+      throw dbError("23514", "work_conflict_exceptions_new_keeps_both");
+    }
+    const len = input.reason.trim().length;
+    if (len < 3 || len > 500) throw dbError("23514", "work_conflict_exceptions_reason_length");
+    if (input.leaveRequestId) {
+      const lr = mockDb.leaveRequests.find((r) => r.id === input.leaveRequestId);
+      if (!lr || lr.userId !== input.userId || !memoryLeaveCharges(lr, input.workDate)) {
+        throw dbError("23514", "work_conflict_exceptions_records_match");
+      }
+    }
+    if (input.workRequestId) {
+      const w = mockDb.workRequests.find((r) => r.id === input.workRequestId);
+      if (!w || w.userId !== input.userId || w.workDate !== input.workDate) {
+        throw dbError("23514", "work_conflict_exceptions_records_match");
+      }
+    }
+    const liveWork = mockDb.workRequests.some(
+      (w) =>
+        w.userId === input.userId &&
+        w.workDate === input.workDate &&
+        (w.status === "pending" || w.status === "approved"),
+    );
+    if (!memoryChargingLeave(input.userId, input.workDate) && !liveWork) {
+      throw dbError("23514", "work_conflict_exceptions_no_conflict");
+    }
+    if (
+      mockDb.workConflictExceptions.some(
+        (e) =>
+          e.userId === input.userId &&
+          e.workDate === input.workDate &&
+          e.disposition === input.disposition,
+      )
+    ) {
+      throw dbError("23505", "work_conflict_exceptions_one_per_date");
+    }
+    const now = new Date().toISOString();
+    const record: WorkConflictException = { id: crypto.randomUUID(), ...input, createdAt: now };
+    atomically(() => {
+      mockDb.workConflictExceptions.push(record);
+      if (input.workRequestId) {
+        event(
+          input.workRequestId,
+          "conflict_exception",
+          input.createdBy,
+          { disposition: input.disposition, leaveRequestId: input.leaveRequestId },
+          now,
+          input.reason,
+        );
+      }
+      writeConflictExceptionMemory(record.id, now);
+    });
+    return { ...record };
+  },
+
+  async listOpenConflicts() {
+    const out: OpenConflict[] = [];
+    for (const w of mockDb.workRequests) {
+      if (w.status !== "pending" && w.status !== "approved") continue;
+      if (
+        mockDb.workConflictExceptions.some(
+          (e) => e.userId === w.userId && e.workDate === w.workDate,
+        )
+      ) {
+        continue;
+      }
+      const lr = memoryChargingLeave(w.userId, w.workDate);
+      if (!lr) continue;
+      out.push({
+        userId: w.userId,
+        employeeName: mockDb.users.find((u) => u.id === w.userId)!.name,
+        workDate: w.workDate,
+        workRequestId: w.id,
+        workStatus: w.status,
+        leaveRequestId: lr.id,
+        leaveType: mockDb.leaveTypes.find((t) => t.id === lr.leaveTypeId)!.name,
+        leaveStartDate: lr.startDate,
+        leaveEndDate: lr.endDate,
+        leaveStatus: lr.status as "pending" | "approved",
+      });
+    }
+    return out.sort(
+      (a, b) =>
+        a.workDate.localeCompare(b.workDate) || a.employeeName.localeCompare(b.employeeName),
+    );
   },
 };

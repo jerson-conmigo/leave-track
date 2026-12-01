@@ -28,7 +28,10 @@ export default async function NewRequestPage() {
             leaveTypes={leaveTypes}
             balances={balances}
             onSubmit={submitLeaveRequestAction}
-            holidays={holidays.filter((h) => h.removedAt === null).map((h) => h.date)}
+            // TASK-061: live holidays with name and type only — never HR metadata (audit L2).
+            holidays={holidays
+              .filter((h) => h.removedAt === null)
+              .map((h) => ({ date: h.date, name: h.name, kind: h.kind }))}
           />
         </CardContent>
       </Card>

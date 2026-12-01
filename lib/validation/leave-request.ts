@@ -11,6 +11,10 @@ export const MAX_LENGTH_MESSAGE = `A request can be at most ${MAX_REQUEST_DAYS} 
 export const OVERLAP_MESSAGE =
   "You already have a pending or approved request for some of these days.";
 
+/** TASK-060 (PRD R-12): a leave day the employee already claimed as holiday / rest day work. */
+export const WORK_CONFLICT_MESSAGE =
+  "You have a holiday / rest day work request for one of these days. A day can't be both leave and claimed work — change your dates, withdraw the work request, or ask HR to record an exception.";
+
 /** Calendar days in [start, end], inclusive — the same span as lib/format.ts calendarDays. The
  *  90-day maximum stays calendar-based (TASK-038, D9). */
 function spanDays(startDate: string, endDate: string): number {

@@ -4,6 +4,7 @@ import {
   expectNoHorizontalOverflow,
   expectTapTargets,
   expectVisibleFocus,
+  future,
   seriousA11yViolations,
   signInAs,
   tabUntil,
@@ -80,6 +81,18 @@ test("employee asks for CTO for weekend work; the manager approves; the CTO bala
     "Approved — Ben Ortiz",
   );
   await checkPage(page);
+
+  // TASK-059 (AC7): asking for more CTO than the 1 day earned says it can't be done — not the
+  // accruing types' "you can still submit, HR will review it".
+  await page.goto("/requests/new");
+  await page.locator('main button[role="combobox"]').click();
+  await page.getByRole("option", { name: /^CTO/ }).click();
+  await page.locator('input[name="startDate"]').fill(future("2027-04-05"));
+  await page.locator('input[name="endDate"]').fill(future("2027-04-09")); // 5 working days
+  await expect(page.getByText("Not enough CTO")).toBeVisible();
+  await expect(page.getByText(/CTO can't go below zero — choose fewer days/)).toBeVisible();
+  await expect(page.getByText(/You can still submit/)).toHaveCount(0);
+  await checkPage(page);
 });
 
 test("cash compensation: approved by the manager, processed by HR on /payroll", async ({
@@ -133,4 +146,80 @@ test("employees and managers can't open Payroll; a manager can't approve their o
     data: { decision: "approve" },
   });
   expect(res.status()).toBe(403);
+});
+
+test("TASK-060: a leave day can't be claimed as work until HR records an exception; the manager is warned", async ({
+  context,
+  page,
+}) => {
+  // Ana's Sick leave (backdated) on a recent Monday–Tuesday; HR THEN makes Tuesday a holiday, so
+  // the leave charged a day that is now eligible for a work request — a real conflict.
+  const monday = recent(1);
+  const tuesday = (() => {
+    const d = new Date(`${monday}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  })();
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/requests/new");
+  await page.locator('main button[role="combobox"]').click();
+  await page.getByRole("option", { name: /Sick/ }).click();
+  await page.locator('input[name="startDate"]').fill(monday);
+  await page.locator('input[name="endDate"]').fill(tuesday);
+  await page.locator('textarea[name="reason"]').fill("Flu");
+  await page.getByRole("button", { name: "Submit request" }).click();
+  await expect(page.locator("[data-sonner-toast]").first()).toContainText(
+    "Request sent for approval",
+  );
+
+  await signInAs(context, "hr_admin", USERS.carla);
+  await page.goto("/holidays");
+  await page.getByRole("button", { name: "Add holiday" }).click();
+  const addDialog = page.getByRole("dialog");
+  await addDialog.getByLabel("Date").fill(tuesday);
+  await addDialog.getByLabel("Name").fill("Founders' Day");
+  await addDialog.getByLabel("Kind").click();
+  await page.getByRole("option", { name: "Company holiday" }).click();
+  await addDialog.getByRole("button", { name: "Add holiday" }).click();
+  await expect(addDialog).toBeHidden();
+
+  const sendWork = async () => {
+    await page.goto("/work-requests");
+    await page.getByLabel("Date you worked").fill(tuesday);
+    await page.getByLabel("Hours worked").fill("8");
+    await page.getByText("Convert to paid time off (CTO)").click();
+    await page.getByLabel("Why you worked").fill("Called in for the release");
+    await page.getByRole("button", { name: "Send work request" }).click();
+  };
+  await signInAs(context, "employee", USERS.ana);
+  await sendWork();
+  await expect(page.getByText(/You're on pending Sick leave that day/)).toBeVisible();
+  await checkPage(page);
+
+  await signInAs(context, "hr_admin", USERS.carla);
+  await page.goto("/work-requests");
+  await expect(
+    page.getByRole("heading", { name: "Leave and work-request conflicts" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Record an exception" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Employee").selectOption({ label: "Ana Reyes" });
+  await dialog.getByLabel("Date").fill(tuesday);
+  await dialog.getByLabel("Reason").fill("Called in during sick leave — approved by HR");
+  await checkPage(page);
+  await dialog.getByRole("button", { name: "Record exception" }).click();
+  await expect(page.locator("[data-sonner-toast]").first()).toContainText("Exception recorded");
+
+  await signInAs(context, "employee", USERS.ana);
+  await sendWork();
+  await expect(page.locator("[data-sonner-toast]").first()).toContainText(
+    "Work request sent for approval",
+  );
+
+  await signInAs(context, "manager", USERS.ben);
+  await page.goto("/approvals");
+  const warning = page.getByRole("status").filter({ hasText: "Leave overlap:" }).first();
+  await expect(warning).toContainText("Ana Reyes has pending Sick leave");
+  await expect(warning).toContainText("HR has recorded an exception for this date.");
+  await checkPage(page);
 });

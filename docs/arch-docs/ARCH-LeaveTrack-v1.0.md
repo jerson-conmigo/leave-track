@@ -172,5 +172,9 @@ mappings for every new named constraint. Server actions mirror the routes.
 - D9 — decided (business days, ADR-LeaveTrack-E008). TASK-038 Phase B built Holiday / Rest Day
   Work Requests (CTO and cash, ADR-LeaveTrack-E009); its defaults D-1…D-9 await HR/payroll
   confirmation.
+- Leave ↔ work-request conflicts (PRD R-12) — decided and built in TASK-060
+  (ADR-LeaveTrack-E010): matched on charged (business) days, enforced by triggers under a
+  per-employee advisory lock, HR exceptions in the append-only `work_conflict_exceptions`; the
+  weekend / holiday-inside-leave case is warned about, not blocked.
 - The v1.0 question on mid-year policy changes is answered by `leave_policy_versions` (TASK-039,
   built): effective-dated, append-only, and resolved per month by accrual and every reader.

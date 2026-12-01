@@ -85,16 +85,36 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         payroll_processed_at: unknown;
         payroll_processed_by_name: string | null;
         payroll_reference: string | null;
+        cover_type: string | null;
+        cover_start: string | null;
+        cover_end: string | null;
+        cover_status: "pending" | "approved" | null;
+        has_exception: boolean;
       }
     >(
       `select ${WORK_REQUEST_COLUMNS}, u.name employee_name, d.name decided_by_name,
               p.id payroll_id, p.status payroll_status, p.processed_at payroll_processed_at,
-              pb.name payroll_processed_by_name, p.payroll_reference
+              pb.name payroll_processed_by_name, p.payroll_reference,
+              cl.type_name cover_type, cl.start_date cover_start, cl.end_date cover_end,
+              cl.status cover_status,
+              exists (select 1 from work_conflict_exceptions e
+                       where e.user_id = w.user_id and e.work_date = w.work_date
+                         and e.disposition = 'keep_both') has_exception
          from work_requests w
          join users u on u.id = w.user_id
          left join users d on d.id = w.decided_by
          left join payroll_compensation_records p on p.work_request_id = w.id
          left join users pb on pb.id = p.processed_by
+         -- TASK-060: live leave whose calendar range covers the date (the approver's warning)
+         left join lateral (
+           select t.name type_name, lr.start_date::text start_date, lr.end_date::text end_date,
+                  lr.status::text status
+             from leave_requests lr
+             join leave_types t on t.id = lr.leave_type_id
+            where lr.user_id = w.user_id and lr.status in ('pending', 'approved')
+              and not lr.is_deleted and w.work_date between lr.start_date and lr.end_date
+            order by lr.start_date limit 1
+         ) cl on true
         where ${where}
         order by w.created_at desc, w.id`,
       params,
@@ -103,6 +123,15 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       ...toWorkRequest(r),
       employeeName: r.employee_name,
       decidedByName: r.decided_by_name,
+      coveringLeave: r.cover_type
+        ? {
+            leaveType: r.cover_type,
+            startDate: r.cover_start!,
+            endDate: r.cover_end!,
+            status: r.cover_status!,
+          }
+        : null,
+      hasException: r.has_exception,
       payroll: r.payroll_id
         ? {
             id: r.payroll_id,

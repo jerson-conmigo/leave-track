@@ -1,6 +1,11 @@
 import type { DayCountRule, LeaveRequest, LeaveTypeName, RequestStatus } from "@/lib/data/types";
 import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
-import type { CancelStore, DecideStore, SubmitStore } from "@/lib/leave-requests/store";
+import {
+  type CancelStore,
+  type DecideStore,
+  InsufficientBalanceError,
+  type SubmitStore,
+} from "@/lib/leave-requests/store";
 import {
   writeRequestCancelled,
   writeRequestDecided,
@@ -138,6 +143,22 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
       return row?.overlap ?? false;
     },
 
+    async findWorkConflict(userId, dates) {
+      if (dates.length === 0) return null;
+      const [row] = await sql.query<{ d: string }>(
+        `select w.work_date::text d from work_requests w
+          where w.user_id = $1 and w.status in ('pending', 'approved')
+            and w.work_date = any($2::date[])
+            and not exists (
+              select 1 from work_conflict_exceptions e
+               where e.user_id = w.user_id and e.work_date = w.work_date
+                 and e.disposition = 'keep_both')
+          order by w.work_date limit 1`,
+        [userId, dates],
+      );
+      return row?.d ?? null;
+    },
+
     // TASK-038: live holidays in the range (removed ones no longer count).
     async getHolidayDates(startDate, endDate) {
       const rows = await sql.query<{ d: string }>(
@@ -170,6 +191,26 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
           ],
         );
         if (!row) return null; // no approver: nothing written
+        if (input.enforceFloor) {
+          // TASK-059 (M1): INSERT FIRST, then lock the balance row (lock order: request-level
+          // before balance — see 20261217000000_cto_integrity.sql). A concurrent submission
+          // waits here; once it commits, the next statement's snapshot sees its pending request.
+          const [bal] = await tx.query<{ balance: unknown }>(
+            `select balance from leave_balances
+              where user_id = $1 and leave_type_id = $2 for update`,
+            [input.userId, input.leaveTypeId],
+          );
+          const [pending] = await tx.query<{ total: unknown }>(
+            `select coalesce(sum(days), 0) total from leave_requests
+              where user_id = $1 and leave_type_id = $2 and status = 'pending' and not is_deleted`,
+            [input.userId, input.leaveTypeId],
+          );
+          const confirmed = bal ? toNumber(bal.balance) : 0;
+          const committed = toNumber(pending!.total); // includes this request
+          if (confirmed - committed < 0) {
+            throw new InsufficientBalanceError(confirmed - (committed - input.days)); // rolls back
+          }
+        }
         await tx.query(
           // occurred_at is taken from the row server-side (microsecond-exact) —
           // never round-tripped through a JS Date (ms precision). Review TASK-011 #1.
@@ -206,13 +247,41 @@ type DecidedRow = RequestRow & {
  *  (d) decision audit row with occurred_at = now() (= decided_at; transaction time).
  * The unique index audit_log_one_decision_per_request backstops (a).
  */
+/** TASK-059: thrown inside the decide transaction to roll it back when the floor refuses. */
+class InsufficientBalance extends Error {
+  constructor(readonly row: DecidedRow) {
+    super("insufficient non-accruing balance");
+  }
+}
+
 export function createPostgresDecideStore(sql: SqlClient): DecideStore {
   return {
-    decideWithAudit({ requestId, actorId, decision, reason }) {
+    async decideWithAudit({ requestId, actorId, decision, reason }) {
       const status = decision === "approve" ? "approved" : "rejected";
-      return sql.transaction(async (tx) => {
-        const [row] = await tx.query<DecidedRow>(
-          `update leave_requests r
+      try {
+        return await decideInTransaction();
+      } catch (e) {
+        if (!(e instanceof InsufficientBalance)) throw e;
+        // Rolled back: the request is still pending. Report what IS available (no pending
+        // subtraction — this is the confirmed balance the approval would have drawn on).
+        const [bal] = await sql.query<{ balance: unknown }>(
+          `select balance from leave_balances where user_id = $1 and leave_type_id = $2`,
+          [e.row.user_id, e.row.leave_type_id],
+        );
+        return {
+          ok: false,
+          reason: "insufficient_balance",
+          employeeName: e.row.employee_name,
+          leaveTypeName: e.row.type_name,
+          available: bal ? toNumber(bal.balance) : 0,
+          requested: e.row.days,
+        } as const;
+      }
+
+      function decideInTransaction() {
+        return sql.transaction(async (tx) => {
+          const [row] = await tx.query<DecidedRow>(
+            `update leave_requests r
               set status = ($3::text)::public.request_status, decided_by = $2, decided_at = now(),
                   decision_reason = $4::text
              from users u, leave_types t, users m
@@ -224,36 +293,59 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
                      r.is_deleted, r.created_at, r.days, r.day_count_rule,
                      t.name type_name, t.tracks_balance, t.max_backdate_days, t.accrues,
                      u.name employee_name, u.email employee_email, m.name manager_name`,
-          [requestId, actorId, status, reason ?? null],
-        );
+            [requestId, actorId, status, reason ?? null],
+          );
 
-        if (!row) {
-          const [found] = await tx.query<{
-            status: string;
-            is_deleted: boolean;
-            user_id: string;
-            eligible: boolean;
-          }>(
-            `select r.status::text, r.is_deleted, r.user_id, public.can_decide($2, r.user_id) eligible
+          if (!row) {
+            const [found] = await tx.query<{
+              status: string;
+              is_deleted: boolean;
+              user_id: string;
+              eligible: boolean;
+            }>(
+              `select r.status::text, r.is_deleted, r.user_id, public.can_decide($2, r.user_id) eligible
                from leave_requests r
               where r.id = $1`,
-            [requestId, actorId],
-          );
-          if (!found || found.is_deleted) return { ok: false, reason: "not_found" } as const;
-          if (found.user_id === actorId) return { ok: false, reason: "own_request" } as const;
-          // Not-eligible wins over already-decided: never reveal another team's state.
-          if (!found.eligible) return { ok: false, reason: "not_report" } as const;
-          return { ok: false, reason: "already_decided" } as const;
-        }
+              [requestId, actorId],
+            );
+            if (!found || found.is_deleted) return { ok: false, reason: "not_found" } as const;
+            if (found.user_id === actorId) return { ok: false, reason: "own_request" } as const;
+            // Not-eligible wins over already-decided: never reveal another team's state.
+            if (!found.eligible) return { ok: false, reason: "not_report" } as const;
+            return { ok: false, reason: "already_decided" } as const;
+          }
 
-        // TASK-038: the count stored at submission — never recounted at decision time.
-        const days = row.days;
-        let balanceAfter: number | null = null;
-        if (decision === "approve" && row.tracks_balance) {
-          // TASK-029: the decrement and its ledger row in ONE statement — the ledger's
-          // balance_after is exactly the balance this upsert produced.
-          const [bal] = await tx.query<{ balance: unknown }>(
-            `with upserted as (
+          // TASK-038: the count stored at submission — never recounted at decision time.
+          const days = row.days;
+          let balanceAfter: number | null = null;
+          if (decision === "approve" && row.tracks_balance && !row.accrues) {
+            // TASK-059 (M1): a non-accruing balance (CTO) has a FLOOR — decrement only if it covers
+            // the days, in the same statement (the UPDATE row-locks the balance: no check-then-write
+            // race), with its ledger row (TASK-029). A plain UPDATE, not an upsert: an upsert's
+            // proposed insert row (0 − days) would trip the floor trigger before the conflict is
+            // seen, and no balance row means 0 available anyway.
+            const [bal] = await tx.query<{ balance: unknown }>(
+              `with updated as (
+               update leave_balances set balance = balance - $3::numeric, updated_at = now()
+                where user_id = $1 and leave_type_id = $2 and balance >= $3::numeric
+               returning user_id, leave_type_id, balance
+             )
+             insert into balance_ledger
+               (user_id, leave_type_id, delta, balance_after, source, source_key, leave_request_id, actor_id)
+             select user_id, leave_type_id, 0 - $3::numeric, balance, 'approval',
+                    'approval:' || $4::text, $4::uuid, $5::uuid
+               from updated
+             returning balance_after balance`,
+              [row.user_id, row.leave_type_id, days, row.id, actorId],
+            );
+            // Not covered: undo the status update (the whole transaction) and report.
+            if (!bal) throw new InsufficientBalance(row);
+            balanceAfter = toNumber(bal.balance);
+          } else if (decision === "approve" && row.tracks_balance) {
+            // TASK-029: the decrement and its ledger row in ONE statement — the ledger's
+            // balance_after is exactly the balance this upsert produced.
+            const [bal] = await tx.query<{ balance: unknown }>(
+              `with upserted as (
                insert into leave_balances (user_id, leave_type_id, balance, updated_at)
                values ($1, $2, 0 - $3::numeric, now())
                on conflict (user_id, leave_type_id)
@@ -266,35 +358,36 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
                     'approval:' || $4::text, $4::uuid, $5::uuid
                from upserted
              returning balance_after balance`,
-            [row.user_id, row.leave_type_id, days, row.id, actorId],
-          );
-          balanceAfter = bal ? toNumber(bal.balance) : null;
-        }
+              [row.user_id, row.leave_type_id, days, row.id, actorId],
+            );
+            balanceAfter = bal ? toNumber(bal.balance) : null;
+          }
 
-        await tx.query(
-          `insert into audit_log (leave_request_id, actor_id, action, occurred_at)
+          await tx.query(
+            `insert into audit_log (leave_request_id, actor_id, action, occurred_at)
            values ($1, $2, ($3::text)::public.audit_action, now())`,
-          [row.id, actorId, status],
-        );
-        // TASK-030: the requester's notification + outbox row, in this same transaction.
-        await writeRequestDecided(tx, row.id);
+            [row.id, actorId, status],
+          );
+          // TASK-030: the requester's notification + outbox row, in this same transaction.
+          await writeRequestDecided(tx, row.id);
 
-        return {
-          ok: true,
-          request: toLeaveRequest(row),
-          leaveType: {
-            id: row.leave_type_id,
-            name: row.type_name,
-            tracksBalance: row.tracks_balance,
-            maxBackdateDays: row.max_backdate_days,
-            accrues: row.accrues,
-          },
-          employee: { id: row.user_id, name: row.employee_name, email: row.employee_email },
-          decidedBy: { id: actorId, name: row.manager_name },
-          days,
-          balanceAfter,
-        } as const;
-      });
+          return {
+            ok: true,
+            request: toLeaveRequest(row),
+            leaveType: {
+              id: row.leave_type_id,
+              name: row.type_name,
+              tracksBalance: row.tracks_balance,
+              maxBackdateDays: row.max_backdate_days,
+              accrues: row.accrues,
+            },
+            employee: { id: row.user_id, name: row.employee_name, email: row.employee_email },
+            decidedBy: { id: actorId, name: row.manager_name },
+            days,
+            balanceAfter,
+          } as const;
+        });
+      }
     },
   };
 }

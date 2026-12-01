@@ -153,6 +153,10 @@ describe("structure: every test file that creates databases is reviewed and clos
     "tests/holidays/service.test.ts", // TASK-038
     "tests/work-requests/work-requests.test.ts", // TASK-038 Phase B
     "tests/policies/rates.test.ts", // TASK-039
+    "tests/leave-types/cto-integrity.test.ts", // TASK-059
+    "tests/db/cto-integrity-migration.test.ts", // TASK-059
+    "tests/work-requests/conflict-exceptions.test.ts", // TASK-060
+    "tests/calendar/charged-dates.test.ts", // TASK-060
     "tests/resolutions/propose.test.ts",
     "tests/resolutions/expire.test.ts",
     "tests/resolutions/respond.test.ts",

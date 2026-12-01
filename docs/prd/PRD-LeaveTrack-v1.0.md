@@ -121,13 +121,20 @@ Architecture: `docs/arch-docs/ARCH-LeaveTrack-v1.0.md` (Revision v1.1) and ADR-L
   existed before this rule keep their calendar-day counts. A request with no working day is
   refused. The 90-day maximum stays calendar-based. _Pending (P-A1):_ the official holiday list
   is HR's to enter each year; the holidays in development data are samples only.
-- **R-12 Leave and work-request conflicts (agreed; TASK-060 — not yet built).** A date cannot be
-  both on leave and claimed as holiday / rest-day work. A pending or approved leave request blocks
-  a work request for an overlapping date, and a pending or approved work request blocks a leave
-  request over that date; rejected, cancelled or withdrawn requests block nothing. The rule applies
-  whichever is submitted first. Excluding a holiday from the leave-day count does not make that
-  date eligible for work compensation. HR may resolve an exceptional conflict with an explicit
-  override that requires a reason and is recorded in the audit history.
+- **R-12 Leave and work-request conflicts (TASK-060, built — ADR-LeaveTrack-E010).** A date cannot
+  be both **charged** as leave and claimed as holiday / rest-day work. A pending or approved leave
+  request blocks a work request on a date it charged, and a pending or approved work request blocks
+  a leave request that would charge that date; rejected, cancelled or withdrawn requests block
+  nothing. The rule applies whichever is submitted first. "Charged" means the days the leave
+  counted (decision D1: business days as of its submission — a holiday added later is charged;
+  calendar-rule leave from before TASK-038 charges every date).
+  - _Known limitation (accepted):_ work requests are only for weekends and holidays, which
+    business-day leave never charges, so a weekend / holiday work request inside such a leave is
+    **not blocked**. Its approver sees a non-blocking warning ("Leave overlap") instead.
+  - HR may let both records stand with an **exception** (`keep_both`, either submission order) and
+    records a **disposition** for each existing conflict (`keep_both`, or `follow_up` = resolved
+    outside LeaveTrack). A reason is always required; records are permanent; the employee and
+    their manager are notified; no request is ever changed or cancelled by it.
 
 ### User Stories (EPIC 2)
 
@@ -215,10 +222,15 @@ or cash compensation, so that the extra work is recognised.
   mark it processed; the app never calculates pay.
 - AC5: No one decides their own request; a rejection needs a reason; every step is kept in the
   request's history.
+- AC6 _(TASK-059)_: A CTO balance can never go below zero — not by a request, not by two at
+  once, and not by any approver, HR Admins included. Approving CTO leave beyond the balance is
+  refused and the request stays pending (the approver can reject it, or the employee can withdraw
+  it and ask for fewer days). Every CTO credit is verified against its approved work request.
 - _Production restriction:_ no hours-per-CTO-day value ships with the app; CTO approvals are
   refused until HR sets and confirms it (D-1 — 8 hours is only a recommendation). _Pending
   HR/payroll confirmation (B48):_ D-2 one rate for every day type, D-3 60 days back, D-4 one live
-  request per date, D-5 no CTO expiry, D-6 CTO excluded from resolutions and blocked below zero,
+  request per date, D-5 no CTO expiry, D-6 CTO excluded from resolutions (its below-zero part is
+  **decided**: never below zero, no override — AC6),
   D-7 everyone eligible for both options, D-8 HR Admin processes cash, D-9 Saturday/Sunday rest
   days with a combined classification. These are implemented defaults, not approved policy.
 

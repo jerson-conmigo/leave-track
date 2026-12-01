@@ -138,6 +138,11 @@ export type LedgerEntry = {
   /** Unique: the same change can never be recorded twice (e.g. approval:<request id>). */
   sourceKey: string;
   leaveRequestId: string | null;
+  /**
+   * TASK-059 (M2): the work request a `compensation` (CTO credit) row belongs to — derived from
+   * `sourceKey` ('compensation:<id>'), as the database's generated column; null otherwise.
+   */
+  workRequestId: string | null;
   /** Null = the system (accrual, opening). */
   actorId: string | null;
   occurredAt: string;

@@ -45,7 +45,7 @@ export type PayrollRecord = {
 };
 
 export type WorkRequestEventAction =
-  "submitted" | "approved" | "rejected" | "cancelled" | "payroll_processed";
+  "submitted" | "approved" | "rejected" | "cancelled" | "payroll_processed" | "conflict_exception"; // TASK-060
 export type WorkRequestEvent = {
   id: string;
   workRequestId: string;
@@ -60,6 +60,19 @@ export type WorkRequestEvent = {
 export type WorkRequestView = WorkRequest & {
   employeeName: string;
   decidedByName: string | null;
+  /**
+   * TASK-060 — the employee's live (pending / approved) leave whose CALENDAR range covers the work
+   * date, for the approver's non-blocking warning. Set even when the date isn't charged (a weekend
+   * or holiday inside business-day leave — the known limitation the warning exists for).
+   */
+  coveringLeave: {
+    leaveType: string;
+    startDate: string;
+    endDate: string;
+    status: "pending" | "approved";
+  } | null;
+  /** TASK-060 — HR recorded a keep_both exception for this employee and date. */
+  hasException: boolean;
   payroll: {
     id: string;
     status: PayrollStatus;
@@ -72,4 +85,39 @@ export type WorkRequestEventView = WorkRequestEvent & { actorName: string | null
 export type PayrollRecordView = PayrollRecord & {
   employeeName: string;
   processedByName: string | null;
+};
+
+/**
+ * TASK-060 — an HR record about a leave / work-request conflict on one employee's date
+ * (append-only). `keep_both`: both records may stand (an exception — either submission order);
+ * `follow_up`: an EXISTING conflict HR resolves outside the app. Neither changes any request.
+ */
+export const CONFLICT_DISPOSITIONS = ["keep_both", "follow_up"] as const;
+export type ConflictDisposition = (typeof CONFLICT_DISPOSITIONS)[number];
+export type ConflictOrigin = "new_conflict" | "existing_conflict";
+export type WorkConflictException = {
+  id: string;
+  userId: string;
+  workDate: string;
+  disposition: ConflictDisposition;
+  origin: ConflictOrigin;
+  reason: string;
+  leaveRequestId: string | null;
+  workRequestId: string | null;
+  createdBy: string;
+  createdAt: string;
+};
+
+/** An existing conflict waiting for HR: a live work request on a date a live leave charged. */
+export type OpenConflict = {
+  userId: string;
+  employeeName: string;
+  workDate: string;
+  workRequestId: string;
+  workStatus: WorkRequestStatus;
+  leaveRequestId: string;
+  leaveType: string;
+  leaveStartDate: string;
+  leaveEndDate: string;
+  leaveStatus: "pending" | "approved";
 };

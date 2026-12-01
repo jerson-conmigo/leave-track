@@ -2,7 +2,7 @@
   "name": "leave-track",
   "version": "0.1.0",
   "private": true,
-  "description": "LeaveTrack \u2014 self-service leave requests, scoped manager approvals, and an auditable HR record.",
+  "description": "LeaveTrack — self-service leave requests, scoped manager approvals, and an auditable HR record.",
   "engines": {
     "node": ">=24"
   },
@@ -48,6 +48,7 @@
     "postgres": "4.1.1",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
+    "react-day-picker": "10.0.2",
     "react-dom": "19.3.1",
     "react-hook-form": "7.92.0",
     "react-idle-timer": "5.7.3",

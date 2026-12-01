@@ -2,6 +2,7 @@ import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import { classifyWorkDate } from "@/lib/calendar/classify";
 import { daysBefore, todayUtc } from "@/lib/data/dates";
+import { formatDateRange } from "@/lib/format";
 import { logger } from "@/lib/logger";
 import type { WorkRequestStore } from "@/lib/work-requests/store";
 import type { PayrollRecord, WorkRequest } from "@/lib/work-requests/types";
@@ -46,6 +47,15 @@ export async function submitWorkRequest(
     throw new AppError(
       "VALIDATION_ERROR",
       "That date is an ordinary working day. Work requests are for weekends, rest days and holidays.",
+    );
+  }
+  // TASK-060 (PRD R-12): not on a day your leave charges (business days as of its submission).
+  // Business-day counting does NOT make a leave day eligible for work compensation.
+  const leave = await store.findChargingLeave(session.userId, input.workDate);
+  if (leave) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `You're on ${leave.status} ${leave.leaveType} leave that day (${formatDateRange(leave.startDate, leave.endDate)}). A day can't be both leave and claimed work — if you were called in, ask HR to record an exception.`,
     );
   }
   const request = await store.insertWithAudit({

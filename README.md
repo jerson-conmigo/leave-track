@@ -299,7 +299,11 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
   A decided or withdrawn request can never change again — the database refuses it.
 - **CTO:** approved hours ÷ `cto_hours_per_day` (an HR setting) are added once to a separate
   **CTO** balance, used through a normal leave request; CTO can't go below zero, never accrues and
-  isn't part of negative-balance resolutions. **No value ships with the app:** until an HR Admin
+  isn't part of negative-balance resolutions. TASK-059 makes "never below zero" hold everywhere:
+  the request form says so, a submission is re-checked under a lock, an approval that would
+  overdraw is refused (409, the request stays pending — no HR override), and the database refuses
+  a negative CTO balance and any CTO credit that doesn't match an approved CTO work request.
+  Before deploying `20261217000000_cto_integrity.sql`, run `supabase/checks/cto_integrity.sql`. **No value ships with the app:** until an HR Admin
   confirms one (recorded with who set it), CTO approvals are refused. Local dev data uses a
   sample of 8. To set it before the TASK-040 settings page exists, see migration
   `20261216000000_work_request_guards.sql`.
@@ -309,6 +313,28 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
 - API: `GET/POST /api/work-requests`, `POST /api/work-requests/{id}/decision`,
   `POST /api/work-requests/{id}/cancel`, `POST /api/payroll-records/{id}/processed`.
   Design: ADR-LeaveTrack-E009.
+
+### Leave and work-request conflicts (TASK-060)
+
+- A day your leave **charges** (a counted leave day) can't also be claimed as holiday / rest day
+  work, and new leave can't charge a day you've claimed — while either request is pending or
+  approved. Withdrawn, cancelled or rejected requests free the date.
+- **Known limitation:** weekends and holidays inside a leave aren't charged, so working one of them
+  isn't blocked; the approver sees a "Leave overlap" warning on the request instead.
+- **HR Admins** (Holiday work page): a queue of existing conflicts to record a disposition for
+  (keep both, or follow up outside LeaveTrack), and **Record an exception** to let both stand —
+  always with a reason, kept permanently; the employee and their manager are notified. Nothing
+  changes the requests themselves.
+- The leave form has a calendar next to the date fields: grey days (weekends and holidays) can be
+  part of your range but aren't counted. TASK-061: each holiday is named with its type (on the day
+  itself for screen readers, and in a "Holidays in your range" list), and the form shows the
+  balance this request would leave ("Balance after this request", flagged when below zero; none
+  for Unpaid). `GET /api/holidays` returns HR's full list only to HR Admins — everyone else gets
+  live holidays as `{ id, date, name, kind }`.
+- API (HR): `GET /api/work-requests/conflicts`, `POST /api/work-requests/conflict-exceptions`.
+  Before deploying `20261218000000_leave_work_conflicts.sql`, run
+  `supabase/checks/leave_work_conflicts.sql` (read-only) to see any existing conflicts.
+  Design: ADR-LeaveTrack-E010.
 
 ### Approvals (TASK-026)
 

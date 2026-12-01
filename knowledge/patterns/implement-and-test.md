@@ -372,3 +372,11 @@ the shifted suite is fully green. Also: PL/pgSQL variables can collide with SQL 
   skip auth. Route tests mock the domain module and assert it is never called on 401.
 - What PGlite can't test (a second connection's lock, `SKIP LOCKED`), pin structurally (the SQL
   text in the store) and log the real-Postgres test as backlog — don't claim it as proven.
+
+## e2e: switching users must unload the old pages first (found in TASK-061)
+
+`signInAs` swaps the session cookie in the browser context. A page still open for the previous
+user runs the idle guard: a heartbeat sent between "clear cookies" and "add cookie" gets a 401 and
+signs out — deleting the NEW cookie, so the test lands on "/login?reason=expired" at random (about
+1 run in 15). `signInAs` now navigates every open page to `about:blank` before swapping. Any helper
+that changes the session underneath live pages needs the same.

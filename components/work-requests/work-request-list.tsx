@@ -1,6 +1,6 @@
 "use client";
 
-import { BriefcaseBusiness, CircleAlert, History, Loader2 } from "lucide-react";
+import { BriefcaseBusiness, CircleAlert, History, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -24,7 +24,13 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { WORK_CLASSIFICATION_LABEL } from "@/lib/calendar/classify";
-import { formatDate, formatDateTime, formatDayNumber, formatDays } from "@/lib/format";
+import {
+  formatDate,
+  formatDateRange,
+  formatDateTime,
+  formatDayNumber,
+  formatDays,
+} from "@/lib/format";
 import {
   WORK_COMPENSATION_LABEL,
   type WorkRequestEventView,
@@ -44,12 +50,38 @@ function outcomeText(w: WorkRequestView): string | null {
     : "Awaiting payroll processing";
 }
 
+/**
+ * TASK-060 (PRD R-12) — for approvers and HR: the employee has live leave whose calendar range
+ * covers this work date. NON-BLOCKING: conflicts are matched on charged (business) days only, so
+ * a weekend / holiday inside a leave is allowed — this tells the approver anyway.
+ */
+function LeaveCoverWarning({ w }: { w: WorkRequestView }) {
+  const c = w.coveringLeave;
+  if (!c) return null;
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-md border border-status-pending-foreground/30 bg-status-pending px-3 py-2 text-xs text-status-pending-foreground"
+    >
+      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <span>
+        <span className="font-medium">Leave overlap: </span>
+        {w.employeeName} has {c.status} {c.leaveType} leave (
+        {formatDateRange(c.startDate, c.endDate)}) covering this date. It isn&apos;t blocked because
+        weekends and holidays aren&apos;t charged as leave.
+        {w.hasException ? " HR has recorded an exception for this date." : ""}
+      </span>
+    </p>
+  );
+}
+
 const EVENT_LABEL: Record<WorkRequestEventView["action"], string> = {
   submitted: "Submitted",
   approved: "Approved",
   rejected: "Rejected",
   cancelled: "Withdrawn",
   payroll_processed: "Payroll processed",
+  conflict_exception: "Leave conflict: HR exception recorded", // TASK-060
 };
 
 /**
@@ -173,6 +205,7 @@ export function WorkRequestList({ requests, mode }: { requests: WorkRequestView[
             {w.decisionReason ? (
               <p className="text-sm text-muted-foreground">Reason: {w.decisionReason}</p>
             ) : null}
+            {mode !== "mine" ? <LeaveCoverWarning w={w} /> : null}
             {actions(w)}
           </li>
         ))}
@@ -199,6 +232,11 @@ export function WorkRequestList({ requests, mode }: { requests: WorkRequestView[
                 <td className="p-3">
                   {formatDate(w.workDate)}
                   <p className="text-xs text-muted-foreground">{hoursText(w.hours)}</p>
+                  {mode !== "mine" && w.coveringLeave ? (
+                    <div className="mt-2 max-w-xs">
+                      <LeaveCoverWarning w={w} />
+                    </div>
+                  ) : null}
                 </td>
                 <td className="p-3">
                   {WORK_CLASSIFICATION_LABEL[w.classification]}

@@ -12,6 +12,7 @@ import {
   decideWorkRequest,
   getWorkRequestDeps,
   processPayrollRecord,
+  recordConflictException,
   submitWorkRequest,
 } from "@/lib/work-requests";
 import type { WorkRequestEventView } from "@/lib/work-requests/types";
@@ -56,6 +57,12 @@ export async function cancelWorkRequestAction(id: string): Promise<ActionResult>
 }
 export async function processPayrollAction(id: string, input: unknown): Promise<ActionResult> {
   return run("process payroll", (s) => processPayrollRecord(s, id, input, getWorkRequestDeps()));
+}
+/** TASK-060 — form transport for POST /api/work-requests/conflict-exceptions. */
+export async function recordConflictExceptionAction(input: unknown): Promise<ActionResult> {
+  return run("record conflict exception", (s) =>
+    recordConflictException(s, input, getWorkRequestDeps()),
+  );
 }
 
 /**

@@ -66,6 +66,7 @@ async function postgres(): Promise<Backend> {
           source: LedgerEntry["source"];
           source_key: string;
           leave_request_id: string | null;
+          work_request_id: string | null;
           actor_id: string | null;
         }>(`select * from balance_ledger order by occurred_at, source_key`)
       ).rows;
@@ -77,6 +78,7 @@ async function postgres(): Promise<Backend> {
         source: r.source,
         sourceKey: r.source_key,
         leaveRequestId: r.leave_request_id,
+        workRequestId: r.work_request_id, // TASK-059 (M2)
         actorId: r.actor_id,
       }));
     },

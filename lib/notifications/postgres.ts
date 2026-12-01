@@ -217,3 +217,39 @@ export async function writeWorkRequestDecided(tx: SqlClient, id: string): Promis
   );
   return rows.length;
 }
+
+/**
+ * TASK-060 — HR recorded a leave / work-request conflict exception or disposition → the employee
+ * and their manager (never the HR Admin who recorded it; no manager → the employee only).
+ */
+export async function writeConflictException(tx: SqlClient, id: string): Promise<number> {
+  const rows = await tx.query<{ id: string }>(
+    `with r as (
+       select e.user_id recipient, e.id from work_conflict_exceptions e where e.id = $1
+       union
+       select u.manager_id, e.id from work_conflict_exceptions e
+         join users u on u.id = e.user_id
+        where e.id = $1 and u.manager_id is not null and u.manager_id <> e.created_by
+     ),
+     n as (
+       insert into notifications (recipient_id, type, payload)
+       select r.recipient, 'work_request.conflict_exception',
+              jsonb_build_object(
+                'exceptionId', e.id, 'employeeId', e.user_id, 'employeeName', u.name,
+                'workDate', e.work_date::text, 'disposition', e.disposition,
+                'reason', e.reason, 'recordedByName', c.name)
+         from r
+         join work_conflict_exceptions e on e.id = r.id
+         join users u on u.id = e.user_id
+         join users c on c.id = e.created_by
+       returning id, recipient_id, payload
+     )
+     insert into notification_outbox (notification_id, recipient_id, idempotency_key, payload)
+     select id, recipient_id,
+            'work_request.conflict_exception:' || $1::text || ':' || recipient_id, payload
+       from n
+     returning id`,
+    [id],
+  );
+  return rows.length;
+}

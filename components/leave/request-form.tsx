@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, Loader2, TriangleAlert } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { DateRangeField } from "@/components/leave/date-range-field";
 import { LEAVE_TYPE_META } from "@/components/leave/leave-type-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { mockSubmit } from "@/lib/data/mock/actions";
 import type { ActionResult, BalanceSummary, LeaveType } from "@/lib/data/types";
 import { businessDays } from "@/lib/calendar/business-days";
-import { formatDays } from "@/lib/format";
+import type { CalendarHoliday } from "@/lib/calendar/day-kind";
+import { formatDayNumber, formatDays } from "@/lib/format";
 import {
   LeaveRequestSchema,
   MAX_REQUEST_DAYS,
@@ -49,7 +51,8 @@ type RequestFormProps = {
    * TASK-038: LIVE holiday dates (YYYY-MM-DD) — the preview counts business days with the SAME
    * rule as the server (lib/calendar/business-days.ts). The server's count is what is stored.
    */
-  holidays?: readonly string[];
+  /** TASK-061: LIVE holidays with name and type (the calendar shows them; no HR metadata). */
+  holidays?: readonly CalendarHoliday[];
 };
 
 const EMPTY: LeaveRequestInput = { leaveTypeId: "", startDate: "", endDate: "", reason: "" };
@@ -73,13 +76,15 @@ export function RequestForm({
 
   const balance = balances.find((b) => b.leaveType.id === leaveTypeId);
   const rangeValid = !!startDate && !!endDate && endDate >= startDate;
-  const days = rangeValid ? businessDays(startDate, endDate, holidays) : 0;
+  const holidayDates = holidays.map((h) => h.date);
+  const days = rangeValid ? businessDays(startDate, endDate, holidayDates) : 0;
   // TASK-027: date-picker hints only (the form is noValidate; the server decides). Earliest start =
   // today minus the selected type's allowance; latest end = start + 89 days (90 inclusive).
   const selectedType = leaveTypes.find((t) => t.id === leaveTypeId);
   const earliestStart = shiftLocalDate(localToday(), -(selectedType?.maxBackdateDays ?? 0));
   const latestEnd = startDate ? shiftLocalDate(startDate, MAX_REQUEST_DAYS - 1) : undefined;
   // Untracked types (Unpaid) are never balance-checked (US-08 AC2).
+  const afterRequest = balance?.available != null && days > 0 ? balance.available - days : null;
   const overBy =
     balance?.available != null && days > balance.available ? days - balance.available : 0;
 
@@ -184,17 +189,56 @@ export function RequestForm({
           />
         </div>
 
+        {/* TASK-060: the same range on a calendar — weekends / holidays muted, still selectable. */}
+        <DateRangeField
+          startDate={startDate}
+          endDate={endDate}
+          holidays={holidays}
+          minDate={earliestStart}
+          disabled={isSubmitting}
+          onChange={(start, end) => {
+            form.setValue("startDate", start, { shouldValidate: true, shouldTouch: true });
+            form.setValue("endDate", end, { shouldValidate: true, shouldTouch: true });
+          }}
+        />
+
         {days > 0 ? (
-          <p className="-mt-2 text-sm text-muted-foreground" aria-live="polite">
-            {formatDays(days)} requested (working days — weekends and holidays aren&apos;t counted)
-          </p>
+          <div className="-mt-2 text-sm" aria-live="polite">
+            <p className="text-muted-foreground">
+              {formatDays(days)} requested (working days — weekends and holidays aren&apos;t
+              counted)
+            </p>
+            {/* TASK-061 (AC4): a preview of the balance this request would leave — `available`
+                already subtracts pending requests; untracked types (Unpaid) have none. A
+                non-accruing type (CTO) can't go below zero: its alert below says so instead. */}
+            {afterRequest !== null && (afterRequest >= 0 || balance?.leaveType.accrues) ? (
+              <p>
+                Balance after this request:{" "}
+                <span className="font-medium">
+                  {formatDayNumber(afterRequest)} {Math.abs(afterRequest) === 1 ? "day" : "days"}
+                </span>{" "}
+                of {balance!.leaveType.name}
+                {afterRequest < 0 ? " (below zero — HR will review it)" : ""}
+              </p>
+            ) : null}
+          </div>
         ) : rangeValid ? (
           <p className="-mt-2 text-sm font-medium text-destructive" aria-live="polite">
             These dates have no working days (only weekends or holidays).
           </p>
         ) : null}
 
-        {overBy > 0 && balance ? (
+        {overBy > 0 && balance && !balance.leaveType.accrues ? (
+          // TASK-059 (AC7): a non-accruing balance (CTO) has no override — the server refuses it.
+          <Alert variant="destructive" role="status">
+            <CircleAlert aria-hidden />
+            <AlertTitle>Not enough {balance.leaveType.name}</AlertTitle>
+            <AlertDescription>
+              You have {formatDays(Math.max(balance.available ?? 0, 0))} of {balance.leaveType.name}{" "}
+              available. {balance.leaveType.name} can&apos;t go below zero — choose fewer days.
+            </AlertDescription>
+          </Alert>
+        ) : overBy > 0 && balance ? (
           <Alert
             className="border-status-pending-foreground/30 bg-status-pending text-status-pending-foreground"
             role="status"

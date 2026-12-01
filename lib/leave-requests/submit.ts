@@ -3,12 +3,16 @@ import type { Session } from "@/lib/auth/session";
 import type { SubmitLeaveRequestResult, SubmitWarning } from "@/lib/data/types";
 import { daysBefore, todayUtc } from "@/lib/data/dates";
 import { toRequestView } from "@/lib/data/views";
-import { businessDays } from "@/lib/calendar/business-days";
+import { businessDates, businessDays } from "@/lib/calendar/business-days";
 import { formatDays } from "@/lib/format";
 import type { Notifier } from "@/lib/leave-requests/notifier";
-import type { SubmitStore } from "@/lib/leave-requests/store";
+import { InsufficientBalanceError, type SubmitStore } from "@/lib/leave-requests/store";
 import { logger } from "@/lib/logger";
-import { LeaveRequestSchema, OVERLAP_MESSAGE } from "@/lib/validation/leave-request";
+import {
+  LeaveRequestSchema,
+  OVERLAP_MESSAGE,
+  WORK_CONFLICT_MESSAGE,
+} from "@/lib/validation/leave-request";
 
 export type SubmitDeps = {
   store: SubmitStore;
@@ -68,17 +72,27 @@ export async function submitLeaveRequest(
   }
 
   // TASK-038 (D9): business days (Mon–Fri minus live holidays) — computed ONCE here and stored.
-  const days = businessDays(
-    input.startDate,
-    input.endDate,
-    await store.getHolidayDates(input.startDate, input.endDate),
-  );
+  const holidayDates = await store.getHolidayDates(input.startDate, input.endDate);
+  const days = businessDays(input.startDate, input.endDate, holidayDates);
   if (days === 0) {
     throw new AppError(
       "VALIDATION_ERROR",
       "These dates have no working days (only weekends or holidays). Choose dates that include a working day.",
     );
   }
+  // TASK-060 (PRD R-12): no day this leave CHARGES may be claimed as live holiday / rest day work
+  // (unless HR recorded a keep_both exception). The database trigger is the race-proof backstop.
+  const charged = businessDates(input.startDate, input.endDate, holidayDates);
+  if (await store.findWorkConflict(session.userId, charged)) {
+    throw new AppError("VALIDATION_ERROR", WORK_CONFLICT_MESSAGE);
+  }
+  // TASK-038 (D-6) / TASK-059: the one message for a non-accruing overdraw — from the pre-check
+  // below and from the store's in-transaction re-check.
+  const floorError = (available: number) =>
+    new AppError(
+      "VALIDATION_ERROR",
+      `You're requesting ${formatDays(days)} but have ${formatDays(Math.max(available, 0))} of ${leaveType.name} available. ${leaveType.name} can't go below zero.`,
+    );
   const warnings: SubmitWarning[] = [];
   if (leaveType.tracksBalance) {
     const { confirmed, pending } = await store.getBalanceContext(session.userId, leaveType.id);
@@ -86,12 +100,7 @@ export async function submitLeaveRequest(
     // TASK-038 (D-6): a non-accruing balance (CTO) only holds credits already earned by approved
     // holiday / rest day work, so it can't be overdrawn — blocked, not warned. Keyed on the
     // attribute, never the name.
-    if (!leaveType.accrues && days > available) {
-      throw new AppError(
-        "VALIDATION_ERROR",
-        `You're requesting ${formatDays(days)} but have ${formatDays(Math.max(available, 0))} of ${leaveType.name} available. ${leaveType.name} can't go below zero.`,
-      );
-    }
+    if (!leaveType.accrues && days > available) throw floorError(available);
     if (days > available) {
       warnings.push({
         code: "EXCEEDS_BALANCE",
@@ -102,15 +111,23 @@ export async function submitLeaveRequest(
     }
   }
 
-  const request = await store.insertRequestWithAudit({
-    userId: session.userId, // never from the request body
-    leaveTypeId: leaveType.id,
-    startDate: input.startDate,
-    endDate: input.endDate,
-    reason: input.reason,
-    days,
-    dayCountRule: "business",
-  });
+  let request: Awaited<ReturnType<SubmitStore["insertRequestWithAudit"]>>;
+  try {
+    request = await store.insertRequestWithAudit({
+      userId: session.userId, // never from the request body
+      leaveTypeId: leaveType.id,
+      startDate: input.startDate,
+      endDate: input.endDate,
+      reason: input.reason,
+      days,
+      dayCountRule: "business",
+      // TASK-059 (M1): the atomic re-check — a concurrent submission can't spend the same days.
+      enforceFloor: leaveType.tracksBalance && !leaveType.accrues,
+    });
+  } catch (e) {
+    if (e instanceof InsufficientBalanceError) throw floorError(e.available);
+    throw e;
+  }
   // The approver vanished between the check and the insert (org-chart change): nothing written.
   if (!request) throw new AppError("CONFLICT", NO_APPROVER_MESSAGE);
 

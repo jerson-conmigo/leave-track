@@ -1,6 +1,12 @@
 import type { WorkClassification } from "@/lib/calendar/classify";
 import type { HolidayKind } from "@/lib/data/types";
-import type { PayrollRecord, WorkCompensation, WorkRequest } from "@/lib/work-requests/types";
+import type {
+  OpenConflict,
+  PayrollRecord,
+  WorkCompensation,
+  WorkConflictException,
+  WorkRequest,
+} from "@/lib/work-requests/types";
 
 export type NewWorkRequest = {
   userId: string; // from the session, never the body
@@ -36,11 +42,25 @@ export type ProcessOutcome =
  *  - process: payroll record approved → processed (HR, never their own) + event.
  * The memory store mirrors every rule and raises the same SQLSTATE + constraint names.
  */
+/** TASK-060: the leave that blocks a work date, as the employee is told about it. */
+export type ChargingLeave = {
+  leaveType: string;
+  startDate: string;
+  endDate: string;
+  status: "pending" | "approved";
+};
+
 export interface WorkRequestStore {
   /** The LIVE holiday on `date` (Phase A calendar), or null. */
   getHolidayOn(date: string): Promise<{ id: string; name: string; kind: HolidayKind } | null>;
   /** cto_hours_per_day (D-1); null when not configured → CTO approval is refused. */
   getCtoHoursPerDay(): Promise<number | null>;
+  /**
+   * TASK-060 (PRD R-12): the employee's live leave that CHARGES `date` (business days as of its
+   * submission), unless HR recorded a keep_both exception for that date — a friendly pre-check;
+   * the trigger work_requests_leave_conflict is the guarantee.
+   */
+  findChargingLeave(userId: string, date: string): Promise<ChargingLeave | null>;
   insertWithAudit(input: NewWorkRequest): Promise<WorkRequest | null>;
   decideWithAudit(input: {
     id: string;
@@ -55,4 +75,16 @@ export interface WorkRequestStore {
     actorId: string;
     payrollReference: string | null;
   }): Promise<ProcessOutcome>;
+  /**
+   * TASK-060 — in ONE transaction: the append-only exception / disposition record, a
+   * `conflict_exception` event on the linked work request (if any), and notifications to the
+   * employee and their manager (never the HR Admin who recorded it). The database (trigger
+   * work_conflict_exceptions_valid + constraints) enforces HR-only, not-own, matching records,
+   * a live record to resolve and one per employee/date/disposition; the memory store mirrors it.
+   */
+  recordConflictException(input: NewConflictException): Promise<WorkConflictException>;
+  /** TASK-060 — existing conflicts with no HR record yet (any disposition), oldest date first. */
+  listOpenConflicts(): Promise<OpenConflict[]>;
 }
+
+export type NewConflictException = Omit<WorkConflictException, "id" | "createdAt">;

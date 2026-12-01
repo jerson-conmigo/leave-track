@@ -3,7 +3,7 @@ import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import type { DecideLeaveRequestResult, DecideWarning } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
-import { formatDayNumber } from "@/lib/format";
+import { formatDayNumber, formatDays } from "@/lib/format";
 import type { Notifier } from "@/lib/leave-requests/notifier";
 import type { DecideStore } from "@/lib/leave-requests/store";
 import { logger } from "@/lib/logger";
@@ -59,6 +59,14 @@ export async function decideLeaveRequest(
     }
     if (outcome.reason === "not_report") {
       throw new AppError("FORBIDDEN", "You can only decide requests that are waiting for you.");
+    }
+    if (outcome.reason === "insufficient_balance") {
+      // TASK-059 (D3): no override for a non-accruing type — the request stays pending.
+      const { employeeName, leaveTypeName, available, requested } = outcome;
+      throw new AppError(
+        "CONFLICT",
+        `${employeeName} has ${formatDays(available)} of ${leaveTypeName} available; this request needs ${formatDays(requested)}. ${leaveTypeName} can't go below zero, so the request stays pending — you can reject it, or ${employeeName} can withdraw it and submit a shorter one.`,
+      );
     }
     throw new AppError("CONFLICT", "This request has already been decided.");
   }

@@ -81,6 +81,7 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
     "leave_request_id",
     "actor_id",
     "occurred_at",
+    "work_request_id", // TASK-059 (M2): generated from source_key for compensation rows
   ],
 };
 
@@ -103,6 +104,12 @@ const EXPECTED_FKS: [string, string, string][] = [
   ["balance_ledger", "leave_type_id", "leave_types"],
   ["balance_ledger", "leave_request_id", "leave_requests"],
   ["balance_ledger", "actor_id", "users"],
+  ["balance_ledger", "work_request_id", "work_requests"], // TASK-059 (M2)
+  // TASK-060: HR exceptions / dispositions for leave ↔ work-request conflicts
+  ["work_conflict_exceptions", "user_id", "users"],
+  ["work_conflict_exceptions", "leave_request_id", "leave_requests"],
+  ["work_conflict_exceptions", "work_request_id", "work_requests"],
+  ["work_conflict_exceptions", "created_by", "users"],
   // TASK-038: the holiday calendar
   ["holidays", "created_by", "users"],
   ["holidays", "removed_by", "users"],
@@ -263,6 +270,7 @@ describe("AC2 — all 6 tables exist with FKs matching the arch doc", () => {
         "work_requests", // TASK-038 Phase B
         "work_request_events", // TASK-038 Phase B
         "payroll_compensation_records", // TASK-038 Phase B
+        "work_conflict_exceptions", // TASK-060
       ].sort(),
     );
   });

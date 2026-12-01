@@ -4,7 +4,10 @@ import {
   NudgeResultSchema,
   PolicyVersionSchema,
   HolidayListSchema,
+  PublicHolidayListSchema,
   PayrollRecordResultSchema,
+  OpenConflictListSchema,
+  WorkConflictExceptionResultSchema,
   WorkRequestDecisionResultSchema,
   WorkRequestListSchema,
   WorkRequestResultSchema,
@@ -44,6 +47,7 @@ import { AddHolidaySchema } from "@/lib/holidays/validation";
 import {
   DecideWorkRequestSchema,
   ProcessPayrollSchema,
+  RecordConflictExceptionSchema,
   SubmitWorkRequestSchema,
 } from "@/lib/work-requests/validation";
 import pkg from "../../package.json";
@@ -83,7 +87,10 @@ const COMPONENTS = {
   WorkRequestDecisionResult: WorkRequestDecisionResultSchema,
   WorkRequestList: WorkRequestListSchema,
   PayrollRecordResult: PayrollRecordResultSchema,
+  WorkConflictExceptionResult: WorkConflictExceptionResultSchema, // TASK-060
+  OpenConflictList: OpenConflictListSchema, // TASK-060
   HolidayList: HolidayListSchema,
+  PublicHolidayList: PublicHolidayListSchema, // TASK-061
   SchedulePolicyResult: SchedulePolicyResultSchema,
   WithdrawPolicyResult: WithdrawPolicyResultSchema,
   SessionTiming: SessionTimingSchema,
@@ -265,8 +272,9 @@ export function buildOpenApiDocument() {
             "an HR Admin's managers and other HR Admins without a manager) — never their own. " +
             "A rejection needs " +
             "a reason (3–500 characters); an approval may include one. Approving beyond the " +
-            "balance succeeds with a `NEGATIVE_BALANCE` warning. Every decision writes an audit " +
-            "record in the same transaction.",
+            "balance succeeds with a `NEGATIVE_BALANCE` warning — except for a non-accruing type " +
+            "(CTO), which can never go below zero: that approval is refused (409) and the request " +
+            "stays pending. Every decision writes an audit record in the same transaction.",
           security: COOKIE,
           parameters: [
             {
@@ -285,7 +293,9 @@ export function buildOpenApiDocument() {
             ...success(200, "Decided.", ref("DecideLeaveRequestResult")),
             ...errors([400, 401, 403, 404, 409, 500], {
               403: "FORBIDDEN — not a manager or HR Admin, your own request, or not waiting for you.",
-              409: "CONFLICT — the request has already been decided.",
+              409:
+                "CONFLICT — the request has already been decided, or approving it would take a " +
+                "non-accruing (CTO) balance below zero (the request stays pending).",
             }),
           },
         },
@@ -352,11 +362,15 @@ export function buildOpenApiDocument() {
           summary: "The holiday calendar",
           description:
             "Every signed-in user. Leave is counted in business days (TASK-038): Monday to " +
-            "Friday, minus the live holidays listed here (one region). Removed holidays are " +
-            "included, marked with `removedAt`.",
+            "Friday, minus the live holidays listed here (one region). HR Admins get every " +
+            "holiday, removed ones included (marked with `removedAt`), with who added or " +
+            "removed it (`HolidayList`); everyone else gets the live holidays as " +
+            "`{ id, date, name, kind }` only (`PublicHolidayList`, TASK-061).",
           security: COOKIE,
           responses: {
-            ...success(200, "The calendar, by date.", ref("HolidayList")),
+            ...success(200, "The calendar, by date — the shape depends on the role.", {
+              oneOf: [ref("HolidayList"), ref("PublicHolidayList")],
+            }),
             ...errors([401, 500]),
           },
         },
@@ -526,6 +540,47 @@ export function buildOpenApiDocument() {
             ...errors([400, 401, 403, 404, 409, 500], {
               403: "FORBIDDEN — not an HR Admin, or your own record.",
               409: "CONFLICT — already processed.",
+            }),
+          },
+        },
+      },
+      "/api/work-requests/conflicts": {
+        get: {
+          tags: ["Work requests"],
+          operationId: "listLeaveWorkConflicts",
+          summary: "Existing leave / work-request conflicts awaiting HR",
+          description:
+            "HR Admins only (TASK-060). A live work request on a date that a live leave request " +
+            "of the same employee CHARGED (business days as of its submission; every date for " +
+            "calendar-rule leave), with no exception or disposition recorded yet.",
+          security: COOKIE,
+          responses: {
+            ...success(200, "The open conflicts.", ref("OpenConflictList")),
+            ...errors([401, 403, 500], { 403: "FORBIDDEN — not an HR Admin." }),
+          },
+        },
+      },
+      "/api/work-requests/conflict-exceptions": {
+        post: {
+          tags: ["Work requests"],
+          operationId: "recordConflictException",
+          summary: "Record how a leave / work-request conflict is handled",
+          description:
+            "HR Admins only, never for their own date (TASK-060). With both `leaveRequestId` and " +
+            "`workRequestId` it is a disposition of an existing conflict (`keep_both` or " +
+            "`follow_up`); otherwise an exception for a new conflict (`keep_both` only — the " +
+            "employee may then submit). A reason is required; the record is append-only, no " +
+            "request is changed, and the employee and their manager are notified.",
+          security: COOKIE,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: input(RecordConflictExceptionSchema) } },
+          },
+          responses: {
+            ...success(201, "Recorded.", ref("WorkConflictExceptionResult")),
+            ...errors([400, 401, 403, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or your own date.",
+              409: "CONFLICT — already recorded for that employee, date and disposition.",
             }),
           },
         },

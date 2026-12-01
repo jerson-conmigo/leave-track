@@ -11,7 +11,15 @@ import {
 import type { LeaveBalance, LedgerEntry } from "@/lib/data/types";
 import type { Notification, OutboxEntry } from "@/lib/notifications/types";
 import type { MockRecovery, MockResolution, MockResolutionEvent } from "@/lib/resolutions/types";
-import type { PayrollRecord, WorkRequest, WorkRequestEvent } from "@/lib/work-requests/types";
+import type {
+  PayrollRecord,
+  WorkConflictException,
+  WorkRequest,
+  WorkRequestEvent,
+} from "@/lib/work-requests/types";
+
+const ledgerError = (code: string, constraint: string) =>
+  Object.assign(new Error(`${constraint} violated`), { code, constraint });
 
 /** TASK-029: one opening ledger row per fixture balance (as the migration and seed backfill). */
 function openingLedger(balances: readonly LeaveBalance[]): LedgerEntry[] {
@@ -24,6 +32,7 @@ function openingLedger(balances: readonly LeaveBalance[]): LedgerEntry[] {
     source: "opening",
     sourceKey: `opening:${b.userId}:${b.leaveTypeId}`,
     leaveRequestId: null,
+    workRequestId: null,
     actorId: null,
     occurredAt: b.updatedAt,
   }));
@@ -42,6 +51,8 @@ function createMockDb() {
     workRequests: [] as WorkRequest[],
     workRequestEvents: [] as WorkRequestEvent[],
     payrollRecords: [] as PayrollRecord[],
+    // TASK-060: HR exceptions / dispositions for leave ↔ work-request conflicts (append-only).
+    workConflictExceptions: [] as WorkConflictException[],
     leaveRequests: structuredClone(leaveRequests),
     auditLog: structuredClone(auditLog),
     accrualRuns: structuredClone(accrualRuns),
@@ -105,14 +116,34 @@ export function resetMockDb(): void {
  * balance_ledger_source_key_key), so lib/db/errors.ts maps it identically. Entries are never
  * updated or removed (except resetMockDb, for test isolation).
  */
-export function appendLedger(entry: Omit<LedgerEntry, "id">): LedgerEntry {
+export function appendLedger(entry: Omit<LedgerEntry, "id" | "workRequestId">): LedgerEntry {
   if (mockDb.balanceLedger.some((e) => e.sourceKey === entry.sourceKey)) {
-    throw Object.assign(new Error("balance_ledger_source_key_key violated"), {
-      code: "23505",
-      constraint: "balance_ledger_source_key_key",
-    });
+    throw ledgerError("23505", "balance_ledger_source_key_key");
   }
-  const row: LedgerEntry = { id: crypto.randomUUID(), ...entry };
+  // TASK-059 (M2): the generated link + its checks, mirrored (same SQLSTATE + constraint names).
+  const workRequestId =
+    entry.source === "compensation" && entry.sourceKey.startsWith("compensation:")
+      ? entry.sourceKey.slice("compensation:".length)
+      : null;
+  if (entry.source === "compensation") {
+    if (!workRequestId) throw ledgerError("23514", "balance_ledger_compensation_linked");
+    if (mockDb.balanceLedger.some((e) => e.workRequestId === workRequestId)) {
+      throw ledgerError("23505", "balance_ledger_compensation_once");
+    }
+    const w = mockDb.workRequests.find((r) => r.id === workRequestId);
+    const type = mockDb.leaveTypes.find((t) => t.id === entry.leaveTypeId);
+    if (
+      !w ||
+      w.status !== "approved" ||
+      w.compensation !== "cto" ||
+      w.userId !== entry.userId ||
+      w.ctoDays !== entry.delta ||
+      type?.accrues !== false
+    ) {
+      throw ledgerError("23514", "balance_ledger_compensation_valid");
+    }
+  }
+  const row: LedgerEntry = { id: crypto.randomUUID(), ...entry, workRequestId };
   mockDb.balanceLedger.push(row);
   return row;
 }

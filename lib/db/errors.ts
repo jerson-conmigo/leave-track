@@ -123,6 +123,82 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     code: "CONFLICT",
     message: "There's already an open resolution for this balance.",
   },
+  // TASK-059 — CTO integrity. The floor is the backstop behind the service's own refusals
+  // (submission 400, approval 409); the ledger checks only fire on a programming error.
+  leave_balances_non_accruing_floor: {
+    sqlstate: "23514",
+    code: "CONFLICT",
+    message: "This would take the balance below zero, which isn't allowed for this leave type.",
+  },
+  balance_ledger_compensation_linked: {
+    sqlstate: "23514",
+    code: "INTERNAL_ERROR",
+    message: "A CTO credit must be linked to its work request.",
+  },
+  balance_ledger_compensation_once: {
+    sqlstate: "23505",
+    code: "INTERNAL_ERROR",
+    message: "This work request was already credited.",
+  },
+  balance_ledger_compensation_valid: {
+    sqlstate: "23514",
+    code: "INTERNAL_ERROR",
+    message: "A CTO credit must match an approved CTO work request.",
+  },
+  // TASK-060 — leave ↔ work-request conflicts (the services' own pre-checks give the specific
+  // message; these are the race-proof backstops) and HR exception records.
+  work_requests_leave_conflict: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message:
+      "You're on leave that day. A day can't be both leave and claimed work — if you were called in, ask HR to record an exception.",
+  },
+  leave_requests_work_conflict: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message:
+      "You have a holiday / rest day work request for one of these days. A day can't be both leave and claimed work — change your dates, withdraw the work request, or ask HR to record an exception.",
+  },
+  work_conflict_exceptions_hr_only: {
+    sqlstate: "23514",
+    code: "FORBIDDEN",
+    message: "Only an HR Admin can record a leave / work-request exception.",
+  },
+  work_conflict_exceptions_not_own: {
+    sqlstate: "23514",
+    code: "FORBIDDEN",
+    message: "You can't record an exception for your own leave or work.",
+  },
+  work_conflict_exceptions_reason_length: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "Give a reason of 3–500 characters.",
+  },
+  work_conflict_exceptions_records_match: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "That leave or work request doesn't belong to this employee and date.",
+  },
+  work_conflict_exceptions_no_conflict: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "This employee has no live leave or work request on that date to resolve.",
+  },
+  work_conflict_exceptions_new_keeps_both: {
+    sqlstate: "23514",
+    code: "VALIDATION_ERROR",
+    message: "A new conflict can only be resolved by keeping both records.",
+  },
+  work_conflict_exceptions_one_per_date: {
+    sqlstate: "23505",
+    code: "CONFLICT",
+    message: "HR has already recorded this for that employee and date.",
+  },
+  work_conflict_exceptions_append_only: {
+    sqlstate: "23001",
+    code: "CONFLICT",
+    message: "Exception records can't be changed.",
+  },
   // TASK-038 Phase B — work requests, CTO and payroll records.
   leave_type_must_accrue: {
     sqlstate: "23514",

@@ -1,4 +1,5 @@
 import { daysBefore, todayUtc } from "@/lib/data/dates";
+import { hasKeepBothException, memoryWorkConflictFor } from "@/lib/data/mock/conflicts";
 import { appendLedger, atomically, mockDb } from "@/lib/data/mock/store";
 import { calendarDays } from "@/lib/format";
 import { MAX_REQUEST_DAYS } from "@/lib/validation/leave-request";
@@ -10,7 +11,12 @@ import {
   writeRequestSubmittedMemory,
 } from "@/lib/notifications/memory";
 import { addDays } from "@/lib/data/decimal";
-import type { CancelStore, DecideStore, SubmitStore } from "@/lib/leave-requests/store";
+import {
+  type CancelStore,
+  type DecideStore,
+  InsufficientBalanceError,
+  type SubmitStore,
+} from "@/lib/leave-requests/store";
 
 /** Pending/approved, not deleted, any type, overlapping [start, end] (inclusive) — as SQL `&&`. */
 function overlaps(userId: string, startDate: string, endDate: string): boolean {
@@ -79,6 +85,22 @@ export const memorySubmitStore: SubmitStore = {
     return overlaps(userId, startDate, endDate);
   },
 
+  async findWorkConflict(userId, dates) {
+    const wanted = new Set(dates);
+    return (
+      mockDb.workRequests
+        .filter(
+          (w) =>
+            w.userId === userId &&
+            (w.status === "pending" || w.status === "approved") &&
+            wanted.has(w.workDate) &&
+            !hasKeepBothException(userId, w.workDate),
+        )
+        .map((w) => w.workDate)
+        .sort()[0] ?? null
+    );
+  },
+
   async getHolidayDates(startDate, endDate) {
     return mockDb.holidays
       .filter((h) => h.removedAt === null && h.date >= startDate && h.date <= endDate)
@@ -101,7 +123,38 @@ export const memorySubmitStore: SubmitStore = {
     if (overlaps(input.userId, input.startDate, input.endDate)) {
       throw dbError("23P01", "leave_requests_no_overlap");
     }
+    if (input.enforceFloor) {
+      // TASK-059 (M1): mirrors the Postgres in-transaction re-check (no await from here on).
+      const confirmed =
+        mockDb.leaveBalances.find(
+          (b) => b.userId === input.userId && b.leaveTypeId === input.leaveTypeId,
+        )?.balance ?? 0;
+      const others = mockDb.leaveRequests
+        .filter(
+          (r) =>
+            r.userId === input.userId &&
+            r.leaveTypeId === input.leaveTypeId &&
+            r.status === "pending" &&
+            !r.isDeleted,
+        )
+        .reduce((sum, r) => sum + r.days, 0);
+      if (confirmed - others - input.days < 0) {
+        throw new InsufficientBalanceError(confirmed - others);
+      }
+    }
     const now = new Date().toISOString();
+    // TASK-060: mirrors the leave_requests_work_conflict trigger (same SQLSTATE + constraint).
+    if (
+      memoryWorkConflictFor({
+        userId: input.userId,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        dayCountRule: input.dayCountRule,
+        createdAt: now,
+      })
+    ) {
+      throw dbError("23514", "leave_requests_work_conflict");
+    }
     const request: LeaveRequest = {
       id: crypto.randomUUID(),
       ...input,
@@ -157,6 +210,25 @@ export const memoryDecideStore: DecideStore = {
     const status = decision === "approve" ? "approved" : "rejected";
     const now = new Date().toISOString();
     const days = request.days; // TASK-038: stored at submission, never recounted
+
+    // TASK-059 (M1): a non-accruing balance (CTO) has a floor — refuse before anything changes
+    // (mirrors the guarded UPDATE + rollback in the Postgres store).
+    if (decision === "approve" && leaveType.tracksBalance && !leaveType.accrues) {
+      const available =
+        mockDb.leaveBalances.find(
+          (b) => b.userId === request.userId && b.leaveTypeId === request.leaveTypeId,
+        )?.balance ?? 0;
+      if (available < days) {
+        return {
+          ok: false,
+          reason: "insufficient_balance",
+          employeeName: employee.name,
+          leaveTypeName: leaveType.name,
+          available,
+          requested: days,
+        };
+      }
+    }
 
     // One all-or-nothing section: status, balance + ledger, audit row and the notification.
     const balanceAfter = atomically((): number | null => {

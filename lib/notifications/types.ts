@@ -21,6 +21,8 @@ export const NOTIFICATION_TYPES = [
   // TASK-038 Phase B: holiday / rest day work requests
   "work_request.submitted",
   "work_request.decided",
+  // TASK-060: HR recorded an exception / disposition on a leave ↔ work-request conflict
+  "work_request.conflict_exception",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -72,7 +74,22 @@ export type Notification =
   | NotificationBase<"resolution.reminder", ResolutionReminderPayload>
   | NotificationBase<"accrual.missed", AccrualMissedPayload>
   | NotificationBase<"work_request.submitted", WorkRequestSubmittedPayload>
-  | NotificationBase<"work_request.decided", WorkRequestDecidedPayload>;
+  | NotificationBase<"work_request.decided", WorkRequestDecidedPayload>
+  | NotificationBase<"work_request.conflict_exception", WorkRequestConflictExceptionPayload>;
+
+/**
+ * TASK-060 — to the employee and their manager: HR recorded how a leave / work-request conflict
+ * on a date is handled (keep_both: both may stand; follow_up: resolved outside the app).
+ */
+export type WorkRequestConflictExceptionPayload = {
+  exceptionId: string;
+  employeeId: string;
+  employeeName: string;
+  workDate: string;
+  disposition: "keep_both" | "follow_up";
+  reason: string;
+  recordedByName: string;
+};
 
 /** TASK-038 Phase B — to whoever may decide it: an employee asks for holiday/rest-day work pay. */
 export type WorkRequestSubmittedPayload = {

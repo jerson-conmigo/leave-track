@@ -1,18 +1,25 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
+import { ConflictSection } from "@/components/work-requests/conflict-section";
 import { WorkRequestForm } from "@/components/work-requests/work-request-form";
 import { WorkRequestList } from "@/components/work-requests/work-request-list";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
+import { getWorkRequestDeps, listOpenConflicts } from "@/lib/work-requests";
 
 export const metadata: Metadata = { title: "Holiday work" };
 
 export default async function WorkRequestsPage() {
   const session = await requireSession();
-  const [mine, holidays] = await Promise.all([
+  const isHr = session.role === "hr_admin";
+  const [mine, holidays, conflicts, users] = await Promise.all([
     repository.listMyWorkRequests(session.userId), // own rows only, scoped in SQL
     repository.listHolidays(),
+    // TASK-060: HR's review queue of leave ↔ work-request conflicts (HR only, checked again in
+    // the service).
+    isHr ? listOpenConflicts(session, getWorkRequestDeps()) : Promise.resolve([]),
+    isHr ? repository.listUsers() : Promise.resolve([]),
   ]);
 
   return (
@@ -36,6 +43,15 @@ export default async function WorkRequestsPage() {
         </h2>
         <WorkRequestList requests={mine} mode="mine" />
       </section>
+      {isHr ? (
+        <ConflictSection
+          conflicts={conflicts}
+          employees={users
+            .filter((u) => u.id !== session.userId)
+            .map((u) => ({ id: u.id, name: u.name }))
+            .sort((a, b) => a.name.localeCompare(b.name))}
+        />
+      ) : null}
     </>
   );
 }

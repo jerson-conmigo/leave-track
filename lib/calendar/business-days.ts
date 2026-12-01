@@ -37,3 +37,18 @@ export function businessDays(
   }
   return count;
 }
+
+/** TASK-060: the business DATES in [startDate, endDate] — the days a new request charges. */
+export function businessDates(
+  startDate: string,
+  endDate: string,
+  holidays: Iterable<string>,
+): string[] {
+  const off = new Set(holidays);
+  const out: string[] = [];
+  for (let t = utc(startDate); t <= utc(endDate); t += DAY_MS) {
+    const iso = new Date(t).toISOString().slice(0, 10);
+    if (!isWeekend(iso) && !off.has(iso)) out.push(iso);
+  }
+  return out;
+}

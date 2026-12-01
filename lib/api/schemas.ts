@@ -259,6 +259,39 @@ export const WorkRequestDecisionResultSchema = z.object({
 export const WorkRequestListSchema = z.object({ workRequests: z.array(WorkRequestSchema) });
 export const PayrollRecordResultSchema = z.object({ record: PayrollRecordSchema });
 
+/** TASK-060 — HR's record of how a leave ↔ work-request conflict is handled (append-only). */
+export const WorkConflictExceptionSchema = z.object({
+  id: z.uuid(),
+  userId: z.uuid(),
+  workDate: isoDate,
+  disposition: z.enum(["keep_both", "follow_up"]),
+  origin: z.enum(["new_conflict", "existing_conflict"]),
+  reason: z.string(),
+  leaveRequestId: z.uuid().nullable(),
+  workRequestId: z.uuid().nullable(),
+  createdBy: z.uuid(),
+  createdAt: z.string(),
+});
+export const WorkConflictExceptionResultSchema = z.object({
+  exception: WorkConflictExceptionSchema,
+});
+export const OpenConflictListSchema = z.object({
+  conflicts: z.array(
+    z.object({
+      userId: z.uuid(),
+      employeeName: z.string(),
+      workDate: isoDate,
+      workRequestId: z.uuid(),
+      workStatus: z.enum(["pending", "approved", "rejected", "cancelled"]),
+      leaveRequestId: z.uuid(),
+      leaveType: z.string(),
+      leaveStartDate: isoDate,
+      leaveEndDate: isoDate,
+      leaveStatus: z.enum(["pending", "approved"]),
+    }),
+  ),
+});
+
 /** TASK-038 — one holiday-calendar entry (GET/POST /api/holidays, remove). */
 export const HolidaySchema = z.object({
   id: z.uuid(),
@@ -271,6 +304,17 @@ export const HolidaySchema = z.object({
   removedBy: z.uuid().nullable(),
 });
 export const HolidayResultSchema = z.object({ holiday: HolidaySchema });
+/** TASK-061 (audit L2) — what a non-HR user gets: a live holiday, no HR metadata. */
+export const PublicHolidayListSchema = z.object({
+  holidays: z.array(
+    z.object({
+      id: z.uuid(),
+      date: isoDate,
+      name: z.string(),
+      kind: z.enum(["regular", "special_non_working", "company"]),
+    }),
+  ),
+});
 export const HolidayListSchema = z.object({
   holidays: z.array(
     HolidaySchema.extend({

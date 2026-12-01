@@ -1,11 +1,16 @@
 import type { WorkClassification } from "@/lib/calendar/classify";
 import type { HolidayKind } from "@/lib/data/types";
 import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
-import { writeWorkRequestDecided, writeWorkRequestSubmitted } from "@/lib/notifications/postgres";
+import {
+  writeConflictException,
+  writeWorkRequestDecided,
+  writeWorkRequestSubmitted,
+} from "@/lib/notifications/postgres";
 import type { WorkRequestStore } from "@/lib/work-requests/store";
 import type {
   PayrollRecord,
   WorkCompensation,
+  WorkConflictException,
   WorkRequest,
   WorkRequestStatus,
 } from "@/lib/work-requests/types";
@@ -115,6 +120,34 @@ export function createPostgresWorkRequestStore(sql: SqlClient): WorkRequestStore
         `select value v from app_settings where key = 'cto_hours_per_day'`,
       );
       return row ? toNumber(row.v) : null;
+    },
+
+    async findChargingLeave(userId, date) {
+      const [row] = await sql.query<{
+        type_name: string;
+        start_date: string;
+        end_date: string;
+        status: "pending" | "approved";
+      }>(
+        `select t.name type_name, lr.start_date::text, lr.end_date::text, lr.status::text status
+           from leave_requests lr
+           join leave_types t on t.id = lr.leave_type_id
+          where lr.user_id = $1 and lr.status in ('pending', 'approved') and not lr.is_deleted
+            and public.leave_charges_date(lr, $2::date)
+            and not exists (
+              select 1 from work_conflict_exceptions e
+               where e.user_id = $1 and e.work_date = $2::date and e.disposition = 'keep_both')
+          order by lr.start_date limit 1`,
+        [userId, date],
+      );
+      return row
+        ? {
+            leaveType: row.type_name,
+            startDate: row.start_date,
+            endDate: row.end_date,
+            status: row.status,
+          }
+        : null;
     },
 
     insertWithAudit(input) {
@@ -266,5 +299,110 @@ export function createPostgresWorkRequestStore(sql: SqlClient): WorkRequestStore
         return { ok: true, record } as const;
       });
     },
+
+    recordConflictException(input) {
+      return sql.transaction(async (tx) => {
+        const [row] = await tx.query<ExceptionRow>(
+          `insert into work_conflict_exceptions
+             (user_id, work_date, disposition, origin, reason, leave_request_id, work_request_id,
+              created_by)
+           values ($1, $2::date, $3, $4, $5, $6, $7, $8)
+           returning ${EXCEPTION_COLUMNS}`,
+          [
+            input.userId,
+            input.workDate,
+            input.disposition,
+            input.origin,
+            input.reason,
+            input.leaveRequestId,
+            input.workRequestId,
+            input.createdBy,
+          ],
+        );
+        if (input.workRequestId) {
+          await event(
+            tx,
+            input.workRequestId,
+            "conflict_exception",
+            input.createdBy,
+            { disposition: input.disposition, leaveRequestId: input.leaveRequestId },
+            input.reason,
+          );
+        }
+        await writeConflictException(tx, row!.id);
+        return toException(row!);
+      });
+    },
+
+    async listOpenConflicts() {
+      const rows = await sql.query<{
+        user_id: string;
+        employee_name: string;
+        work_date: string;
+        work_request_id: string;
+        work_status: WorkRequestStatus;
+        leave_request_id: string;
+        leave_type: string;
+        start_date: string;
+        end_date: string;
+        leave_status: "pending" | "approved";
+      }>(
+        `select w.user_id, u.name employee_name, w.work_date::text, w.id work_request_id,
+                w.status work_status, lr.id leave_request_id, t.name leave_type,
+                lr.start_date::text, lr.end_date::text, lr.status::text leave_status
+           from work_requests w
+           join leave_requests lr
+             on lr.user_id = w.user_id and lr.status in ('pending', 'approved')
+            and not lr.is_deleted and public.leave_charges_date(lr, w.work_date)
+           join leave_types t on t.id = lr.leave_type_id
+           join users u on u.id = w.user_id
+          where w.status in ('pending', 'approved')
+            and not exists (
+              select 1 from work_conflict_exceptions e
+               where e.user_id = w.user_id and e.work_date = w.work_date)
+          order by w.work_date, u.name`,
+      );
+      return rows.map((r) => ({
+        userId: r.user_id,
+        employeeName: r.employee_name,
+        workDate: r.work_date,
+        workRequestId: r.work_request_id,
+        workStatus: r.work_status,
+        leaveRequestId: r.leave_request_id,
+        leaveType: r.leave_type,
+        leaveStartDate: r.start_date,
+        leaveEndDate: r.end_date,
+        leaveStatus: r.leave_status,
+      }));
+    },
+  };
+}
+
+type ExceptionRow = {
+  id: string;
+  user_id: string;
+  work_date: string;
+  disposition: WorkConflictException["disposition"];
+  origin: WorkConflictException["origin"];
+  reason: string;
+  leave_request_id: string | null;
+  work_request_id: string | null;
+  created_by: string;
+  created_at: unknown;
+};
+const EXCEPTION_COLUMNS = `id, user_id, work_date::text, disposition, origin, reason,
+  leave_request_id, work_request_id, created_by, created_at`;
+function toException(r: ExceptionRow): WorkConflictException {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    workDate: r.work_date,
+    disposition: r.disposition,
+    origin: r.origin,
+    reason: r.reason,
+    leaveRequestId: r.leave_request_id,
+    workRequestId: r.work_request_id,
+    createdBy: r.created_by,
+    createdAt: toIso(r.created_at),
   };
 }
