@@ -63,7 +63,7 @@ export function ResolutionBanner({
             ? "HR is reviewing your response to their proposal."
             : resolution?.status === "proposed"
               ? // Deadline passed, the daily expiry job hasn't converted it yet (TASK-034).
-                "The deadline to respond has passed, so what is still below zero will be converted to Unpaid."
+                "The deadline to respond has passed, so what is still below zero will be counted as unpaid leave."
               : "HR will propose how to resolve it."}
         </p>
         <Link href="/balance" className={LINK}>

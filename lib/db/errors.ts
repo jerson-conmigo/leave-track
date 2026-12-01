@@ -157,7 +157,7 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     sqlstate: "23514",
     code: "VALIDATION_ERROR",
     message:
-      "You have a holiday / rest day work request for one of these days. A day can't be both leave and claimed work — change your dates, withdraw the work request, or ask HR to record an exception.",
+      "You have a weekend & holiday work request for one of these days. A day can't be both leave and claimed work — change your dates, withdraw the work request, or ask HR to record an exception.",
   },
   work_conflict_exceptions_hr_only: {
     sqlstate: "23514",
@@ -204,7 +204,7 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
     sqlstate: "23514",
     code: "VALIDATION_ERROR",
     message:
-      "CTO is credited only by approved holiday / rest day work, so it has no accrual policy.",
+      "CTO is credited only by approved weekend & holiday work, so it has no accrual policy.",
   },
   work_requests_one_live_per_date: {
     sqlstate: "23505",
@@ -375,7 +375,8 @@ const BY_CONSTRAINT: Record<string, { sqlstate: string; code: ErrorCode; message
 /** SQLSTATE-only mappings (no constraint name involved). */
 const BY_SQLSTATE: Record<string, { code: ErrorCode; message: string }> = {
   // restrict_violation: the no-hard-delete triggers and ON DELETE RESTRICT foreign keys.
-  "23001": { code: "CONFLICT", message: "Records are never deleted (retention policy)." },
+  // TASK-062: also raised for a refused CHANGE (append-only history), not only a delete.
+  "23001": { code: "CONFLICT", message: "This record can't be changed or deleted." },
 };
 
 export function toAppError(error: unknown): AppError | null {

@@ -57,7 +57,7 @@ export default async function ResolutionsPage({ searchParams }: PageProps<"/reso
     <>
       <PageHeader
         title="Resolutions"
-        description="Propose how negative balances are resolved: converted to Unpaid, recovered from future accruals, or both."
+        description="Propose how negative balances are resolved: counted as unpaid leave, taken from future monthly leave, or both."
       />
       <ResolutionTabs
         current={tab}

@@ -59,7 +59,7 @@ export function ConflictSection({
             Leave and work-request conflicts
           </h2>
           <p className="text-sm text-muted-foreground">
-            A day can&apos;t be both charged as leave and claimed as holiday / rest day work.
+            A day can&apos;t be both charged as leave and claimed as weekend & holiday work.
             Weekends and holidays inside a leave aren&apos;t charged, so they aren&apos;t conflicts.
           </p>
         </div>
@@ -79,7 +79,7 @@ export function ConflictSection({
         <EmptyState
           icon={CalendarX2}
           title="No conflicts to review"
-          description="Existing conflicts between leave and holiday / rest day work appear here until HR records how each is handled."
+          description="Existing conflicts between leave and weekend & holiday work appear here until HR records how each is handled."
         />
       ) : (
         <ul aria-label="Conflicts to review" className="flex flex-col gap-3">
@@ -95,7 +95,7 @@ export function ConflictSection({
                 <p className="text-sm">
                   {c.leaveStatus === "approved" ? "Approved" : "Pending"} {c.leaveType} leave (
                   {formatDateRange(c.leaveStartDate, c.leaveEndDate)}) and a{" "}
-                  {c.workStatus === "approved" ? "approved" : "pending"} holiday / rest day work
+                  {c.workStatus === "approved" ? "approved" : "pending"} weekend & holiday work
                   request for the same day.
                 </p>
               </div>
@@ -180,8 +180,8 @@ function ConflictDialog({
           <DialogTitle>{existing ? "Record disposition" : "Record an exception"}</DialogTitle>
           <DialogDescription>
             {existing
-              ? `${existing.employeeName} · ${formatDate(existing.workDate)}: ${existing.leaveType} leave and holiday / rest day work on the same day. Neither request is changed.`
-              : "Let an employee's leave and holiday / rest day work both stand on one date (for example, they were called in). They can then submit the work request. Neither request is changed."}{" "}
+              ? `${existing.employeeName} · ${formatDate(existing.workDate)}: ${existing.leaveType} leave and weekend & holiday work on the same day. Neither request is changed.`
+              : "Let an employee's leave and weekend & holiday work both stand on one date (for example, they were called in). They can then submit the work request. Neither request is changed."}{" "}
             The employee and their manager are notified.
           </DialogDescription>
         </DialogHeader>

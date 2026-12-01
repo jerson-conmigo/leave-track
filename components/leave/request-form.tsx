@@ -29,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { mockSubmit } from "@/lib/data/mock/actions";
 import type { ActionResult, BalanceSummary, LeaveType } from "@/lib/data/types";
 import { businessDays } from "@/lib/calendar/business-days";
+import { leaveTypeLabel } from "@/lib/leave-types/labels";
 import type { CalendarHoliday } from "@/lib/calendar/day-kind";
 import { formatDayNumber, formatDays } from "@/lib/format";
 import {
@@ -140,7 +141,7 @@ export function RequestForm({
                     return (
                       <SelectItem key={t.id} value={t.id}>
                         <Icon aria-hidden className={LEAVE_TYPE_META[t.name].text} />
-                        {t.name}
+                        {leaveTypeLabel(t.name, { long: true })}
                         <span className="text-muted-foreground">
                           {avail == null ? "· not tracked" : `· ${formatDays(avail)} available`}
                         </span>
@@ -213,7 +214,7 @@ export function RequestForm({
                 non-accruing type (CTO) can't go below zero: its alert below says so instead. */}
             {afterRequest !== null && (afterRequest >= 0 || balance?.leaveType.accrues) ? (
               <p>
-                Balance after this request:{" "}
+                Available after this request:{" "}
                 <span className="font-medium">
                   {formatDayNumber(afterRequest)} {Math.abs(afterRequest) === 1 ? "day" : "days"}
                 </span>{" "}

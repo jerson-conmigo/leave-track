@@ -428,7 +428,7 @@ export function buildOpenApiDocument() {
         get: {
           tags: ["Work requests"],
           operationId: "listMyWorkRequests",
-          summary: "Your holiday / rest day work requests",
+          summary: "Your weekend & holiday work requests",
           description: "The signed-in employee's own requests, newest first.",
           security: COOKIE,
           responses: {

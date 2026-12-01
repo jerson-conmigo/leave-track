@@ -185,6 +185,7 @@ export const mockRepository: LeaveRepository = {
         action: entry.action,
         actorName: userName(entry.actorId) ?? "Unknown",
         occurredAt: entry.occurredAt,
+        requestDecided: request.decidedAt !== null,
       }));
   },
 

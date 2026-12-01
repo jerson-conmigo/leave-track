@@ -27,7 +27,7 @@ export default async function ApprovalsPage() {
       <ApprovalQueue requests={requests} onDecide={decideLeaveRequestAction} />
       <section aria-labelledby="work-approvals" className="mt-8 flex flex-col gap-3">
         <h2 id="work-approvals" className="text-lg font-semibold">
-          Holiday / rest day work
+          Weekend &amp; holiday work
         </h2>
         <WorkRequestList requests={work} mode="approve" />
       </section>

@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BalanceSummary } from "@/lib/data/types";
 import { formatDate, formatDayNumber, formatDays } from "@/lib/format";
+import { leaveTypeLabel } from "@/lib/leave-types/labels";
 import { cn } from "@/lib/utils";
 
 type BalanceCardProps = {
@@ -38,16 +39,18 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
           </span>
           <div className="min-w-0">
             <CardTitle id={titleId} className="text-sm font-medium">
-              {leaveType.name}
+              {leaveTypeLabel(leaveType.name, { long: true })}
             </CardTitle>
             {!leaveType.accrues ? (
-              <CardDescription className="text-xs">From approved holiday work</CardDescription>
+              <CardDescription className="text-xs">
+                Earned by approved weekend &amp; holiday work
+              </CardDescription>
             ) : accrualPerMonth !== null ? (
               <CardDescription className="text-xs">
                 +{formatDays(accrualPerMonth)} / month
               </CardDescription>
             ) : (
-              <CardDescription className="text-xs">No accrual policy</CardDescription>
+              <CardDescription className="text-xs">No monthly rate set</CardDescription>
             )}
           </div>
         </div>
@@ -62,7 +65,7 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
             </p>
             {pending > 0 ? (
               <p className="mt-3 text-sm text-status-pending-foreground">
-                {formatDays(pending)} pending
+                {formatDays(pending)} waiting for approval
               </p>
             ) : null}
           </>
@@ -71,17 +74,17 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
             <p className="text-3xl font-semibold tracking-tight tabular-nums">
               {formatDayNumber(available)}
               <span className="ml-1 text-base font-normal text-muted-foreground">
-                days available
+                {available === 1 ? "day" : "days"} available
               </span>
             </p>
             {variant === "full" ? (
               <dl className="mt-4 grid grid-cols-2 gap-3 border-t pt-4 text-sm">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Confirmed</dt>
+                  <dt className="text-xs text-muted-foreground">Balance</dt>
                   <dd className="font-medium tabular-nums">{formatDays(confirmed ?? 0)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Pending</dt>
+                  <dt className="text-xs text-muted-foreground">Waiting for approval</dt>
                   <dd
                     className={cn(
                       "font-medium tabular-nums",
@@ -94,7 +97,7 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
               </dl>
             ) : pending > 0 ? (
               <p className="mt-1 text-xs text-status-pending-foreground">
-                {formatDays(pending)} pending approval
+                {formatDays(pending)} waiting for approval
               </p>
             ) : null}
             {confirmed !== null && confirmed < 0 ? (
@@ -106,9 +109,16 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
                 </span>
               </p>
             ) : null}
+            {variant === "full" ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Available = your balance minus requests waiting for approval.
+              </p>
+            ) : null}
             {variant === "full" && leaveType.accrues ? (
               <p className="mt-3 text-xs text-muted-foreground">
-                {asOf ? `As of last accrual on ${formatDate(asOf)}` : "No accrual has run yet"}
+                {asOf
+                  ? `Monthly leave last added on ${formatDate(asOf)}`
+                  : "No monthly leave added yet"}
               </p>
             ) : null}
           </>

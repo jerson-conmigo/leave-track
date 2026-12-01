@@ -61,11 +61,13 @@ test.describe("balance page on mobile", () => {
   test("each card shows its figures at mobile size; confirmed and pending stay separate", async ({
     page,
   }) => {
-    await expect(page.getByText(/As of the last monthly accrual on/)).toBeVisible();
+    await expect(
+      page.getByText(/Monthly leave last added on/).first() /* header + each card (TASK-062) */,
+    ).toBeVisible();
     const vacation = cards(page).filter({ hasText: "Vacation" });
     await expect(vacation).toContainText("days available");
-    await expect(vacation).toContainText("Confirmed");
-    await expect(vacation).toContainText("Pending");
+    await expect(vacation).toContainText("Balance");
+    await expect(vacation).toContainText("Waiting for approval");
     const unpaid = cards(page).filter({ hasText: "Unpaid" });
     await expect(unpaid).toContainText("Not tracked");
   });

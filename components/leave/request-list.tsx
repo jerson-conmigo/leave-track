@@ -78,7 +78,7 @@ export function RequestList({
           <li key={r.id} className="rounded-lg border bg-card p-4 shadow-xs">
             <div className="flex items-start justify-between gap-3">
               <LeaveTypeBadge type={r.leaveType} />
-              <StatusBadge status={r.status} />
+              <StatusBadge status={r.status} withdrawn={r.decidedAt === null} />
             </div>
             <p className="mt-3 font-medium">{formatDateRange(r.startDate, r.endDate)}</p>
             <p className="text-sm text-muted-foreground">{formatDays(r.days)}</p>
@@ -131,7 +131,7 @@ export function RequestList({
                   {r.reason}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={r.status} />
+                  <StatusBadge status={r.status} withdrawn={r.decidedAt === null} />
                   {overdrawnIds?.has(r.id) ? <OverdrawnNote /> : null}
                 </TableCell>
                 <TableCell className="text-muted-foreground">

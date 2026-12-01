@@ -19,7 +19,7 @@ const STATUS_META: Record<RequestStatus, { label: string; icon: LucideIcon; clas
     icon: CircleX,
     className: "bg-status-rejected text-status-rejected-foreground",
   },
-  // TASK-028: withdrawn while pending, or approved leave cancelled before it started.
+  // TASK-028: approved leave cancelled before it started ("Withdrawn" when it was still pending).
   cancelled: {
     label: "Cancelled",
     icon: Ban,
@@ -27,9 +27,22 @@ const STATUS_META: Record<RequestStatus, { label: string; icon: LucideIcon; clas
   },
 };
 
-/** Request status — icon + text, never color alone. */
-export function StatusBadge({ status, className }: { status: RequestStatus; className?: string }) {
-  const { label, icon: Icon, className: tone } = STATUS_META[status];
+/**
+ * Request status — icon + text, never color alone. TASK-062 (AC4): a `cancelled` request that
+ * was never decided was WITHDRAWN by the employee while pending; one approved first was CANCELLED.
+ * The stored status is `cancelled` either way — `withdrawn` only changes the words shown.
+ */
+export function StatusBadge({
+  status,
+  withdrawn = false,
+  className,
+}: {
+  status: RequestStatus;
+  withdrawn?: boolean;
+  className?: string;
+}) {
+  const { icon: Icon, className: tone } = STATUS_META[status];
+  const label = status === "cancelled" && withdrawn ? "Withdrawn" : STATUS_META[status].label;
   return (
     <Badge variant="outline" className={cn("border-transparent font-medium", tone, className)}>
       <Icon aria-hidden />

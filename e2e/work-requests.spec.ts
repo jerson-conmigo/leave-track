@@ -70,7 +70,7 @@ test("employee asks for CTO for weekend work; the manager approves; the CTO bala
 
   await signInAs(context, "employee", USERS.ana);
   await page.goto("/balance");
-  await expect(page.getByText("From approved holiday work")).toBeVisible();
+  await expect(page.getByText("Earned by approved weekend & holiday work")).toBeVisible();
   await page.goto("/work-requests");
   await expect(page.getByText("1 day of CTO credited").first()).toBeVisible();
   await page
@@ -86,6 +86,8 @@ test("employee asks for CTO for weekend work; the manager approves; the CTO bala
   // accruing types' "you can still submit, HR will review it".
   await page.goto("/requests/new");
   await page.locator('main button[role="combobox"]').click();
+  // TASK-062 (D2): the acronym is explained where employees pick it.
+  await expect(page.getByRole("option", { name: /^CTO/ })).toContainText("CTO (time off in lieu)");
   await page.getByRole("option", { name: /^CTO/ }).click();
   await page.locator('input[name="startDate"]').fill(future("2027-04-05"));
   await page.locator('input[name="endDate"]').fill(future("2027-04-09")); // 5 working days
@@ -115,13 +117,17 @@ test("cash compensation: approved by the manager, processed by HR on /payroll", 
   await signInAs(context, "hr_admin", USERS.carla);
   await page.goto("/payroll");
   await checkPage(page);
-  await page.getByRole("button", { name: /^Mark processed: Ana Reyes/ }).click();
+  await page.getByRole("button", { name: /^Mark payroll done: Ana Reyes/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Payroll reference (optional)").fill("PR-001");
-  await dialog.getByRole("button", { name: "Mark processed" }).click();
-  await expect(page.locator("[data-sonner-toast]").first()).toContainText("Marked processed");
+  await dialog.getByRole("button", { name: "Mark payroll done" }).click();
+  await expect(page.locator("[data-sonner-toast]").first()).toContainText(
+    "Marked as done in payroll",
+  );
   await page.reload();
-  await expect(page.getByText(/Processed by Carla Diaz .* PR-001/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Done in payroll — recorded by Carla Diaz .* PR-001/).first(),
+  ).toBeVisible();
   await checkPage(page);
 });
 

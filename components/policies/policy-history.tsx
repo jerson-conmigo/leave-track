@@ -119,7 +119,7 @@ export function PolicyHistory({
                     <p className="text-xs text-muted-foreground">
                       {v.createdByName
                         ? `Set by ${v.createdByName} on ${formatDateTime(v.createdAt)}`
-                        : "Baseline"}
+                        : "Original rate"}
                       {v.withdrawnAt
                         ? ` · withdrawn by ${v.withdrawnByName ?? "Unknown"} on ${formatDateTime(v.withdrawnAt)}`
                         : ""}

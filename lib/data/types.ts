@@ -207,6 +207,11 @@ export type AuditEntryView = {
   action: AuditAction;
   actorName: string;
   occurredAt: string;
+  /**
+   * TASK-062 (AC4): the request was decided (approved) before it was cancelled — so a
+   * `cancelled` event reads "Cancelled"; otherwise it was withdrawn while pending ("Withdrawn").
+   */
+  requestDecided: boolean;
 };
 
 export type AuditFilter = {

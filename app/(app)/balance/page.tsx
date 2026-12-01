@@ -36,8 +36,8 @@ export default async function BalancePage() {
         title="Your leave balance"
         description={
           asOf
-            ? `As of the last monthly accrual on ${formatDate(asOf)}. Each leave type is tracked separately.`
-            : "No monthly accrual has run yet. Each leave type is tracked separately."
+            ? `Monthly leave last added on ${formatDate(asOf)}. Each leave type is tracked separately.`
+            : "No monthly leave added yet. Each leave type is tracked separately."
         }
       />
       {resolution ? (

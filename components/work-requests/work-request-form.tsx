@@ -20,7 +20,7 @@ import {
 import { SubmitWorkRequestSchema } from "@/lib/work-requests/validation";
 
 const HINT: Record<WorkCompensation, string> = {
-  cto: "Approved hours become extra leave days you can take later (CTO).",
+  cto: "Approved hours become CTO (time off in lieu): extra leave days you can take later.",
   cash: "HR/payroll decides the pay for this kind of day under your employment terms.",
 };
 

@@ -16,7 +16,7 @@ export function notificationText(n: Notification): string {
   if (n.type === "resolution.proposed") {
     const r = n.payload;
     const parts = [
-      r.unpaidDays > 0 ? `${formatDays(r.unpaidDays)} converted to Unpaid` : null,
+      r.unpaidDays > 0 ? `${formatDays(r.unpaidDays)} counted as unpaid leave` : null,
       r.recoveryDays > 0 && r.monthlyDeduction !== null
         ? `${formatDays(r.recoveryDays)} recovered at ${formatDays(r.monthlyDeduction)} a month`
         : null,
@@ -36,7 +36,7 @@ export function notificationText(n: Notification): string {
     const r = n.payload;
     const what =
       r.unpaidApplied > 0
-        ? `${formatDays(r.unpaidApplied)} converted to Unpaid`
+        ? `${formatDays(r.unpaidApplied)} counted as unpaid leave`
         : "nothing was left to convert";
     return n.recipientId === r.employeeId
       ? `Your ${r.leaveType} resolution wasn't answered by the deadline: ${what}.`
@@ -68,7 +68,7 @@ export function notificationText(n: Notification): string {
       return `Your work request for ${formatDate(w.workDate)} was rejected by ${w.decidedByName}.${w.reason ? ` Reason: ${w.reason}` : ""}`;
     }
     return w.compensation === "cto"
-      ? `Your work request for ${formatDate(w.workDate)} was approved by ${w.decidedByName}: ${formatDays(w.ctoDays ?? 0)} of CTO added to your balance.`
+      ? `Your work request for ${formatDate(w.workDate)} was approved by ${w.decidedByName}: ${formatDays(w.ctoDays ?? 0)} of CTO (time off in lieu) added to your balance.`
       : `Your work request for ${formatDate(w.workDate)} was approved by ${w.decidedByName} and sent to HR/payroll for processing.`;
   }
   if (n.type === "work_request.conflict_exception") {
@@ -77,8 +77,8 @@ export function notificationText(n: Notification): string {
     const whose = you ? "your" : `${x.employeeName}'s`;
     const what =
       x.disposition === "keep_both"
-        ? `${whose} leave and holiday / rest day work on ${formatDate(x.workDate)} may both stand`
-        : `${whose} leave and holiday / rest day work on ${formatDate(x.workDate)} will be resolved by HR outside LeaveTrack`;
+        ? `${whose} leave and weekend & holiday work on ${formatDate(x.workDate)} may both stand`
+        : `${whose} leave and weekend & holiday work on ${formatDate(x.workDate)} will be resolved by HR outside LeaveTrack`;
     return `${x.recordedByName} (HR) recorded that ${what}. Reason: ${x.reason}`;
   }
   const p = n.payload;
@@ -111,8 +111,8 @@ function unreachable(n: never): never {
 
 function appliedText(unpaid: number, recovery: number): string {
   const parts = [
-    unpaid > 0 ? `${formatDays(unpaid)} converted to Unpaid` : null,
-    recovery > 0 ? `${formatDays(recovery)} to be recovered from accruals` : null,
+    unpaid > 0 ? `${formatDays(unpaid)} counted as unpaid leave` : null,
+    recovery > 0 ? `${formatDays(recovery)} to be taken from future monthly leave` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" and ") : "nothing left to resolve";
 }

@@ -14,7 +14,7 @@ import {
 import type { AuditAction, AuditEntryView } from "@/lib/data/types";
 import { formatDateRange, formatDateTime, formatDays } from "@/lib/format";
 
-function ActionBadge({ action }: { action: AuditAction }) {
+function ActionBadge({ action, requestDecided }: { action: AuditAction; requestDecided: boolean }) {
   if (action === "submitted") {
     return (
       <Badge variant="secondary" className="font-medium">
@@ -23,7 +23,7 @@ function ActionBadge({ action }: { action: AuditAction }) {
       </Badge>
     );
   }
-  return <StatusBadge status={action} />;
+  return <StatusBadge status={action} withdrawn={!requestDecided} />;
 }
 
 /** Decision history (US-05). Rows come from audit_log; soft-deleted requests are excluded upstream. */
@@ -48,7 +48,7 @@ export function AuditTable({ entries }: { entries: AuditEntryView[] }) {
         {entries.map((e) => (
           <li key={e.id} className="rounded-lg border bg-card p-4 shadow-xs">
             <div className="flex items-start justify-between gap-3">
-              <ActionBadge action={e.action} />
+              <ActionBadge action={e.action} requestDecided={e.requestDecided} />
               <time className="text-right text-xs text-muted-foreground" dateTime={e.occurredAt}>
                 {formatDateTime(e.occurredAt)}
               </time>
@@ -82,7 +82,7 @@ export function AuditTable({ entries }: { entries: AuditEntryView[] }) {
                   <time dateTime={e.occurredAt}>{formatDateTime(e.occurredAt)}</time>
                 </TableCell>
                 <TableCell>
-                  <ActionBadge action={e.action} />
+                  <ActionBadge action={e.action} requestDecided={e.requestDecided} />
                 </TableCell>
                 <TableCell className="font-medium">{e.employeeName}</TableCell>
                 <TableCell>

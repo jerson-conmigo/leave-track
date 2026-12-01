@@ -297,7 +297,8 @@ describe("negative balances — allowed, but warned", () => {
     expect(warnings).toEqual([
       {
         code: "NEGATIVE_BALANCE",
-        message: "Sam Okafor's Vacation balance is now -1.25 days (HR override).",
+        message:
+          "Approved. Sam Okafor's Vacation balance is now -1.25 days — below zero, so HR will follow up.",
         leaveType: "Vacation",
         balanceAfter: -1.25,
       },

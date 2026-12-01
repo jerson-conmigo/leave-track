@@ -139,12 +139,12 @@ test("Sam accepts on /balance; the amounts apply and HR is notified (US-10 AC1)"
   await proposed(context, page);
   await signInAs(context, "employee", SAM);
   await page.goto("/balance");
-  const card = page.getByRole("region", { name: "Negative balance resolution" });
-  await expect(card).toContainText("1.25 days converted to Unpaid");
+  const card = page.getByRole("region", { name: "You've used more leave than you had" });
+  await expect(card).toContainText("1.25 days counted as unpaid leave");
   await card.getByRole("button", { name: "Accept" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Accept resolution" }).click();
   await expect(page.locator("[data-sonner-toast]")).toContainText("Resolution accepted");
-  await expect(card).toContainText("You accepted. Applied: 1.25 days converted to Unpaid");
+  await expect(card).toContainText("You accepted. Applied: 1.25 days counted as unpaid leave");
   await expect(card.getByRole("button", { name: "Accept" })).toHaveCount(0);
 
   await signInAs(context, "hr_admin", USERS.carla);
@@ -190,9 +190,9 @@ test("decline → re-propose → decline → final decision (US-10 AC2, AC3)", a
 
   await signInAs(context, "employee", SAM);
   await page.goto("/balance");
-  await expect(page.getByRole("region", { name: "Negative balance resolution" })).toContainText(
-    "HR's final decision: Policy: convert after two declines",
-  );
+  await expect(
+    page.getByRole("region", { name: "You've used more leave than you had" }),
+  ).toContainText("HR's final decision: Policy: convert after two declines");
 });
 
 test("mobile: the card and the declined review have no overflow, 44px targets, no serious axe", async ({
@@ -289,16 +289,16 @@ test("open proposal → countdown on the dashboard and /balance; accepted → re
   await checkPage(page);
 
   await page.goto("/balance");
-  const card = page.getByRole("region", { name: "Negative balance resolution" });
+  const card = page.getByRole("region", { name: "You've used more leave than you had" });
   await expect(card).toContainText(countdown);
   await card.getByRole("button", { name: "Accept" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Accept resolution" }).click();
   await expect(page.locator("[data-sonner-toast]")).toContainText("Resolution accepted");
-  await expect(card).toContainText("0.25 days converted to Unpaid");
+  await expect(card).toContainText("0.25 days counted as unpaid leave");
   const schedule = card.getByRole("list", { name: "Recovery schedule" });
   await expect(schedule).toContainText("1 day");
   await expect(schedule).toContainText("Upcoming");
-  await expect(card).toContainText("1 day still to be deducted from your monthly accruals.");
+  await expect(card).toContainText("1 day still to be taken from your future monthly leave.");
   await page.reload(); // the success toast is not part of the state under test
   await expect(card.getByRole("list", { name: "Recovery schedule" })).toBeVisible();
   await checkPage(page);

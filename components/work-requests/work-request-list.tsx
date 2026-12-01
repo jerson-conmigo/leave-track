@@ -46,8 +46,8 @@ function outcomeText(w: WorkRequestView): string | null {
   if (w.compensation === "cto") return `${formatDays(w.ctoDays ?? 0)} of CTO credited`;
   if (!w.payroll) return "Sent to payroll";
   return w.payroll.status === "processed"
-    ? `Payroll processed${w.payroll.payrollReference ? ` (${w.payroll.payrollReference})` : ""}`
-    : "Awaiting payroll processing";
+    ? `Done in payroll${w.payroll.payrollReference ? ` (${w.payroll.payrollReference})` : ""}`
+    : "Approved — HR/payroll will arrange your pay";
 }
 
 /**
@@ -80,7 +80,7 @@ const EVENT_LABEL: Record<WorkRequestEventView["action"], string> = {
   approved: "Approved",
   rejected: "Rejected",
   cancelled: "Withdrawn",
-  payroll_processed: "Payroll processed",
+  payroll_processed: "Done in payroll",
   conflict_exception: "Leave conflict: HR exception recorded", // TASK-060
 };
 
@@ -191,7 +191,7 @@ export function WorkRequestList({ requests, mode }: { requests: WorkRequestView[
                   {formatDate(w.workDate)} · {hoursText(w.hours)}
                 </p>
               </div>
-              <StatusBadge status={w.status} />
+              <StatusBadge status={w.status} withdrawn />
             </div>
             <div className="flex flex-wrap gap-2 text-sm">
               <Badge variant="secondary">{WORK_CLASSIFICATION_LABEL[w.classification]}</Badge>
@@ -251,7 +251,7 @@ export function WorkRequestList({ requests, mode }: { requests: WorkRequestView[
                   ) : null}
                 </td>
                 <td className="p-3">
-                  <StatusBadge status={w.status} />
+                  <StatusBadge status={w.status} withdrawn />
                 </td>
                 <td className="p-3">{actions(w)}</td>
               </tr>

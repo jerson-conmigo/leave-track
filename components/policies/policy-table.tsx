@@ -131,7 +131,7 @@ export function PolicyTable({
                   </div>
                 </div>
                 {scheduledText(p) ? (
-                  <p className="text-sm text-muted-foreground">Scheduled: {scheduledText(p)}</p>
+                  <p className="text-sm text-muted-foreground">Next change: {scheduledText(p)}</p>
                 ) : null}
                 {actions(p)}
               </li>
@@ -145,8 +145,8 @@ export function PolicyTable({
                   <TableHead>Employee</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Leave type</TableHead>
-                  <TableHead className="text-right">Accrual now</TableHead>
-                  <TableHead>Scheduled</TableHead>
+                  <TableHead className="text-right">Current rate (days a month)</TableHead>
+                  <TableHead>Next change</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
                   </TableHead>

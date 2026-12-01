@@ -196,7 +196,7 @@ Design: ADR-LeaveTrack-E003.
 - If the new rate is below an agreed negative-balance recovery deduction still to come, you're
   warned; the agreed deduction still applies, so the balance goes down that month.
 - **History** shows every rate with who set it and when (the original rates appear as
-  "Baseline"). A scheduled rate entered by mistake can be **withdrawn** until its month is
+  "Original rate"). A scheduled rate entered by mistake can be **withdrawn** until its month is
   accrued; it stays in the history.
 - Under the hood (ADR-LeaveTrack-E002): `leave_policy_versions` is the only source of rates and
   is append-only; `public.policy_rates_at` / `lib/policies/rates.ts` resolve the rate for a
@@ -223,8 +223,8 @@ item, links and focus rings take your role's colour too; status colours never ch
 
 - HR Admins only: **Resolutions** lists tracked balances below zero with no open proposal
   (_Needs proposal_), plus _Awaiting employee_, _Declined – review_ and _History_.
-- **Propose** splits the deficit into days converted to Unpaid and days recovered from future
-  accruals (from next month, at most the monthly accrual rate). The two must add up to the
+- **Propose** splits the deficit into days counted as unpaid leave and days taken from future monthly leave
+  (accruals from next month, at most the monthly accrual rate). The two must add up to the
   deficit, which is re-checked when you send. The employee is notified and has the configured
   number of days (default 3) to respond. You can't propose for your own balance.
 - The employee answers on **Balance** before the deadline: **Accept** applies what is still below
@@ -291,7 +291,7 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
 
 ### Holiday / rest day work (TASK-038 Phase B)
 
-- **Holiday work** (everyone): if you worked on a weekend, rest day or holiday, ask for **paid time
+- **Weekend & holiday work** (everyone): if you worked on a weekend, rest day or holiday, ask for **paid time
   off (CTO)** or **cash compensation**. Pick the date and the day type is filled in from the
   holiday calendar (you can't choose it); an ordinary working day is refused. One request per
   date; you can withdraw it while it's pending. Dates up to 60 days back, never in the future.
@@ -307,7 +307,7 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
   confirms one (recorded with who set it), CTO approvals are refused. Local dev data uses a
   sample of 8. To set it before the TASK-040 settings page exists, see migration
   `20261216000000_work_request_guards.sql`.
-- **Cash:** an approved request becomes a record on **Payroll** (HR Admins), marked processed with
+- **Cash:** an approved request becomes a record on **Payroll** (HR Admins), marked **payroll done** with
   an optional payroll reference. **LeaveTrack never calculates pay** — payroll applies the
   treatment for the day type under the employee's terms.
 - API: `GET/POST /api/work-requests`, `POST /api/work-requests/{id}/decision`,
@@ -316,19 +316,19 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
 
 ### Leave and work-request conflicts (TASK-060)
 
-- A day your leave **charges** (a counted leave day) can't also be claimed as holiday / rest day
+- A day your leave **charges** (a counted leave day) can't also be claimed as weekend & holiday
   work, and new leave can't charge a day you've claimed — while either request is pending or
   approved. Withdrawn, cancelled or rejected requests free the date.
 - **Known limitation:** weekends and holidays inside a leave aren't charged, so working one of them
   isn't blocked; the approver sees a "Leave overlap" warning on the request instead.
-- **HR Admins** (Holiday work page): a queue of existing conflicts to record a disposition for
+- **HR Admins** (Weekend & holiday work page): a queue of existing conflicts to record a disposition for
   (keep both, or follow up outside LeaveTrack), and **Record an exception** to let both stand —
   always with a reason, kept permanently; the employee and their manager are notified. Nothing
   changes the requests themselves.
 - The leave form has a calendar next to the date fields: grey days (weekends and holidays) can be
   part of your range but aren't counted. TASK-061: each holiday is named with its type (on the day
   itself for screen readers, and in a "Holidays in your range" list), and the form shows the
-  balance this request would leave ("Balance after this request", flagged when below zero; none
+  balance this request would leave ("Available after this request", flagged when below zero; none
   for Unpaid). `GET /api/holidays` returns HR's full list only to HR Admins — everyone else gets
   live holidays as `{ id, date, name, kind }`.
 - API (HR): `GET /api/work-requests/conflicts`, `POST /api/work-requests/conflict-exceptions`.

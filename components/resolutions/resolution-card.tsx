@@ -46,9 +46,9 @@ export function proposalText(r: {
   recoveryMonths: number | null;
 }): string {
   const parts = [
-    r.unpaidDays > 0 ? `${formatDays(r.unpaidDays)} converted to Unpaid` : null,
+    r.unpaidDays > 0 ? `${formatDays(r.unpaidDays)} counted as unpaid leave` : null,
     r.recoveryDays > 0 && r.monthlyDeduction !== null && r.recoveryStartPeriod && r.recoveryMonths
-      ? `${formatDays(r.recoveryDays)} recovered from your accruals: ${formatDays(r.monthlyDeduction)} a month for ${r.recoveryMonths} ${r.recoveryMonths === 1 ? "month" : "months"} from ${formatMonth(r.recoveryStartPeriod)}`
+      ? `${formatDays(r.recoveryDays)} taken from your future monthly leave: ${formatDays(r.monthlyDeduction)} a month for ${r.recoveryMonths} ${r.recoveryMonths === 1 ? "month" : "months"} from ${formatMonth(r.recoveryStartPeriod)}`
       : null,
   ];
   return parts.filter(Boolean).join(", and ");
@@ -56,9 +56,9 @@ export function proposalText(r: {
 
 function appliedText(r: ResolutionView): string {
   const parts = [
-    (r.unpaidApplied ?? 0) > 0 ? `${formatDays(r.unpaidApplied!)} converted to Unpaid` : null,
+    (r.unpaidApplied ?? 0) > 0 ? `${formatDays(r.unpaidApplied!)} counted as unpaid leave` : null,
     (r.recoveryApplied ?? 0) > 0
-      ? `${formatDays(r.recoveryApplied!)} to be recovered from accruals`
+      ? `${formatDays(r.recoveryApplied!)} to be taken from future monthly leave`
       : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" and ") : "nothing — the balance was no longer below zero";
@@ -88,7 +88,7 @@ export function ResolutionCard({
       <div className="flex flex-wrap items-center gap-2">
         <Scale aria-hidden className="size-5 text-primary" />
         <h2 id="resolution-title" className="text-base font-semibold">
-          Negative balance resolution
+          You&apos;ve used more leave than you had
         </h2>
         <LeaveTypeBadge type={r.leaveType} />
       </div>

@@ -369,9 +369,11 @@ describe.each<[string, () => Promise<Backend>]>([
       const toAna = sent.find((s) => s.recipientId === ana)!.n;
       const toBen = sent.find((s) => s.recipientId === ben)!.n;
       expect(notificationText(toAna)).toMatch(
-        /^Carla .+ \(HR\) recorded that your leave and holiday \/ rest day work on .+ may both stand\. Reason: Called in for the release$/,
+        /^Carla .+ \(HR\) recorded that your leave and weekend & holiday work on .+ may both stand\. Reason: Called in for the release$/,
       );
-      expect(notificationText(toBen)).toMatch(/recorded that Ana Reyes's leave and holiday/);
+      expect(notificationText(toBen)).toMatch(
+        /recorded that Ana Reyes's leave and weekend & holiday/,
+      );
       expect(notificationHref(toAna)).toBe("/work-requests");
       expect(notificationHref(toBen)).toBe("/approvals");
     });

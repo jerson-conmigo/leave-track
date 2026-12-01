@@ -369,10 +369,11 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         action: AuditAction;
         actor_name: string;
         occurred_at: unknown;
+        request_decided: boolean;
       }>(
         `select a.id, r.id request_id, e.name employee_name, t.name type_name,
                 r.start_date::text, r.end_date::text, r.days, a.action::text, act.name actor_name,
-                a.occurred_at
+                a.occurred_at, r.decided_at is not null request_decided
            from audit_log a
            join leave_requests r on r.id = a.leave_request_id
            join users e on e.id = r.user_id
@@ -397,6 +398,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         action: r.action,
         actorName: r.actor_name,
         occurredAt: toIso(r.occurred_at),
+        requestDecided: r.request_decided,
       }));
     },
 

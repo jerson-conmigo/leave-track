@@ -134,15 +134,15 @@ test("TASK-061 AC4: the balance left after the request — tracked types only, b
   await page.locator('input[name="endDate"]').fill(shift(monday, 1)); // 2 working days
 
   await choose(/^Sick/); // 5 available
-  await expect(page.getByText("Balance after this request: 3 days of Sick")).toBeVisible();
+  await expect(page.getByText("Available after this request: 3 days of Sick")).toBeVisible();
   await choose(/^Vacation/); // 0.25 available (11.25 confirmed − 11 pending)
   await expect(
     page.getByText(
-      "Balance after this request: -1.75 days of Vacation (below zero — HR will review it)",
+      "Available after this request: -1.75 days of Vacation (below zero — HR will review it)",
     ),
   ).toBeVisible();
   await choose(/^Unpaid/); // not tracked: no balance line
-  await expect(page.getByText(/Balance after this request/)).toHaveCount(0);
+  await expect(page.getByText(/Available after this request/)).toHaveCount(0);
   expect(await seriousA11yViolations(page)).toEqual([]);
 });
 

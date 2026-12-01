@@ -76,7 +76,8 @@ export async function decideLeaveRequest(
   if (balanceAfter !== null && balanceAfter < 0) {
     warnings.push({
       code: "NEGATIVE_BALANCE",
-      message: `${employee.name}'s ${leaveType.name} balance is now ${formatDayNumber(balanceAfter)} days (HR override).`,
+      // TASK-062: plain words — what happened and who follows up (was "(HR override)").
+      message: `Approved. ${employee.name}'s ${leaveType.name} balance is now ${formatDayNumber(balanceAfter)} days — below zero, so HR will follow up.`,
       leaveType: leaveType.name,
       balanceAfter,
     });

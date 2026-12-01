@@ -96,7 +96,7 @@ test("mobile nav sheet lists the role's links (HR)", async ({ context, page }) =
     "New request",
     "My requests",
     "Balance",
-    "Holiday work", // TASK-038 Phase B
+    "Weekend & holiday work", // TASK-038 Phase B (TASK-062 wording)
     "Approvals", // TASK-026: HR Admins decide their managers' and HR peers' requests
     "Audit report",
     "Leave policies",

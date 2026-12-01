@@ -259,7 +259,7 @@ test("TASK-038 B: the holiday / rest day work page passes at every viewport", as
 }) => {
   await signInAs(context, "employee", USERS.ana);
   await page.goto("/work-requests");
-  await expect(page.getByRole("heading", { name: "Holiday / rest day work" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Weekend & holiday work" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectTapTargets(page);
   expect(await seriousA11yViolations(page)).toEqual([]);
@@ -303,7 +303,7 @@ test("TASK-061: holiday names and the balance after the request fit every viewpo
   await expect(
     page.getByRole("list", { name: "Holidays in your range (not counted)" }).getByRole("listitem"),
   ).toHaveCount(2);
-  await expect(page.getByText(/Balance after this request:/)).toBeVisible();
+  await expect(page.getByText(/Available after this request:/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectTapTargets(page);
   expect(await seriousA11yViolations(page)).toEqual([]);

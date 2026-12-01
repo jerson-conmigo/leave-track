@@ -288,3 +288,28 @@ describe("policies and org stats (B13 closed)", () => {
     expect((await repo.getOrgStats(new Date("2026-11-26T00:00:00Z"))).employeeCount).toBe(9);
   });
 });
+
+describe("TASK-062 (AC4) — withdrawn vs cancelled in the audit report", () => {
+  it("flags whether each entry's request was decided — a cancelled event of an undecided request reads 'Withdrawn'", async () => {
+    // Seed request 1 is pending (never decided); request 3 was approved.
+    await db.query(
+      `update leave_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = user_id
+        where id = $1`,
+      [req(1)],
+    );
+    await db.query(
+      `insert into audit_log (leave_request_id, actor_id, action)
+       select id, user_id, 'cancelled' from leave_requests where id = $1`,
+      [req(1)],
+    );
+    const log = await repo.listAudit({ employeeId: USER_IDS.ana });
+    const withdrawn = log.filter((e) => e.requestId === req(1));
+    expect(withdrawn.map((e) => e.action).sort()).toEqual(["cancelled", "submitted"]);
+    expect(withdrawn.every((e) => e.requestDecided === false)).toBe(true);
+    expect(log.filter((e) => e.requestId === req(3)).every((e) => e.requestDecided)).toBe(true);
+    // The mock store derives it the same way.
+    const mock = await mockRepository.listAudit({ employeeId: USER_IDS.ana });
+    expect(mock.find((e) => e.requestId === req(3))?.requestDecided).toBe(true);
+    expect(mock.find((e) => e.requestId === req(1))?.requestDecided).toBe(false);
+  });
+});

@@ -8,7 +8,7 @@ import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { getWorkRequestDeps, listOpenConflicts } from "@/lib/work-requests";
 
-export const metadata: Metadata = { title: "Holiday work" };
+export const metadata: Metadata = { title: "Weekend & holiday work" };
 
 export default async function WorkRequestsPage() {
   const session = await requireSession();
@@ -25,7 +25,7 @@ export default async function WorkRequestsPage() {
   return (
     <>
       <PageHeader
-        title="Holiday / rest day work"
+        title="Weekend & holiday work"
         description="Worked on a weekend, rest day or holiday? Ask for paid time off (CTO) or cash compensation. This isn't a leave request."
       />
       <Card className="mb-8 py-6">

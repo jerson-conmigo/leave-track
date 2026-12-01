@@ -13,7 +13,7 @@ export const OVERLAP_MESSAGE =
 
 /** TASK-060 (PRD R-12): a leave day the employee already claimed as holiday / rest day work. */
 export const WORK_CONFLICT_MESSAGE =
-  "You have a holiday / rest day work request for one of these days. A day can't be both leave and claimed work — change your dates, withdraw the work request, or ask HR to record an exception.";
+  "You have a weekend & holiday work request for one of these days. A day can't be both leave and claimed work — change your dates, withdraw the work request, or ask HR to record an exception.";
 
 /** Calendar days in [start, end], inclusive — the same span as lib/format.ts calendarDays. The
  *  90-day maximum stays calendar-based (TASK-038, D9). */

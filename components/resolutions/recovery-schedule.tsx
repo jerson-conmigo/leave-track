@@ -17,7 +17,7 @@ export function RecoverySchedule({ rows }: { rows: RecoveryScheduleRow[] }) {
       </h3>
       <p className="text-sm text-muted-foreground">
         {remaining > 0
-          ? `${formatDays(remaining)} still to be deducted from your monthly accruals.`
+          ? `${formatDays(remaining)} still to be taken from your future monthly leave.`
           : "Every scheduled deduction has been applied."}
       </p>
       <ul aria-labelledby="recovery-schedule-title" className="flex flex-col divide-y text-sm">

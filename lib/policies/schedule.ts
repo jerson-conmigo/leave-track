@@ -67,7 +67,7 @@ export async function schedulePolicy(
     if (outcome.reason === "not_accruing") {
       throw new AppError(
         "VALIDATION_ERROR",
-        "CTO is credited only by approved holiday / rest day work, so it has no accrual policy.",
+        "CTO is credited only by approved weekend & holiday work, so it has no accrual policy.",
       );
     }
     throw new AppError(

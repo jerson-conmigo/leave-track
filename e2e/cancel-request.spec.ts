@@ -35,7 +35,7 @@ const vacationAvailable = async (request: APIRequestContext) => {
     .available as number;
 };
 
-test("withdraw a pending request: confirm, Cancelled, approver notified (AC1)", async ({
+test("withdraw a pending request: confirm, Withdrawn, approver notified (AC1)", async ({
   context,
   page,
 }) => {
@@ -50,6 +50,8 @@ test("withdraw a pending request: confirm, Cancelled, approver notified (AC1)", 
   await expect(dialog).toContainText("Withdraw this request?");
   await dialog.getByRole("button", { name: "Withdraw request" }).tap();
   await expect(page.locator("[data-sonner-toast]")).toContainText("Request withdrawn");
+  // TASK-062 (AC4): stored as cancelled, SHOWN as "Withdrawn" (it was never decided).
+  await expect(page.locator('[data-slot="badge"]', { hasText: "Withdrawn" }).first()).toBeVisible();
   const { data } = await (await page.request.get("/api/leave-requests?scope=mine")).json();
   expect(data.requests.find((r: { id: string }) => r.id === id).status).toBe("cancelled");
 
@@ -84,6 +86,9 @@ test("cancel approved future leave: its days go back to the balance (AC2)", asyn
   await expect(dialog).toContainText("go back to your balance");
   await dialog.getByRole("button", { name: "Cancel leave" }).tap();
   await expect(page.locator("[data-sonner-toast]")).toContainText("Leave cancelled");
+  // TASK-062 (AC4): approved first, then cancelled → shown as "Cancelled", not "Withdrawn".
+  await expect(page.locator('[data-slot="badge"]', { hasText: "Cancelled" }).first()).toBeVisible();
+  await expect(page.locator('[data-slot="badge"]', { hasText: "Withdrawn" })).toHaveCount(0);
   expect(await vacationAvailable(page.request)).toBe(before);
 });
 

@@ -185,7 +185,7 @@ export function ProposeDialog({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={ids.recovery}>Recover from accruals (days)</Label>
+            <Label htmlFor={ids.recovery}>Take from future monthly leave (days)</Label>
             <Input
               id={ids.recovery}
               inputMode="decimal"

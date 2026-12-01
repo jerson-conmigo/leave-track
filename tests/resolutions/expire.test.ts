@@ -161,7 +161,7 @@ describe.each<[string, () => Promise<Backend>]>([
     const mine = (await b.repo.listNotifications(sam)).find((n) => n.type === "resolution.expired");
     const hr = (await b.repo.listNotifications(carla)).find((n) => n.type === "resolution.expired");
     expect(mine && notificationText(mine)).toMatch(
-      /^Your Vacation resolution wasn't answered by the deadline: 1\.25 days converted to Unpaid\.$/,
+      /^Your Vacation resolution wasn't answered by the deadline: 1\.25 days counted as unpaid leave\.$/,
     );
     expect(mine && notificationHref(mine)).toBe("/balance");
     expect(hr && notificationText(hr)).toMatch(/^Sam .*'s Vacation resolution wasn't answered/);

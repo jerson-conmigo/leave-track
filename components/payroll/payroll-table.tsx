@@ -24,7 +24,7 @@ import type { PayrollRecordView } from "@/lib/work-requests/types";
 
 /**
  * TASK-038 Phase B (HR Admin) — cash compensation records for payroll: the classification and
- * hours payroll needs, and "Mark processed" (once, with an optional payroll reference). The app
+ * hours payroll needs, and "Mark payroll done" (once, with an optional payroll reference). The app
  * never calculates pay; payroll applies the treatment for each day type.
  */
 export function PayrollTable({
@@ -63,25 +63,25 @@ export function PayrollTable({
               </p>
               <p className="text-xs text-muted-foreground">
                 {r.status === "processed"
-                  ? `Processed by ${r.processedByName ?? "Unknown"} on ${formatDateTime(r.processedAt!)}${r.payrollReference ? ` · ${r.payrollReference}` : ""}`
-                  : "Approved — awaiting payroll processing"}
+                  ? `Done in payroll — recorded by ${r.processedByName ?? "Unknown"} on ${formatDateTime(r.processedAt!)}${r.payrollReference ? ` · ${r.payrollReference}` : ""}`
+                  : "Approved — not yet done in payroll"}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={r.status === "processed" ? "secondary" : "outline"}>
-                {r.status === "processed" ? "Processed" : "Approved"}
+                {r.status === "processed" ? "Done in payroll" : "Approved"}
               </Badge>
               {r.status === "approved" && r.userId !== sessionUserId ? (
                 <Button
                   size="sm"
                   className="min-h-11 md:min-h-8"
-                  aria-label={`Mark processed: ${r.employeeName}, ${formatDate(r.workDate)}`}
+                  aria-label={`Mark payroll done: ${r.employeeName}, ${formatDate(r.workDate)}`}
                   onClick={(e) => {
                     setTrigger(e.currentTarget);
                     setProcessing(r);
                   }}
                 >
-                  Mark processed
+                  Mark payroll done
                 </Button>
               ) : null}
             </div>
@@ -122,7 +122,7 @@ function ProcessDialog({
       setError(r.error.message);
       return;
     }
-    toast.success("Marked processed");
+    toast.success("Marked as done in payroll");
     onClose();
   }
 
@@ -136,10 +136,11 @@ function ProcessDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Mark processed</DialogTitle>
+          <DialogTitle>Mark payroll done</DialogTitle>
           <DialogDescription>
             {record.employeeName} · {formatDate(record.workDate)} ·{" "}
-            {WORK_CLASSIFICATION_LABEL[record.classification]}. Confirm payroll has handled it.
+            {WORK_CLASSIFICATION_LABEL[record.classification]}. Records that payroll has paid or
+            otherwise handled this compensation; LeaveTrack itself pays nothing.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
@@ -163,7 +164,7 @@ function ProcessDialog({
           </Button>
           <Button onClick={confirm} disabled={pending}>
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            Mark processed
+            Mark payroll done
           </Button>
         </DialogFooter>
       </DialogContent>

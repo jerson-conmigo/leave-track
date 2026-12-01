@@ -45,14 +45,14 @@ test("HR schedules a rate, sees it scheduled and in the history, then withdraws 
   await expect(page.locator("[data-sonner-toast]").first()).toContainText("Rate scheduled");
   await expect(dialog).toBeHidden();
   await expect(change).toBeFocused(); // focus returns to the trigger
-  await expect(page.getByText(`Scheduled: 2 days / month from ${month}`)).toBeVisible();
+  await expect(page.getByText(`Next change: 2 days / month from ${month}`)).toBeVisible();
 
   await page.getByRole("button", { name: "History for Ana Reyes, Vacation" }).first().click();
   const history = page.getByRole("dialog");
   const versions = history.getByRole("list", { name: "Policy versions" });
   await expect(versions).toContainText(`2 days a month from ${month}`);
   await expect(versions).toContainText("Set by Carla Diaz");
-  await expect(versions).toContainText("Baseline");
+  await expect(versions).toContainText("Original rate");
   await page.reload(); // drop the toast before the axe scan of the history state
   await page.getByRole("button", { name: "History for Ana Reyes, Vacation" }).first().click();
   await expect(page.getByRole("list", { name: "Policy versions" })).toBeVisible();
