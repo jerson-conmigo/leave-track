@@ -3,6 +3,7 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   CalendarPlus,
+  CalendarRange,
   ChartColumn,
   ClipboardCheck,
   LayoutDashboard,
@@ -26,6 +27,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/requests", label: "My requests", icon: ListChecks, group: "me" },
   { href: "/balance", label: "Balance", icon: Wallet, group: "me" },
   { href: "/work-requests", label: "Weekend & holiday work", icon: BriefcaseBusiness, group: "me" }, // TASK-038 B
+  { href: "/calendar", label: "Calendar", icon: CalendarRange, group: "me" }, // TASK-049
   { href: "/analytics", label: "Analytics", icon: ChartColumn, group: "me" }, // TASK-048
   { href: "/approvals", label: "Approvals", icon: ClipboardCheck, group: "manage" },
   { href: "/audit", label: "Audit report", icon: ScrollText, group: "manage" },

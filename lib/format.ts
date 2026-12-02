@@ -1,7 +1,9 @@
 /**
  * Formatting helpers. All date math is done in UTC on YYYY-MM-DD strings so
- * server and client render identically (no hydration mismatch).
+ * server and client render identically (no hydration mismatch). Timestamps are shown in
+ * Philippine Time (lib/time.ts); date-only values are never time-zone converted.
  */
+import { formatPhtDate, formatPhtDateTime } from "@/lib/time";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -27,16 +29,6 @@ const dateFmt = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-const dateTimeFmt = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: "UTC",
-  timeZoneName: "short",
-});
-
 /**
  * Node's ICU and browser ICU disagree on Unicode spaces (e.g. Node emits
  * U+2009 around the range dash and U+202F before AM/PM; Chrome emits U+0020).
@@ -50,8 +42,21 @@ export function formatDate(iso: string): string {
   return plain(dateFmt.format(new Date(toUtc(iso))));
 }
 
+/**
+ * An actual TIMESTAMP, in Philippine Time: "Nov 18, 2026, 5:12 PM PHT" (TASK-049, D1 — every place
+ * that shows a timestamp goes through here; stored values stay UTC). Date-only values use
+ * formatDate / formatDateRange below and are never converted.
+ */
 export function formatDateTime(iso: string): string {
-  return plain(dateTimeFmt.format(new Date(iso)));
+  return formatPhtDateTime(iso);
+}
+
+/**
+ * The Philippine DATE of a TIMESTAMP ("Dec 3, 2026") — submitted-on, respond-by and as-of dates.
+ * Never use formatDate on a timestamp: it reads the UTC date. Date-only values still use formatDate.
+ */
+export function formatTimestampDate(iso: string): string {
+  return formatPhtDate(iso);
 }
 
 export function formatDateRange(startDate: string, endDate: string): string {

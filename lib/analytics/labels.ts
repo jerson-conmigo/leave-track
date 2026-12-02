@@ -1,14 +1,11 @@
-import type { AnalyticsScope, AnalyticsView } from "@/lib/analytics/types";
+import type { AnalyticsView } from "@/lib/analytics/types";
+import { SCOPE_LABEL } from "@/lib/scope/types";
 
 /**
  * TASK-048 — wording shared by the page and the (client) chart components. No dependencies, so a
  * client bundle can import it without pulling in the service.
  */
-export const SCOPE_LABEL: Record<AnalyticsScope, string> = {
-  me: "My leave",
-  team: "My team",
-  org: "Organisation",
-};
+export { SCOPE_LABEL } from "@/lib/scope/types";
 
 const MONTH_NAMES = [
   "January",

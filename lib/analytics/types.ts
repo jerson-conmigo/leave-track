@@ -1,4 +1,5 @@
 import type { LeaveTypeName } from "@/lib/data/types";
+import { VIEW_SCOPES, type ViewScope } from "@/lib/scope/types";
 
 /**
  * TASK-048 (US-21) — leave analytics from the balance ledger.
@@ -6,8 +7,8 @@ import type { LeaveTypeName } from "@/lib/data/types";
  * The scope is decided INSIDE the SQL from the acting user's own row (never from a caller-supplied
  * id), so a page bug can't widen it.
  */
-export const ANALYTICS_SCOPES = ["me", "team", "org"] as const;
-export type AnalyticsScope = (typeof ANALYTICS_SCOPES)[number];
+export const ANALYTICS_SCOPES = VIEW_SCOPES;
+export type AnalyticsScope = ViewScope;
 
 export type AnalyticsLeaveType = { id: string; name: LeaveTypeName };
 /** Someone in the viewer's scope — named, so a manager or HR knows whose leave they're looking at. */

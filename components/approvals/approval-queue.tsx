@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table";
 import { mockSubmit } from "@/lib/data/mock/actions";
 import type { ActionResult, RequestStatus, TeamRequestView } from "@/lib/data/types";
-import { formatDate, formatDateRange, formatDays } from "@/lib/format";
+import { formatDateRange, formatDays, formatTimestampDate } from "@/lib/format";
 
 type ApprovalQueueProps = {
   /** Already scoped server-side to the requests this user may decide (BR-02, TASK-026). */
@@ -126,7 +126,9 @@ export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueue
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-medium">{r.employee.name}</p>
-                <p className="text-xs text-muted-foreground">Requested {formatDate(r.createdAt)}</p>
+                <p className="text-xs text-muted-foreground">
+                  Requested {formatTimestampDate(r.createdAt)}
+                </p>
               </div>
               <LeaveTypeBadge type={r.leaveType} />
             </div>
@@ -159,7 +161,9 @@ export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueue
               <TableRow key={r.id}>
                 <TableCell>
                   <p className="font-medium">{r.employee.name}</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(r.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatTimestampDate(r.createdAt)}
+                  </p>
                 </TableCell>
                 <TableCell>
                   <LeaveTypeBadge type={r.leaveType} />

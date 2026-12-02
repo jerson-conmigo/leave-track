@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDate, formatDays, formatMonth } from "@/lib/format";
+import { formatDays, formatMonth, formatTimestampDate } from "@/lib/format";
 import type { RecoveryScheduleRow, ResolutionView } from "@/lib/resolutions/types";
 import { RecoverySchedule } from "@/components/resolutions/recovery-schedule";
 import { ResponseReasonSchema } from "@/lib/resolutions/validation";
@@ -102,7 +102,7 @@ export function ResolutionCard({
           {open ? (
             <>
               <p className="text-sm font-medium">
-                Please respond by {formatDate(r.respondBy)}
+                Please respond by {formatTimestampDate(r.respondBy)}
                 {timeLeft ? ` (${timeLeft})` : ""}.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -112,8 +112,8 @@ export function ResolutionCard({
             </>
           ) : (
             <p role="status" className="text-sm font-medium">
-              The deadline to respond ({formatDate(r.respondBy)}) has passed. This proposal can no
-              longer be answered.
+              The deadline to respond ({formatTimestampDate(r.respondBy)}) has passed. This proposal
+              can no longer be answered.
             </p>
           )}
         </>
@@ -128,7 +128,7 @@ export function ResolutionCard({
         </p>
       ) : r.status === "expired" ? (
         <p role="status" className="text-sm">
-          Nobody answered by the deadline ({formatDate(r.respondBy)}), so it was converted
+          Nobody answered by the deadline ({formatTimestampDate(r.respondBy)}), so it was converted
           automatically. Applied: {appliedText(r)}.
         </p>
       ) : (

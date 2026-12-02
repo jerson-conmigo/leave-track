@@ -6,7 +6,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/data/types";
-import { formatDate } from "@/lib/format";
+import { formatTimestampDate } from "@/lib/format";
 import { notificationHref, notificationText } from "@/lib/notifications/format";
 import type { Notification } from "@/lib/notifications/types";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,7 @@ export function NotificationList({ notifications, onMarkRead }: Props) {
                   {notificationText(n)}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                  <span>{formatDate(n.createdAt)}</span>
+                  <span>{formatTimestampDate(n.createdAt)}</span>
                   <span aria-hidden>·</span>
                   {/* ≥ 44px tall on touch screens (US-06), compact from md up. */}
                   <Link

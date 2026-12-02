@@ -3,7 +3,7 @@ import { leaveTypeMeta } from "@/components/leave/leave-type-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BalanceSummary } from "@/lib/data/types";
-import { formatDate, formatDayNumber, formatDays } from "@/lib/format";
+import { formatDayNumber, formatDays, formatTimestampDate } from "@/lib/format";
 import { leaveTypeLabel } from "@/lib/leave-types/labels";
 import { cn } from "@/lib/utils";
 
@@ -117,7 +117,7 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
             {variant === "full" && leaveType.accrues ? (
               <p className="mt-3 text-xs text-muted-foreground">
                 {asOf
-                  ? `Monthly leave last added on ${formatDate(asOf)}`
+                  ? `Monthly leave last added on ${formatTimestampDate(asOf)}`
                   : "No monthly leave added yet"}
               </p>
             ) : null}

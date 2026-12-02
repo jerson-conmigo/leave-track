@@ -95,6 +95,28 @@ database are unchanged.
 | Month not finished yet                    | **—**                                                            |
 | Why unpaid leave isn't shown              | "unpaid leave doesn't change a balance, so it isn't here"        |
 
+## Calendar (TASK-049)
+
+| Concept                                   | On screen                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| The page                                  | **Calendar**                                                     |
+| Views                                     | **My leave** / **My team** / **Organisation** (as in Analytics)  |
+| Layouts                                   | **Month grid** / **List**                                        |
+| Month navigation                          | **Previous** · **Next** · **Today** (Philippine dates)           |
+| Waiting for approval                      | **Pending approval** (dashed outline AND the words)              |
+| Decided                                   | **Approved**                                                     |
+| Non-working days                          | **Weekend** · **Holiday: {name}** (muted AND written out)        |
+| A day with more people than fit           | **+N more** (opens the day's details); phone cells show a count  |
+| Truncated month                           | **Showing the first 500 leave requests … pick a person or your team to narrow it down.** |
+
+## Time (TASK-049)
+
+| Concept                                   | On screen                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| A timestamp (when something happened)     | **Dec 2, 2026, 5:12 PM PHT** — Philippine Time, label "PHT"      |
+| The date of a timestamp (submitted on, respond by, last added on) | **Dec 3, 2026** — the Philippine date |
+| A date with no time (leave dates)         | **Dec 21 – 31, 2026** — shown as written, never shifted          |
+
 ## Strings reviewed (TASK-062)
 
 Scope (decision D3): the 14 examples from the TASK-038 gap analysis, plus a sweep of the same

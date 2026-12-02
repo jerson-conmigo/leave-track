@@ -225,6 +225,20 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
   (`role="img"` + title + summary) with a table of the same numbers, tells leave types apart by
   name, icon and shape as well as colour, and says WHOSE leave it is (`?person=` only narrows within
   the viewer's scope).
+- Leave calendar (TASK-049, ADR-LeaveTrack-E016): `/calendar` is read-only. Who is visible comes from
+  the shared `lib/scope/people.ts` (the same set Analytics uses; never from a client-supplied id;
+  `?person=` only narrows). The store selects an explicit column list — never a reason, decision
+  note, balance or email (`tests/leave-calendar/privacy.test.ts` checks the SQL and the output).
+  Leave sits on the dates it CHARGED (`public.leave_charges_date` / `leaveChargedDates`: holidays as
+  they were at submission); `days` is the stored count, never recounted. A forced `?layout=` sets
+  the element's own display (`table` / `flex`), never `block`.
+- **Time (ARCH D19):** timestamps are stored in UTC and shown in Philippine Time ("PHT") ONLY through
+  `formatDateTime` (a time) or `formatTimestampDate` (the Philippine date of a timestamp) in
+  lib/format.ts → lib/time.ts — never `formatDate` on a timestamp, which reads the UTC date; never `toLocale*`, `Intl.DateTimeFormat` or a zone
+  name anywhere else (a structural test enforces it). Date-only values (`YYYY-MM-DD`) are calendar
+  dates and are never converted. The business-rule clocks (past-start, cancel-before-start, accrual
+  months, audit date filters, nudges, Analytics ledger cutoffs) stay on UTC until TASK-065: between
+  00:00 and 08:00 PHT the UTC date is one day behind.
 - Two-step verification (TASK-046, ADR-LeaveTrack-E014): `getSession()` refuses a session whose
   provider session isn't `aal2` when the users row is an HR Admin or the identity has a verified
   authenticator app (`lib/auth/mfa-policy.ts`) — on every request, never from token claims. Sign-in

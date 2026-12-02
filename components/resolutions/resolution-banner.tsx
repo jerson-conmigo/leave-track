@@ -2,7 +2,7 @@ import { Scale, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { BalanceSummary } from "@/lib/data/types";
-import { formatDate, formatDays } from "@/lib/format";
+import { formatDays, formatTimestampDate } from "@/lib/format";
 import type { ResolutionView } from "@/lib/resolutions/types";
 
 const LINK =
@@ -31,7 +31,7 @@ export function ResolutionBanner({
         <AlertDescription>
           <p>
             HR proposed how to resolve your deficit of {formatDays(resolution.deficit)}. Please
-            respond by {formatDate(resolution.respondBy)}
+            respond by {formatTimestampDate(resolution.respondBy)}
             {timeLeft ? ` (${timeLeft})` : ""}.
           </p>
           <Link href="/balance" className={LINK}>

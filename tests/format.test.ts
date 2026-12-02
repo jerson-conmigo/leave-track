@@ -51,7 +51,7 @@ describe("hydration-safe date formatting", () => {
 
   it("formatDateTime uses only plain spaces", () => {
     const out = formatDateTime("2026-11-18T09:12:00.000Z");
-    expect(out).toBe("Nov 18, 2026, 9:12 AM UTC");
+    expect(out).toBe("Nov 18, 2026, 5:12 PM PHT");
     expect(out).not.toMatch(unicodeSpace);
   });
 });

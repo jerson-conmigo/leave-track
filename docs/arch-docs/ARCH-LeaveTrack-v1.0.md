@@ -159,6 +159,7 @@ mappings for every new named constraint. Server actions mirror the routes.
 | D16 | Rate limits are stored in a Postgres table (no new service).                                |
 | D17 | Charts use Recharts (pinned exact version, client components on /analytics only; changed from inline SVG on 2026-12-02 for tooltips and per-person views). Every chart keeps a text alternative and a table of its numbers. |
 | D18 | A negative balance never blocks new requests (warn, don't block).                           |
+| D19 | **Time (TASK-049):** timestamps are stored in UTC and displayed in Philippine Time (`Asia/Manila`, "PHT") through the shared `formatDateTime`; date-only values are calendar dates and never converted; business-rule clocks (past-start, cancel-before-start, accrual, audit filters, nudges, Analytics cutoffs) stay on UTC until TASK-065. ADR-LeaveTrack-E016. |
 
 ### Considered and not adopted
 

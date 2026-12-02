@@ -1,24 +1,13 @@
 import type { AnalyticsStore } from "@/lib/analytics/store";
-import type { AnalyticsRaw, AnalyticsScope } from "@/lib/analytics/types";
+import type { AnalyticsRaw } from "@/lib/analytics/types";
 import { mockDb } from "@/lib/data/mock/store";
+import { scopePeople } from "@/lib/scope/memory";
 
 /** Integer hundredths: sums of two-decimal days never drift (the database sums numeric exactly). */
 const cents = (n: number) => Math.round(n * 100);
 const fromCents = (c: number) => c / 100;
 const year = (iso: string) => new Date(iso).getUTCFullYear();
 const monthKey = (date: string) => date.slice(0, 7);
-
-/** Mirrors `allowed_all` in postgres-store.ts. */
-function scopePeople(actorId: string, scope: AnalyticsScope): Set<string> {
-  const actor = mockDb.users.find((u) => u.id === actorId);
-  if (!actor || !actor.isActive) return new Set();
-  if (scope === "me") return new Set([actor.id]);
-  if (scope === "team") {
-    if (actor.role !== "manager" && actor.role !== "hr_admin") return new Set();
-    return new Set(mockDb.users.filter((u) => u.managerId === actor.id).map((u) => u.id));
-  }
-  return actor.role === "hr_admin" ? new Set(mockDb.users.map((u) => u.id)) : new Set();
-}
 
 /** AnalyticsStore over the in-memory mock DB (TASK-048) — same rules, same exactness. */
 export const memoryAnalyticsStore: AnalyticsStore = {

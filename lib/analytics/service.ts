@@ -1,15 +1,11 @@
 import type { Session } from "@/lib/auth/session";
 import type { AnalyticsStore } from "@/lib/analytics/store";
-import { type AnalyticsScope, type AnalyticsView } from "@/lib/analytics/types";
+import type { AnalyticsView } from "@/lib/analytics/types";
+import { SCOPES_FOR_ROLE } from "@/lib/scope/types";
 import { parseAnalyticsParams } from "@/lib/analytics/validation";
-import { LEAVE_TYPE_NAMES, type Role } from "@/lib/data/types";
+import { LEAVE_TYPE_NAMES } from "@/lib/data/types";
 
-/** The views a role may open, the first being its default. */
-export const SCOPES_FOR_ROLE: Record<Role, readonly AnalyticsScope[]> = {
-  employee: ["me"],
-  manager: ["team", "me"],
-  hr_admin: ["org", "me"],
-};
+export { SCOPES_FOR_ROLE } from "@/lib/scope/types";
 
 export { SCOPE_LABEL } from "@/lib/analytics/labels";
 

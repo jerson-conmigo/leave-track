@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ActionResult, LeaveRequestView } from "@/lib/data/types";
-import { formatDate, formatDateRange, formatDays } from "@/lib/format";
+import { formatDateRange, formatDays, formatTimestampDate } from "@/lib/format";
 
 type RequestListProps = {
   requests: LeaveRequestView[];
@@ -84,7 +84,7 @@ export function RequestList({
             <p className="text-sm text-muted-foreground">{formatDays(r.days)}</p>
             <p className="mt-2 text-sm break-words">{r.reason}</p>
             <p className="mt-3 text-xs text-muted-foreground">
-              Requested {formatDate(r.createdAt)}
+              Requested {formatTimestampDate(r.createdAt)}
               {r.decidedByName && r.decidedAt
                 ? ` · ${r.status === "approved" ? "Approved" : "Rejected"} by ${r.decidedByName}`
                 : ""}

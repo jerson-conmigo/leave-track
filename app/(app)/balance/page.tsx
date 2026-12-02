@@ -8,7 +8,7 @@ import { ResolutionCard } from "@/components/resolutions/resolution-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
-import { formatDate, formatTimeLeft } from "@/lib/format";
+import { formatTimeLeft, formatTimestampDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Balance" };
 
@@ -41,7 +41,7 @@ export default async function BalancePage() {
         title="Your leave balance"
         description={
           asOf
-            ? `Monthly leave last added on ${formatDate(asOf)}. Each leave type is tracked separately.`
+            ? `Monthly leave last added on ${formatTimestampDate(asOf)}. Each leave type is tracked separately.`
             : "No monthly leave added yet. Each leave type is tracked separately."
         }
       />

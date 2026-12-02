@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatDays, formatMonth } from "@/lib/format";
+import { formatDays, formatMonth, formatTimestampDate } from "@/lib/format";
 import type { ResolutionStatus, ResolutionView } from "@/lib/resolutions/types";
 
 const STATUS_LABEL: Record<ResolutionStatus, string> = {
@@ -56,7 +56,7 @@ export function ResolutionTable({
             </div>
             <p className="text-sm">{plan(r)}</p>
             <p className="text-xs text-muted-foreground">
-              {STATUS_LABEL[r.status]} · respond by {formatDate(r.respondBy)} · by{" "}
+              {STATUS_LABEL[r.status]} · respond by {formatTimestampDate(r.respondBy)} · by{" "}
               {r.proposedByName}
             </p>
           </li>
@@ -82,7 +82,7 @@ export function ResolutionTable({
                 </TableCell>
                 <TableCell className="whitespace-normal">{plan(r)}</TableCell>
                 <TableCell>{STATUS_LABEL[r.status]}</TableCell>
-                <TableCell className="tabular-nums">{formatDate(r.respondBy)}</TableCell>
+                <TableCell className="tabular-nums">{formatTimestampDate(r.respondBy)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

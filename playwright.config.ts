@@ -38,12 +38,14 @@ export default defineConfig({
     { name: "mobile-375", use: { ...mobile, viewport: { width: 375, height: 667 } } },
     {
       name: "mobile-320",
-      testMatch: /(request-form|balance|profile|analytics|two-step-setting)\.mobile\.spec\.ts/,
+      testMatch:
+        /(request-form|balance|profile|analytics|two-step-setting|calendar-page)\.mobile\.spec\.ts/,
       use: { ...mobile, viewport: { width: 320, height: 568 } },
     },
     {
       name: "landscape",
-      testMatch: /(request-form|balance|profile|analytics|two-step-setting)\.mobile\.spec\.ts/,
+      testMatch:
+        /(request-form|balance|profile|analytics|two-step-setting|calendar-page)\.mobile\.spec\.ts/,
       use: { ...mobile, viewport: { width: 667, height: 375 } },
     },
   ],

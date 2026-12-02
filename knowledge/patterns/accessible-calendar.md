@@ -14,3 +14,20 @@
   week row share the width (`flex-1`) and keep cells 44px tall for the tap-target rule.
 - Keep the typed date inputs next to the calendar and in sync (keyboard / fast entry, existing
   tests); the shown month follows a typed start date.
+
+## The month grid and list (learned in TASK-049)
+
+- **A calendar grid is a real `<table>`:** a caption, `th scope="col"` weekday headers (Monday first),
+  one `td` per day. Days with leave carry LINKS (few tab stops); the cell text itself is plain text.
+  The list (an `ol` of headed days) is the equivalent, not a different feature.
+- **Compact below `md`:** seven columns share the width, so a phone cell is the day number plus a
+  count that opens the day. Weekday heads become single letters (visible, `aria-hidden`) with the full
+  day name `sr-only` — the short names don't fit 320px at 200% text.
+- **Label in name for links:** the link's visible text ("4", "+1 more") must be inside its accessible
+  name ("4 people out on Thursday 10 December 2026", "+1 more on …").
+- **Never `block` a table or a flex list to show it.** `className="block"` turns a `<table>` into a
+  block (the columns then size from their content and overflow at 200% text) and strips `flex`/`gap`
+  from a list. A forced layout sets the element's OWN display (`table`, `flex`); the hidden state is
+  `hidden`, which also removes it from the accessibility tree (only one layout is read).
+- **Say it in words:** weekend and holiday cells are muted AND labelled ("Weekend", "Holiday: …"); pending
+  leave is dashed AND says "Pending approval"; today is a filled number AND announced.

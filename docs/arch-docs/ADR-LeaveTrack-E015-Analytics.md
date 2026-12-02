@@ -55,6 +55,8 @@ their role allows. Every balance change already writes an append-only `balance_l
   (fixed heights), so 320px needs no scrolling. Leave types use the existing `--leave-*` tokens
   (light and dark) AND an icon, a name and — in the line chart — a distinct marker shape, so
   nothing relies on colour alone.
+- **The scope moved to `lib/scope/` (TASK-049)** so the Leave calendar shares it: the SQL text is
+  unchanged (byte-identical, checked), the labels and role map are re-exported from here.
 - **Calendar year** (D3): a year selector, defaulting to the current UTC year.
 
 ## Consequences

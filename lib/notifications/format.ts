@@ -5,6 +5,7 @@ import {
   formatDayNumber,
   formatDays,
   formatMonth,
+  formatTimestampDate,
 } from "@/lib/format";
 import type { Notification } from "@/lib/notifications/types";
 
@@ -21,7 +22,7 @@ export function notificationText(n: Notification): string {
         ? `${formatDays(r.recoveryDays)} recovered at ${formatDays(r.monthlyDeduction)} a month`
         : null,
     ].filter(Boolean);
-    return `HR proposed how to resolve your ${r.leaveType} deficit of ${formatDays(r.deficit)}: ${parts.join(" and ")}. Please respond by ${formatDate(r.respondBy)}.`;
+    return `HR proposed how to resolve your ${r.leaveType} deficit of ${formatDays(r.deficit)}: ${parts.join(" and ")}. Please respond by ${formatTimestampDate(r.respondBy)}.`;
   }
   if (n.type === "resolution.accepted") {
     const r = n.payload;
@@ -49,7 +50,7 @@ export function notificationText(n: Notification): string {
   // TASK-037 — nudges and alerts.
   if (n.type === "resolution.reminder") {
     const r = n.payload;
-    return `Reminder: please respond to HR's proposal for your ${r.leaveType} deficit of ${formatDays(r.deficit)} by ${formatDate(r.respondBy)}. Less than 24 hours left.`;
+    return `Reminder: please respond to HR's proposal for your ${r.leaveType} deficit of ${formatDays(r.deficit)} by ${formatTimestampDate(r.respondBy)}. Less than 24 hours left.`;
   }
   if (n.type === "accrual.missed") {
     const a = n.payload;

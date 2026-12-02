@@ -259,6 +259,7 @@ or cash compensation, so that the extra work is recognised.
 
 **US-22 — Leave Calendar** _(BR-15)_
 - AC1: Given my role, when I open the calendar, then I see approved and pending leave by day for my scope, as a list on mobile, operable by keyboard.
+- AC2: Given the calendar, then it never shows a reason, decision note or balance; leave sits on the dates it was charged (a holiday added later does not move it); weeks start on Monday; and dates and times follow Philippine Time.
 
 **US-23 — Search, Filtering and CSV Export** _(BR-15, BR-04)_
 - AC1: Given filters (person, type, status, dates), when I search requests, approvals or the audit log, then results are scoped, paginated by cursor and stable.

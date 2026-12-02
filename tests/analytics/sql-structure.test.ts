@@ -11,6 +11,8 @@ const source = readFileSync(
   path.resolve(__dirname, "../../lib/analytics/postgres-store.ts"),
   "utf8",
 );
+// TASK-049: the scope set lives in lib/scope/people.ts, shared with the Calendar.
+const scopeSource = readFileSync(path.resolve(__dirname, "../../lib/scope/people.ts"), "utf8");
 const queries = [...source.matchAll(/sql\.query[^(]*\(\s*`([\s\S]*?)`/g)].map((m) => m[1]!);
 
 describe("analytics SQL scope", () => {
@@ -19,10 +21,16 @@ describe("analytics SQL scope", () => {
     for (const q of queries) expect(q, q.slice(0, 60)).toContain("${ALLOWED_PEOPLE}");
   });
 
+  it("Analytics uses the SHARED scope set (lib/scope) — it does not define its own", () => {
+    expect(source).toMatch(/import \{ ALLOWED_PEOPLE \} from "@\/lib\/scope\/people"/);
+    expect(source).not.toMatch(/ALLOWED_PEOPLE = `/);
+    expect(source).not.toMatch(/allowed_all as/);
+  });
+
   it("the allowed set is derived from the actor, scope and an optional person only", () => {
-    const cte = source.slice(
-      source.indexOf("ALLOWED_PEOPLE = `"),
-      source.indexOf("`;", source.indexOf("ALLOWED_PEOPLE = `")),
+    const cte = scopeSource.slice(
+      scopeSource.indexOf("ALLOWED_PEOPLE = `"),
+      scopeSource.indexOf("`;", scopeSource.indexOf("ALLOWED_PEOPLE = `")),
     );
     expect(cte).toMatch(/\$1::uuid/);
     expect(cte).toMatch(/allowed_all as/);
