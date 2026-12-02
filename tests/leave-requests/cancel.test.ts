@@ -34,6 +34,13 @@ import { isWeekend } from "@/lib/calendar/business-days";
  * the debit comes back exactly (reversing the approval's ledger row); status, balance, ledger,
  * audit row and the approvers' notification in one transaction. Dates are relative to today.
  */
+/** The same date, or the following Monday when it falls on a weekend. */
+function weekday(iso: string): string {
+  let t = Date.parse(`${iso}T00:00:00Z`);
+  while (isWeekend(new Date(t).toISOString().slice(0, 10))) t += 86_400_000;
+  return new Date(t).toISOString().slice(0, 10);
+}
+
 const { ana, jordan, ben, carla } = USER_IDS;
 const { Vacation, Sick, Unpaid } = LEAVE_TYPE_IDS;
 const ROLE = {
@@ -406,7 +413,13 @@ describe("postgres only — database backstops", () => {
 
     const { request: other } = await submitLeaveRequest(
       { userId: ana },
-      { leaveTypeId: Vacation, startDate: d(80), endDate: d(80), reason: "Family visit" },
+      // d(80) is a Saturday on some days the suite runs (no working day → refused): next Monday.
+      {
+        leaveTypeId: Vacation,
+        startDate: weekday(d(80)),
+        endDate: weekday(d(80)),
+        reason: "Family visit",
+      },
       { store: createPostgresSubmitStore(sql), notifier: notifierLocal },
     );
     const bySomeoneElse = await attempt(

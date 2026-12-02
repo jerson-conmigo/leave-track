@@ -69,7 +69,7 @@ lands with its task in `docs/dev-tasks/epic-2-hardening-and-resolution-tasks.csv
 - **Auth:** Supabase Auth replaces the Day 0 mock session (`ADR-LeaveTrack-E004`). Sessions are
   signed; the mock adapter remains for dev/test only and is refused in production.
 - **No new frameworks.** Server components + server actions remain the data pattern; forms stay
-  on react-hook-form + zod; charts are inline SVG; themes are cookie-driven `.dark` tokens.
+  on react-hook-form + zod; charts use Recharts (D17, TASK-048); themes are cookie-driven `.dark` tokens.
 
 ### Data model additions (planned)
 
@@ -157,7 +157,7 @@ mappings for every new named constraint. Server actions mirror the routes.
 | D14 | MFA mandatory for HR Admins, optional for others; emailed one-time code optional.           |
 | D15 | Keep the in-memory store for now; replacing it with PGlite in dev/e2e needs its own ADR.     |
 | D16 | Rate limits are stored in a Postgres table (no new service).                                |
-| D17 | Charts are inline SVG (no chart library).                                                   |
+| D17 | Charts use Recharts (pinned exact version, client components on /analytics only; changed from inline SVG on 2026-12-02 for tooltips and per-person views). Every chart keeps a text alternative and a table of its numbers. |
 | D18 | A negative balance never blocks new requests (warn, don't block).                           |
 
 ### Considered and not adopted

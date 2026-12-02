@@ -20,9 +20,9 @@ import {
  * role (mobile-375 project; the 320 sweep is parametrised below).
  */
 const PAGES: [Role, string, string[]][] = [
-  ["employee", USERS.ana, ["/dashboard", "/requests/new", "/requests", "/balance"]],
-  ["manager", USERS.ben, ["/dashboard", "/approvals"]],
-  ["hr_admin", USERS.carla, ["/dashboard", "/audit", "/policies"]],
+  ["employee", USERS.ana, ["/dashboard", "/requests/new", "/requests", "/balance", "/analytics"]],
+  ["manager", USERS.ben, ["/dashboard", "/approvals", "/analytics"]],
+  ["hr_admin", USERS.carla, ["/dashboard", "/audit", "/policies", "/analytics"]],
 ];
 
 for (const width of [375, 320]) {
@@ -95,6 +95,7 @@ test("mobile nav sheet lists the role's links (HR)", async ({ context, page }) =
   // leave pages (New request, My requests, Balance, Weekend & holiday work) aren't listed.
   await expect(nav.getByRole("link")).toHaveText([
     "Dashboard",
+    "Analytics", // TASK-048
     "Approvals", // TASK-026: HR Admins decide their managers' and HR peers' requests
     "Audit report",
     "Leave policies",

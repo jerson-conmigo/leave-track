@@ -215,6 +215,14 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
   every provider failure fails closed. The mock picker refuses to run unless
   `AUTH_PROVIDER=mock`. `SUPABASE_SERVICE_ROLE_KEY` is read from the environment only by the
   operator scripts (`user:invite`, `user:mfa-reset`).
+- Analytics (TASK-048, ADR-LeaveTrack-E015): `/analytics` is read-only and every figure comes from
+  `balance_ledger`. Who is visible is decided INSIDE the SQL from the acting user's own row
+  (`ALLOWED_PEOPLE` in `lib/analytics/postgres-store.ts`: `me` / `team` = direct reports / `org` =
+  active HR Admin only) — never from a client-supplied id; `tests/analytics/sql-structure.test.ts`
+  pins it. Charts use Recharts (ARCH D17, pinned exact version): each is one described image
+  (`role="img"` + title + summary) with a table of the same numbers, tells leave types apart by
+  name, icon and shape as well as colour, and says WHOSE leave it is (`?person=` only narrows within
+  the viewer's scope).
 - Two-step verification (TASK-046, ADR-LeaveTrack-E014): `getSession()` refuses a session whose
   provider session isn't `aal2` when the users row is an HR Admin or the identity has a verified
   authenticator app (`lib/auth/mfa-policy.ts`) — on every request, never from token claims. Sign-in

@@ -17,12 +17,19 @@ import {
  * Dates are relative to today, so the spec never goes stale.
  */
 const VACATION = "10000000-0000-4000-8000-000000000001";
+/** A date, or the following Monday when it falls on a weekend (a range of only weekend days is refused). */
+const weekday = (offset: number) => {
+  let t = Date.parse(`${daysFromToday(offset)}T00:00:00Z`);
+  while ([0, 6].includes(new Date(t).getUTCDay())) t += 86_400_000;
+  return new Date(t).toISOString().slice(0, 10);
+};
 const create = async (request: APIRequestContext, start: number, end: number) => {
+  const startDate = weekday(start);
   const res = await request.post("/api/leave-requests", {
     data: {
       leaveTypeId: VACATION,
-      startDate: daysFromToday(start),
-      endDate: daysFromToday(end),
+      startDate,
+      endDate: weekday(end) < startDate ? startDate : weekday(end),
       reason: "Family visit",
     },
   });

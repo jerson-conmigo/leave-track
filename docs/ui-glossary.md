@@ -78,6 +78,20 @@ database are unchanged.
 | Lost-device help                          | **If you lose your phone**                         |
 | Audit actions                             | **Authenticator app added / removed**; **Two-step verification reset** |
 
+## Analytics (TASK-048)
+
+| Concept                                   | On screen                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| The page                                  | **Analytics**                                                    |
+| Views                                     | **My leave** / **My team** / **Organisation**                    |
+| Narrowing to one person                   | **Person** — "Everyone in this view (N)" or a name; button **Show** |
+| Who the figures are about                 | "Showing **Name**" / "My team · 3 people" under each chart title |
+| By-person chart                           | **Leave days by person**                                         |
+| Usage chart                               | **Leave days by month** (approved leave minus cancellations, by the month the leave starts) |
+| Balance chart                             | **Balance at the end of each month**                             |
+| Month not finished yet                    | **—**                                                            |
+| Why unpaid leave isn't shown              | "unpaid leave doesn't change a balance, so it isn't here"        |
+
 ## Strings reviewed (TASK-062)
 
 Scope (decision D3): the 14 examples from the TASK-038 gap analysis, plus a sweep of the same
