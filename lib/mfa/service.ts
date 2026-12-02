@@ -226,7 +226,25 @@ export async function startSignInEnrolment(
 
 // ── Profile: your own authenticator apps ─────────────────────────────────────
 
-export type MfaDeps = { provider: AuthProvider; io: CookieIO; audit: MfaAuditStore };
+export type MfaDeps = {
+  provider: AuthProvider;
+  io: CookieIO;
+  audit: MfaAuditStore;
+  /**
+   * TASK-063: has HR allowed Employees and Managers to add an authenticator app themselves?
+   * Read when a set-up starts or finishes — never per request. HR Admins ignore it.
+   */
+  optInAllowed: () => Promise<boolean>;
+};
+
+export const NOT_ALLOWED_MESSAGE =
+  "HR hasn't turned on two-step verification yet. Ask HR if you'd like to use it.";
+
+/** An HR Admin always may; everyone else only while HR allows it (TASK-063). New set-ups only. */
+async function requireOptIn(me: { role: Role }, deps: MfaDeps): Promise<void> {
+  if (me.role === "hr_admin") return;
+  if (!(await deps.optInAllowed())) throw new AppError("FORBIDDEN", NOT_ALLOWED_MESSAGE);
+}
 
 function requireRealProvider(provider: AuthProvider): void {
   if (provider.name !== "supabase") throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
@@ -237,8 +255,12 @@ export async function listMyAuthenticators(deps: MfaDeps): Promise<TotpFactor[] 
   return deps.provider.listTotpFactors(deps.io);
 }
 
-export async function startAuthenticatorEnrolment(deps: MfaDeps): Promise<TotpEnrolment> {
+export async function startAuthenticatorEnrolment(
+  me: { role: Role },
+  deps: MfaDeps,
+): Promise<TotpEnrolment> {
   requireRealProvider(deps.provider);
+  await requireOptIn(me, deps);
   const started = await deps.provider.enrolTotp(deps.io);
   if (!started.ok) {
     throw new AppError("CONFLICT", "We couldn't start the set-up. Try again in a moment.");
@@ -248,11 +270,12 @@ export async function startAuthenticatorEnrolment(deps: MfaDeps): Promise<TotpEn
 
 /** Finish adding an authenticator app from Profile: the code proves the app was set up. */
 export async function confirmAuthenticatorEnrolment(
-  me: { userId: string },
+  me: { userId: string; role: Role },
   input: { factorId: unknown; code: unknown },
   deps: MfaDeps,
 ): Promise<void> {
   requireRealProvider(deps.provider);
+  await requireOptIn(me, deps); // HR may have switched it off since the set-up started
   const factorId = parseFactorId(input.factorId);
   const code = parseCode(input.code);
   const result = await deps.provider.verifyTotp(deps.io, factorId, code);
@@ -288,4 +311,42 @@ export async function removeAuthenticator(
   }
   await deps.audit.record({ userId: me.userId, actorId: me.userId, change: "removed" });
   logger.info({ event: "auth.mfa_removed", userId: me.userId }, "authenticator app removed");
+}
+
+/**
+ * TASK-063 — "turn off two-step verification": remove every one of your authenticator apps, after
+ * proving you hold one (a code from it). Always allowed for Employees and Managers (whatever HR's
+ * switch says); never for an HR Admin, who must keep one. Each removal is audited and notified.
+ *
+ * ORDER MATTERS (probed on GoTrue): removing the app THIS session verified with downgrades the
+ * session to aal1, after which the provider refuses to remove any other. The code tells us which
+ * app that is, so it goes last.
+ */
+export async function turnOffTwoStep(
+  me: { userId: string; role: Role },
+  input: { code: unknown },
+  deps: MfaDeps,
+): Promise<{ removed: number }> {
+  requireRealProvider(deps.provider);
+  if (me.role === "hr_admin") throw new AppError("CONFLICT", LAST_FACTOR_MESSAGE);
+  const code = parseCode(input.code);
+  const factors = await deps.provider.listTotpFactors(deps.io);
+  if (!factors) throw new AppError("UNAUTHENTICATED", "Your session has expired. Sign in again.");
+  if (factors.length === 0) return { removed: 0 };
+
+  let usedId: string | null = null;
+  for (const f of factors) {
+    if ((await deps.provider.verifyTotp(deps.io, f.id, code)).ok) {
+      usedId = f.id;
+      break;
+    }
+  }
+  if (!usedId) throw new AppError("VALIDATION_ERROR", WRONG_CODE_MESSAGE);
+
+  const ordered = [
+    ...factors.filter((f) => f.id !== usedId),
+    ...factors.filter((f) => f.id === usedId),
+  ];
+  for (const f of ordered) await removeAuthenticator(me, f.id, deps);
+  return { removed: factors.length };
 }

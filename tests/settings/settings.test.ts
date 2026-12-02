@@ -136,6 +136,33 @@ describe.each<[string, () => Promise<Backend>]>([
     }
   });
 
+  it("TASK-063: 'Allow two-step verification' is an on/off switch — 0 or 1, off until HR turns it on, audited, HR only", async () => {
+    expect((await readSettings({ store: b.store })).two_step_available).toBe(0); // the default: off
+    for (const bad of [2, -1, 0.5, "1", true, null, Number.NaN]) {
+      expect(await failure(set("two_step_available", bad)), String(bad)).toMatchObject({
+        status: 400,
+        message: "Send 0 (off) or 1 (on).",
+      });
+    }
+    for (const who of [
+      { userId: ben, role: "manager" },
+      { userId: ana, role: "employee" },
+    ]) {
+      expect((await failure(set("two_step_available", 1, who))).status).toBe(403);
+    }
+    await set("two_step_available", 1);
+    expect((await readSettings({ store: b.store })).two_step_available).toBe(1);
+    await set("two_step_available", 0);
+    expect((await readSettings({ store: b.store })).two_step_available).toBe(0);
+    const { changes } = await getHrSettings(HR, { store: b.store });
+    const mine = changes.filter((c) => c.key === "two_step_available" && c.changedBy === carla);
+    expect(mine.slice(0, 2).map((c) => [Number(c.oldValue ?? 0), Number(c.newValue)])).toEqual([
+      [1, 0], // newest first: turned off …
+      [0, 1], // … after being turned on
+    ]);
+    expect(mine[0]!.changedByName).toMatch(/^Carla/);
+  });
+
   it("the maximum request length applies to NEW requests only", async () => {
     await set("max_request_days", 5);
     const submit = (start: string, end: string) =>
@@ -200,6 +227,35 @@ describe("postgres only — the database enforces and audits it", () => {
     await expect(db.query(`delete from app_setting_changes`)).rejects.toMatchObject({
       constraint: "app_setting_changes_append_only",
     });
+  });
+
+  it("TASK-063: the database accepts only 0 or 1 for the two-step switch, and names who set it", async () => {
+    for (const bad of ["2", "-1", "0.5", '"1"', "true"]) {
+      await expect(
+        db.query(
+          `insert into app_settings (key, value, updated_by) values ('two_step_available', $1::jsonb, $2)`,
+          [bad, carla],
+        ),
+        bad,
+      ).rejects.toMatchObject({
+        code: "23514",
+        constraint: "app_settings_two_step_available_range",
+      });
+    }
+    await expect(
+      db.query(`insert into app_settings (key, value) values ('two_step_available', '1')`),
+    ).rejects.toMatchObject({ constraint: "app_settings_hr_setting_attributed" });
+    await db.query(
+      `insert into app_settings (key, value, updated_by) values ('two_step_available', '1', $1)`,
+      [carla],
+    );
+    const [row] = (
+      await db.query<{ old_value: unknown; new_value: unknown; changed_by: string }>(
+        `select old_value, new_value, changed_by from app_setting_changes
+          where key = 'two_step_available' order by changed_at desc limit 1`,
+      )
+    ).rows;
+    expect(row).toEqual({ old_value: null, new_value: 1, changed_by: carla });
   });
 
   it("an existing request longer than a lowered maximum stays valid; a new one is refused by the trigger", async () => {

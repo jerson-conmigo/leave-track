@@ -377,6 +377,12 @@ const settingValues = z.object({
     .number()
     .nullable()
     .describe("null until HR sets it (CTO approvals refused)"),
+  two_step_available: z
+    .number()
+    .nullable()
+    .describe(
+      "TASK-063: 1 = Employees and Managers may add two-step verification themselves, 0 = they may not (default). HR Admins always use it.",
+    ),
 });
 export const SettingsResultSchema = z.object({
   values: settingValues.describe("Effective values: stored, else the default"),

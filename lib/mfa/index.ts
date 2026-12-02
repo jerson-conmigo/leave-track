@@ -14,6 +14,7 @@ export {
   resolvePendingSignIn,
   startAuthenticatorEnrolment,
   startSignInEnrolment,
+  turnOffTwoStep,
   verifyAnyFactor,
 } from "@/lib/mfa/service";
 

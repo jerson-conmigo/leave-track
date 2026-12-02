@@ -21,7 +21,7 @@ export const memoryMfaAuditStore: MfaAuditStore = {
         [userId],
         "security.mfa_changed",
         { change },
-        `mfa:${change}:${userId}:${now}`,
+        `mfa:${change}:${userId}:${crypto.randomUUID()}`,
         now,
       );
     });

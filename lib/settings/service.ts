@@ -28,6 +28,7 @@ export function settingDefaults(): SettingValues {
     session_idle_timeout_minutes: Math.round(sessionPolicy().idleSeconds / 60),
     max_request_days: MAX_REQUEST_DAYS,
     cto_hours_per_day: null,
+    two_step_available: 0, // TASK-063: off until HR allows it
   };
 }
 

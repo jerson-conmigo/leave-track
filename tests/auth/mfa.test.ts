@@ -9,7 +9,10 @@ import {
   completeSignInStep,
   confirmAuthenticatorEnrolment,
   LAST_FACTOR_MESSAGE,
+  NOT_ALLOWED_MESSAGE,
   removeAuthenticator,
+  startAuthenticatorEnrolment,
+  turnOffTwoStep,
   WRONG_CODE_MESSAGE,
 } from "@/lib/mfa/service";
 import { memoryRateLimitStore } from "@/lib/rate-limit/memory-store";
@@ -340,36 +343,28 @@ describe("password set from a link (invite / reset)", () => {
 });
 
 describe("Profile: your authenticator apps", () => {
-  const deps = () => ({
+  /** `allowed` = HR's "Allow two-step verification" switch (TASK-063); on unless a test turns it off. */
+  const deps = (allowed = true) => ({
     provider,
     io: { getAll: () => [], setAll: () => {} },
     audit: memoryMfaAuditStore,
+    optInAllowed: async () => allowed,
   });
+  const ANA = { userId: USER_IDS.ana, role: "employee" as const };
+  const CARLA = { userId: USER_IDS.carla, role: "hr_admin" as const };
   const factor = (id: string) => ({ id, name: null, createdAt: "2026-12-01T00:00:00Z" });
 
   it("adding one needs a right first code; it is audited and notified", async () => {
     await expect(
-      confirmAuthenticatorEnrolment(
-        { userId: USER_IDS.ana },
-        { factorId: FACTOR, code: "12" },
-        deps(),
-      ),
+      confirmAuthenticatorEnrolment(ANA, { factorId: FACTOR, code: "12" }, deps()),
     ).rejects.toThrow(/6-digit/);
     await expect(
-      confirmAuthenticatorEnrolment(
-        { userId: USER_IDS.ana },
-        { factorId: FACTOR, code: "000000" },
-        deps(),
-      ),
+      confirmAuthenticatorEnrolment(ANA, { factorId: FACTOR, code: "000000" }, deps()),
     ).rejects.toThrow(WRONG_CODE_MESSAGE);
     expect(mockDb.userAdminEvents).toHaveLength(0);
 
     provider.verifyTotp.mockResolvedValue({ ok: true });
-    await confirmAuthenticatorEnrolment(
-      { userId: USER_IDS.ana },
-      { factorId: FACTOR, code: "123456" },
-      deps(),
-    );
+    await confirmAuthenticatorEnrolment(ANA, { factorId: FACTOR, code: "123456" }, deps());
     expect(mockDb.userAdminEvents.at(-1)).toMatchObject({
       action: "mfa_enrolled",
       userId: USER_IDS.ana,
@@ -406,5 +401,117 @@ describe("Profile: your authenticator apps", () => {
         provider: { ...provider, name: "mock" as const },
       }),
     ).rejects.toThrow(/demo sign-in/);
+  });
+
+  describe("TASK-063 — HR's switch gates new set-ups only", () => {
+    it("switch OFF: an Employee or Manager can't start or finish a set-up (403, nothing enrolled)", async () => {
+      for (const who of [ANA, { userId: USER_IDS.ben, role: "manager" as const }]) {
+        await expect(startAuthenticatorEnrolment(who, deps(false))).rejects.toMatchObject({
+          code: "FORBIDDEN",
+          message: NOT_ALLOWED_MESSAGE,
+        });
+        await expect(
+          confirmAuthenticatorEnrolment(who, { factorId: FACTOR, code: "123456" }, deps(false)),
+        ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+      expect(provider.enrolTotp).not.toHaveBeenCalled();
+      expect(provider.verifyTotp).not.toHaveBeenCalled();
+      expect(mockDb.userAdminEvents).toHaveLength(0);
+    });
+
+    it("switch ON: they can set one up", async () => {
+      provider.enrolTotp.mockResolvedValue({
+        ok: true,
+        enrolment: {
+          factorId: FACTOR,
+          qrDataUri: "data:image/svg+xml;utf-8,<svg/>",
+          secret: "ABCD",
+        },
+      });
+      expect((await startAuthenticatorEnrolment(ANA, deps(true))).factorId).toBe(FACTOR);
+      provider.verifyTotp.mockResolvedValue({ ok: true });
+      await confirmAuthenticatorEnrolment(ANA, { factorId: FACTOR, code: "123456" }, deps(true));
+      expect(mockDb.userAdminEvents.at(-1)).toMatchObject({ action: "mfa_enrolled" });
+    });
+
+    it("an HR Admin may always set one up — the switch never applies to them", async () => {
+      provider.enrolTotp.mockResolvedValue({
+        ok: true,
+        enrolment: {
+          factorId: FACTOR,
+          qrDataUri: "data:image/svg+xml;utf-8,<svg/>",
+          secret: "ABCD",
+        },
+      });
+      await expect(startAuthenticatorEnrolment(CARLA, deps(false))).resolves.toBeDefined();
+      provider.verifyTotp.mockResolvedValue({ ok: true });
+      await confirmAuthenticatorEnrolment(CARLA, { factorId: FACTOR, code: "123456" }, deps(false));
+    });
+
+    it("HR switching it off mid-set-up stops the confirm (re-checked when it finishes)", async () => {
+      provider.verifyTotp.mockResolvedValue({ ok: true });
+      await expect(
+        confirmAuthenticatorEnrolment(ANA, { factorId: FACTOR, code: "123456" }, deps(false)),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(provider.verifyTotp).not.toHaveBeenCalled();
+    });
+
+    it("removing is always allowed, switch on or off", async () => {
+      provider.listTotpFactors.mockResolvedValue([factor(FACTOR)]);
+      await removeAuthenticator(ANA, FACTOR, deps(false));
+      expect(provider.removeTotp).toHaveBeenCalledWith(expect.anything(), FACTOR);
+    });
+
+    it("turn off: needs a code from one of your apps, then removes every app — each audited, even with the switch off", async () => {
+      provider.listTotpFactors.mockResolvedValue([factor(FACTOR), factor(FACTOR_2)]);
+      provider.verifyTotp.mockResolvedValue({ ok: true });
+      expect(await turnOffTwoStep(ANA, { code: "123 456" }, deps(false))).toEqual({ removed: 2 });
+      expect(provider.removeTotp).toHaveBeenCalledTimes(2);
+      expect(mockDb.userAdminEvents.filter((e) => e.action === "mfa_removed")).toHaveLength(2);
+    });
+
+    it("turn off: a wrong or malformed code removes nothing", async () => {
+      provider.listTotpFactors.mockResolvedValue([factor(FACTOR), factor(FACTOR_2)]);
+      provider.verifyTotp.mockResolvedValue({ ok: false, reason: "wrong_code" });
+      await expect(turnOffTwoStep(ANA, { code: "000000" }, deps())).rejects.toThrow(
+        WRONG_CODE_MESSAGE,
+      );
+      await expect(turnOffTwoStep(ANA, { code: "12" }, deps())).rejects.toThrow(/6-digit/);
+      await expect(turnOffTwoStep(ANA, { code: undefined }, deps())).rejects.toThrow(/6-digit/);
+      expect(provider.removeTotp).not.toHaveBeenCalled();
+      expect(mockDb.userAdminEvents).toHaveLength(0);
+    });
+
+    it("turn off: the app THIS session verified with is removed LAST (removing it first downgrades the session and the provider then refuses the rest — probed on GoTrue)", async () => {
+      for (const [matches, expectedOrder] of [
+        [FACTOR, [FACTOR_2, FACTOR]],
+        [FACTOR_2, [FACTOR, FACTOR_2]],
+      ] as const) {
+        provider.removeTotp.mockClear();
+        provider.listTotpFactors.mockResolvedValue([factor(FACTOR), factor(FACTOR_2)]);
+        provider.verifyTotp.mockImplementation(async (_io, id) =>
+          id === matches ? { ok: true } : { ok: false, reason: "wrong_code" },
+        );
+        await turnOffTwoStep(ANA, { code: "123456" }, deps());
+        expect(provider.removeTotp.mock.calls.map((c) => c[1])).toEqual(expectedOrder);
+      }
+    });
+
+    it("turn off is refused for an HR Admin (they must keep one) and checks nothing", async () => {
+      provider.listTotpFactors.mockResolvedValue([factor(FACTOR), factor(FACTOR_2)]);
+      await expect(turnOffTwoStep(CARLA, { code: "123456" }, deps(true))).rejects.toThrow(
+        LAST_FACTOR_MESSAGE,
+      );
+      expect(provider.verifyTotp).not.toHaveBeenCalled();
+      expect(provider.removeTotp).not.toHaveBeenCalled();
+    });
+
+    it("someone who already has an app still needs the code after HR turns the switch off (getSession unchanged)", async () => {
+      jar.set(SESSION_COOKIE, provider.createSessionToken({ id: USER_IDS.ana, role: "employee" }));
+      provider.currentProviderState.mockResolvedValue(live(ANA_AUTH, "aal1", true));
+      expect(await getSession()).toBeNull(); // the code is still required; nothing reads the switch
+      provider.currentProviderState.mockResolvedValue(live(ANA_AUTH, "aal2", true));
+      expect(await getSession()).toMatchObject({ userId: USER_IDS.ana });
+    });
   });
 });

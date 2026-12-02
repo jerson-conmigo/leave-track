@@ -64,6 +64,18 @@ async function enterCode(page: Page, code: string) {
   await page.getByLabel("Authenticator code").fill(code);
   await page.getByRole("button", { name: "Verify and sign in" }).click();
 }
+/**
+ * TASK-063: HR's "Allow two-step verification" switch, set directly for the tests that are not
+ * about the switch itself. Attributed to a TEST user, so the harness cleanup removes the row and
+ * the local stack's setting never leaks out of a test run: a switch somebody set by hand on the
+ * local stack is reset to its default (off) by the suite's cleanup.
+ */
+async function setTwoStepSwitch(byTestUserId: string, on: boolean) {
+  await sql`
+    insert into app_settings (key, value, updated_by)
+    values ('two_step_available', ${on ? "1" : "0"}::text::jsonb, ${byTestUserId})
+    on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by`;
+}
 const events = (userId: string) =>
   sql<{ action: string }[]>`
     select action from user_admin_events where user_id = ${userId} and action like 'mfa_%' order by seq`;
@@ -159,6 +171,7 @@ test("optional for employees: turn it on from Profile, sign in with a code, turn
     role: "employee",
     password: PASSWORD,
   });
+  await setTwoStepSwitch(userId, true); // HR has allowed it (TASK-063)
   await signIn(page, email);
   await expect(page).toHaveURL(/\/dashboard$/); // off by default: no second step
 
@@ -188,12 +201,13 @@ test("a password reset for someone with an authenticator needs a code from it", 
   page,
 }) => {
   const email = testEmail("mfa-reset", RUN);
-  await createLinkedUser(sql, admin, {
+  const { userId } = await createLinkedUser(sql, admin, {
     email,
     name: "E2E MFA Reset",
     role: "employee",
     password: PASSWORD,
   });
+  await setTwoStepSwitch(userId, true); // HR has allowed it (TASK-063)
   await signIn(page, email);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/profile");
@@ -267,4 +281,113 @@ test("AC3: sign in with an emailed code — it works once, expires; unknown addr
              where lower(email) = lower(${email})`;
   const expired = await anon.auth.verifyOtp({ email, token: late, type: "email" });
   expect(expired.error?.code).toBe("otp_expired");
+});
+
+test("TASK-063: HR's switch gates new set-ups; people who have one keep it and can turn it off", async ({
+  page,
+  browser,
+}) => {
+  // HR (an HR Admin always uses two-step verification), and an Employee.
+  const hrEmail = testEmail("sw-hr", RUN);
+  const empEmail = testEmail("sw-emp", RUN);
+  const { userId: hrId } = await createLinkedUser(sql, admin, {
+    email: hrEmail,
+    name: "E2E Switch HR",
+    role: "hr_admin",
+    password: PASSWORD,
+  });
+  const { userId: empId } = await createLinkedUser(sql, admin, {
+    email: empEmail,
+    name: "E2E Switch Employee",
+    role: "employee",
+    password: PASSWORD,
+  });
+  await setTwoStepSwitch(hrId, false); // a known start: the default (off), whatever was set by hand
+  const hrSecret = await (async () => {
+    await signIn(page, hrEmail);
+    return setUpAuthenticator(page, /Set up authenticator app/, "Verify and sign in");
+  })();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  const emp = await browser.newContext();
+  const empPage = await emp.newPage();
+  try {
+    // 1. Switch OFF (the default): the Employee can't set one up — and is told why.
+    await signIn(empPage, empEmail);
+    await expect(empPage).toHaveURL(/\/dashboard$/);
+    await empPage.goto("/profile");
+    await expect(empPage.getByText("HR hasn't turned on two-step verification yet.")).toBeVisible();
+    await expect(empPage.getByRole("button", { name: /Set up authenticator app/ })).toHaveCount(0);
+
+    // 2. HR turns it on from Settings (the page toggle, saved and recorded).
+    await page.goto("/settings");
+    const toggle = page.getByRole("switch", { name: /Allow two-step verification/ });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await toggle.click();
+    await page.getByRole("button", { name: "Save Allow two-step verification" }).click();
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("saved");
+    const [saved] = await sql<{ value: unknown; updated_by: string }[]>`
+      select value, updated_by from app_settings where key = 'two_step_available'`;
+    expect(saved).toMatchObject({ value: 1, updated_by: hrId });
+
+    // 3. The Employee can now set one up and sign in with a code.
+    await empPage.goto("/profile");
+    const secret = await setUpAuthenticator(
+      empPage,
+      /Set up authenticator app/,
+      "Verify and turn on",
+    );
+    await expect(empPage.getByText(/^On — /)).toBeVisible();
+    // …and a second device (two apps: the order they are removed in matters, see step 5).
+    await setUpAuthenticator(empPage, /Add another authenticator app/, "Verify and turn on");
+    await expect(
+      empPage.getByRole("list", { name: "Your authenticator apps" }).getByRole("listitem"),
+    ).toHaveCount(2);
+
+    // 4. HR turns it OFF again: the Employee keeps theirs — still asked for a code at sign-in —
+    //    and sees that new set-ups are paused, but can turn it off themselves.
+    await page.goto("/settings");
+    await page.getByRole("switch", { name: /Allow two-step verification/ }).click();
+    await page.getByRole("button", { name: "Save Allow two-step verification" }).click();
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("saved");
+    await empPage.getByRole("button", { name: /account menu/ }).click();
+    await empPage.getByRole("menuitem", { name: "Sign out" }).click();
+    await signIn(empPage, empEmail);
+    await expect(empPage).toHaveURL(/\/login\/mfa$/); // the code is still required
+    await enterCode(empPage, totp(secret));
+    await expect(empPage).toHaveURL(/\/dashboard$/);
+    await empPage.goto("/profile");
+    await expect(empPage.getByText(/HR isn't allowing new set-ups right now/)).toBeVisible();
+    await expect(
+      empPage.getByRole("button", { name: /Add another authenticator app/ }),
+    ).toHaveCount(0);
+
+    // 5. The Employee turns it off with a code from the app they signed in with — the one whose
+    //    removal downgrades the session — so it must be removed LAST: both go (audited), and they
+    //    sign in with a password only.
+    await empPage.getByRole("button", { name: "Turn off two-step verification" }).click();
+    const dialog = empPage.getByRole("alertdialog");
+    await dialog.getByLabel("Authenticator code").fill(wrongTotp(secret));
+    await dialog.getByRole("button", { name: "Turn off" }).click();
+    await expect(dialog.locator('[data-slot="alert"]')).toContainText("That code didn't work"); // a code is needed
+    await dialog.getByLabel("Authenticator code").fill(totp(secret));
+    await dialog.getByRole("button", { name: "Turn off" }).click();
+    await expect(empPage.getByText(/^Off — HR hasn't turned on/)).toBeVisible();
+    expect(await events(empId)).toEqual([
+      { action: "mfa_enrolled" },
+      { action: "mfa_enrolled" },
+      { action: "mfa_removed" },
+      { action: "mfa_removed" },
+    ]);
+
+    // 6. An HR Admin has no 'turn off' and the switch never applies to them.
+    await page.goto("/profile");
+    await expect(page.getByRole("button", { name: "Turn off two-step verification" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText("Required for HR Admins", { exact: true })).toBeVisible();
+    expect(hrSecret).toBeTruthy();
+  } finally {
+    await emp.close();
+  }
 });

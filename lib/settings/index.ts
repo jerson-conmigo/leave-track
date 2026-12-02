@@ -15,6 +15,15 @@ export function getSettingsDeps(): SettingsDeps {
 }
 
 /**
+ * TASK-063: has HR allowed Employees and Managers to add two-step verification themselves?
+ * (HR Admins always use it.) Read where it matters — Profile and the set-up actions — never per
+ * request in getSession.
+ */
+export async function twoStepAvailable(): Promise<boolean> {
+  return (await readSettings(getSettingsDeps())).two_step_available === 1;
+}
+
+/**
  * TASK-040 (D1): the idle timeout a NEW session gets — HR's setting (else the env default), in
  * seconds. Read once at sign-in and carried by the session token; no per-request read.
  */

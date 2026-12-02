@@ -24,6 +24,7 @@ import {
   getMfaAuditStore,
   removeAuthenticator,
   startAuthenticatorEnrolment,
+  turnOffTwoStep,
 } from "@/lib/mfa";
 import type { MfaFormState, StartEnrolmentResult } from "@/lib/mfa/types";
 import { getPhotoDeps, removePhoto, uploadPhoto } from "@/lib/photos";
@@ -31,7 +32,7 @@ import { MAX_PHOTO_BYTES } from "@/lib/photos/types";
 import { PHOTO_SIZE_MESSAGE } from "@/lib/photos/validation";
 import { changePassword, getProfileStore } from "@/lib/profile";
 import { getRateLimitStore } from "@/lib/rate-limit";
-import { signInIdleSeconds } from "@/lib/settings";
+import { signInIdleSeconds, twoStepAvailable } from "@/lib/settings";
 
 /** TASK-044 — change your own password (re-authentication; other sessions signed out). */
 export async function changePasswordAction(input: unknown): Promise<ActionResult> {
@@ -143,6 +144,7 @@ async function mfaDeps() {
     provider: getAuthProvider(),
     io: fromCookieJar(await cookies()),
     audit: getMfaAuditStore(),
+    optInAllowed: twoStepAvailable, // TASK-063: HR's switch (HR Admins ignore it)
   };
 }
 
@@ -153,7 +155,7 @@ export async function startAuthenticatorAction(): Promise<StartEnrolmentResult> 
   const session = await getSession();
   if (!session) return { ok: false, error: NO_SESSION };
   try {
-    return { ok: true, enrolment: await startAuthenticatorEnrolment(await mfaDeps()) };
+    return { ok: true, enrolment: await startAuthenticatorEnrolment(session, await mfaDeps()) };
   } catch (error) {
     if (isAppError(error) && error.status < 500) return { ok: false, error: error.message };
     logger.error({ err: error, userId: session.userId }, "start authenticator action failed");
@@ -188,4 +190,11 @@ export async function removeAuthenticatorAction(factorId: string): Promise<Actio
   return run("remove authenticator", async (s) =>
     removeAuthenticator(s, factorId, await mfaDeps()),
   );
+}
+
+/** TASK-063 — turn two-step verification off (a code from your app proves it's you). */
+export async function turnOffTwoStepAction(code: string): Promise<ActionResult> {
+  return run("turn off two-step verification", async (s) => {
+    await turnOffTwoStep(s, { code }, await mfaDeps());
+  });
 }

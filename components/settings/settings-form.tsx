@@ -49,12 +49,14 @@ function SettingCard({
   const d = SETTING_DEFINITIONS[settingKey];
   const ids = { input: useId(), help: useId(), error: useId() };
   const [draft, setDraft] = useState(value === null ? "" : String(value));
+  const toggle = d.kind === "toggle";
+  const [on, setOn] = useState(value === 1);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const n = draft.trim() === "" ? NaN : Number(draft);
+    const n = toggle ? (on ? 1 : 0) : draft.trim() === "" ? NaN : Number(draft);
     setPending(true);
     setError(null);
     const r = await updateSettingAction(settingKey, n);
@@ -77,18 +79,51 @@ function SettingCard({
       <CardContent className="px-5">
         <form onSubmit={save} noValidate className="flex flex-col gap-3">
           <div className="grid gap-2">
-            <Label htmlFor={ids.input}>
-              {d.label} ({d.unit}, {d.min}–{d.max})
-            </Label>
-            <Input
-              id={ids.input}
-              inputMode={d.integer ? "numeric" : "decimal"}
-              value={draft}
-              disabled={pending}
-              aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
-              aria-invalid={error ? true : undefined}
-              onChange={(e) => setDraft(e.target.value)}
-            />
+            {toggle ? (
+              /* TASK-063: an on/off switch — the whole row is the 44px target, and the state is
+                 written out ("On"/"Off"), never colour alone. */
+              <button
+                id={ids.input}
+                type="button"
+                role="switch"
+                aria-checked={on}
+                disabled={pending}
+                aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
+                onClick={() => setOn((v) => !v)}
+                className="flex min-h-11 w-full items-center gap-3 rounded-md text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 md:min-h-9"
+              >
+                <span
+                  aria-hidden
+                  className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                    on ? "border-primary bg-primary" : "border-input bg-muted"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 size-5 rounded-full bg-background shadow transition-[left] ${
+                      on ? "left-[1.375rem]" : "left-0.5"
+                    }`}
+                  />
+                </span>
+                <span className="wrap-anywhere">
+                  {d.label}: {on ? "On" : "Off"}
+                </span>
+              </button>
+            ) : (
+              <>
+                <Label htmlFor={ids.input}>
+                  {d.label} ({d.unit}, {d.min}–{d.max})
+                </Label>
+                <Input
+                  id={ids.input}
+                  inputMode={d.integer ? "numeric" : "decimal"}
+                  value={draft}
+                  disabled={pending}
+                  aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
+                  aria-invalid={error ? true : undefined}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+              </>
+            )}
             <p className="text-xs text-muted-foreground">
               {isSet
                 ? "Set by HR."

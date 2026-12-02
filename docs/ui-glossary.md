@@ -36,6 +36,7 @@ database are unchanged.
 | `session_idle_timeout_minutes` | **Sign out after inactivity**   | New sign-ins only                              |
 | `max_request_days`             | **Longest leave request**       | New requests only                              |
 | `cto_hours_per_day`            | **Hours of work per CTO day**   | Work requests approved from now on             |
+| `two_step_available`           | **Allow two-step verification** (switch: **On** / **Off**) | New set-ups only — people who already have an authenticator app keep it |
 
 ## User administration (TASK-043)
 
@@ -76,6 +77,8 @@ database are unchanged.
 | First-use / Profile enrolment             | **Set up authenticator app**                       |
 | Emailed OTP sign-in                       | **Email me a sign-in code instead**; **Code from the email** |
 | Lost-device help                          | **If you lose your phone**                         |
+| HR's switch is off (Profile)              | **HR hasn't turned on two-step verification yet.**; with one already set up: **HR isn't allowing new set-ups right now. Yours stays on until you turn it off.** |
+| Turning it off yourself                   | **Turn off two-step verification** (asks for a code from your app, then removes your authenticator apps) |
 | Audit actions                             | **Authenticator app added / removed**; **Two-step verification reset** |
 
 ## Analytics (TASK-048)

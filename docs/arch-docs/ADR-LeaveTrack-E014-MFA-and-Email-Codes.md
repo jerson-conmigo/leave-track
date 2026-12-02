@@ -58,6 +58,25 @@ has a verified factor, an `aal1` session is refused `updateUser` (password or em
   deployed. The real flows are covered by `e2e-supabase/mfa.spec.ts` (TOTP computed from the
   set-up key with `node:crypto`, codes read from Mailpit).
 
+## Amendment — HR's master switch (TASK-063, 2026-12-02)
+
+Employees and Managers can add an authenticator app only while HR has turned on **Allow two-step
+verification** (Settings → `two_step_available`, 0/1, off by default, audited like every HR
+setting). It gates **new set-ups only**, checked in `lib/mfa/service.ts` when a set-up starts and
+again when it finishes — never in `getSession`, so there is still no per-request settings read.
+Anyone who already has an app keeps being asked for a code after HR turns the switch off: the
+provider refuses password and email changes at `aal1` once a factor is verified, so ignoring the
+factor would lock them out of password reset. Everyone can turn theirs off (Profile → "Turn off
+two-step verification" removes every app; audited per app). Turning it off asks for a code from
+one of the apps: it proves the person is there, and it tells the server which app THIS session
+verified with — removing that one downgrades the session (probed on GoTrue), after which the
+provider refuses to remove any other, so it is removed last. HR Admins are never affected by the
+switch. An HR-side reset of a lost authenticator (no operator CLI) is TASK-064.
+
+The switch is a policy gate in the app, not a security boundary: a determined user holding their
+own session and the public anon key could add a factor straight at the provider. That factor is
+simply honoured (a code is then required, and they can remove it) — it never bypasses anything.
+
 ## Consequences
 
 - Positive: AC1 holds whichever path created the session; no new dependency or table; one

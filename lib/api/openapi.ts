@@ -589,7 +589,8 @@ export function buildOpenApiDocument() {
           description:
             "HR Admins only (TASK-040). `resolution_response_days` 1–14, " +
             "`session_idle_timeout_minutes` 5–480, `max_request_days` 1–365, " +
-            "`cto_hours_per_day` 1–24. Out-of-range values are refused; every change is recorded. " +
+            "`cto_hours_per_day` 1–24, `two_step_available` 0 (off) or 1 (on). " +
+            "Out-of-range values are refused; every change is recorded. " +
             "It applies to new proposals, sign-ins and requests only.",
           security: COOKIE,
           parameters: [
@@ -605,6 +606,7 @@ export function buildOpenApiDocument() {
                   "session_idle_timeout_minutes",
                   "max_request_days",
                   "cto_hours_per_day",
+                  "two_step_available",
                 ],
               },
             },

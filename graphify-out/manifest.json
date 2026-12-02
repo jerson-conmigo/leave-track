@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "docs/arch-docs/ARCH-LeaveTrack-v1.0.md": {
-    "mtime": 1796178389.997353,
-    "seen": 1796178406.1808908,
-    "ast_hash": "d5be73a80115c1b188d09dc1f5caebd0",
+    "mtime": 1796182612.1765673,
+    "seen": 1796182619.610008,
+    "ast_hash": "99ddf2dbfa555922622e8ad8a32332ab",
     "semantic_hash": ""
   },
   "docs/brd/BRD-LeaveTrack-v1.0.md": {
@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "docs/prd/PRD-LeaveTrack-v1.0.md": {
-    "mtime": 1796113890.7060163,
-    "seen": 1796113898.612328,
-    "ast_hash": "9643cde2bfbe864edb3ccfc88e28428c",
+    "mtime": 1796182612.1760483,
+    "seen": 1796182619.610028,
+    "ast_hash": "547518df9f4539c2c7c88e93b275fe79",
     "semantic_hash": ""
   },
   "knowledge/rules/arch-summary.md": {
@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796178389.9984345,
-    "seen": 1796178406.1803699,
-    "ast_hash": "fbcae87c0934ba4ad7fc02687bcdf817",
+    "mtime": 1796182612.175691,
+    "seen": 1796182619.6097238,
+    "ast_hash": "16d6b54e2f709418cbf768e392ac4684",
     "semantic_hash": ""
   },
   "README.md": {
@@ -1008,9 +1008,9 @@
     "semantic_hash": ""
   },
   "playwright.config.ts": {
-    "mtime": 1796178328.7103465,
-    "seen": 1796178362.530472,
-    "ast_hash": "674929d6d7b96b9d439c933154f0c78e",
+    "mtime": 1796182430.67384,
+    "seen": 1796182457.669795,
+    "ast_hash": "7055e8ded6a9c8a75dff3fdd5abb4855",
     "semantic_hash": ""
   },
   "e2e/request-form.mobile.spec.ts": {
@@ -1566,15 +1566,15 @@
     "semantic_hash": ""
   },
   "lib/api/schemas.ts": {
-    "mtime": 1796112418.6201239,
-    "seen": 1796112430.130029,
-    "ast_hash": "a7edc8661e1b49490be1f9f1824a8969",
+    "mtime": 1796182145.4671037,
+    "seen": 1796182158.4644082,
+    "ast_hash": "571d6ef9ad7ba661efb0ae4bf01e9e25",
     "semantic_hash": ""
   },
   "lib/api/openapi.ts": {
-    "mtime": 1796113774.3889291,
-    "seen": 1796113808.016852,
-    "ast_hash": "959648f0d7fc30444f9c64d43185f340",
+    "mtime": 1796182145.4683611,
+    "seen": 1796182158.464389,
+    "ast_hash": "2e052321545da2c64283e31f44ef5235",
     "semantic_hash": ""
   },
   "app/api-docs/assets/[file]/route.ts": {
@@ -2688,9 +2688,9 @@
     "semantic_hash": ""
   },
   "docs/ui-glossary.md": {
-    "mtime": 1796178389.9986055,
-    "seen": 1796178406.180937,
-    "ast_hash": "c1f5b401cba016c02d098e9134f6497d",
+    "mtime": 1796183744.08581,
+    "seen": 1796183751.391733,
+    "ast_hash": "6856c2c621d54811c45df8ea793778aa",
     "semantic_hash": ""
   },
   "lib/settings/store.ts": {
@@ -2700,15 +2700,15 @@
     "semantic_hash": ""
   },
   "lib/settings/types.ts": {
-    "mtime": 1796103237.355924,
-    "seen": 1796103242.630313,
-    "ast_hash": "be8494f023fdad984e4d65ffca6767e3",
+    "mtime": 1796182122.9219172,
+    "seen": 1796182132.641336,
+    "ast_hash": "9ba954fab659836014fd45218184b914",
     "semantic_hash": ""
   },
   "lib/settings/validation.ts": {
-    "mtime": 1796103237.3582628,
-    "seen": 1796103242.6303139,
-    "ast_hash": "ff9148beee84b889053553380d6e301a",
+    "mtime": 1796182122.9221025,
+    "seen": 1796182132.641338,
+    "ast_hash": "d8ff71794108e5ed9a370f2e8d4b5113",
     "semantic_hash": ""
   },
   "lib/settings/memory-store.ts": {
@@ -2724,15 +2724,15 @@
     "semantic_hash": ""
   },
   "lib/settings/index.ts": {
-    "mtime": 1796103326.9582722,
-    "seen": 1796103338.020501,
-    "ast_hash": "3d0f9affa201dafa70d60eabc1a00c68",
+    "mtime": 1796182122.9625826,
+    "seen": 1796182132.640666,
+    "ast_hash": "a13a9832bcbf30c2a98848e4a85257aa",
     "semantic_hash": ""
   },
   "lib/settings/service.ts": {
-    "mtime": 1796103278.7736306,
-    "seen": 1796103285.683282,
-    "ast_hash": "49a9a3ef4ef94be10e59dba500d90c25",
+    "mtime": 1796182122.922564,
+    "seen": 1796182132.6412659,
+    "ast_hash": "f97411f9b7b386e25e07acf80f4f19a7",
     "semantic_hash": ""
   },
   "app/api/settings/[key]/route.ts": {
@@ -2760,21 +2760,21 @@
     "semantic_hash": ""
   },
   "components/settings/setting-history.tsx": {
-    "mtime": 1796103641.7110639,
-    "seen": 1796103652.750413,
-    "ast_hash": "32a161b8239b1193f5fb9df22fa3a0d2",
+    "mtime": 1796182122.9621649,
+    "seen": 1796182132.628722,
+    "ast_hash": "07fbac9ea6f8023f4c6c26000fece902",
     "semantic_hash": ""
   },
   "components/settings/settings-form.tsx": {
-    "mtime": 1796103606.2239177,
-    "seen": 1796103618.082298,
-    "ast_hash": "5c82b48bc52f582c48fa0fe6ac6adc44",
+    "mtime": 1796182481.7573507,
+    "seen": 1796182506.711796,
+    "ast_hash": "3cf671676ee84d5aa7e6ab50bb7bb6b4",
     "semantic_hash": ""
   },
   "tests/settings/settings.test.ts": {
-    "mtime": 1796103844.2140641,
-    "seen": 1796103853.615895,
-    "ast_hash": "3a802be1ffd0663f0f3e7f23b4606554",
+    "mtime": 1796182359.8747137,
+    "seen": 1796182370.662216,
+    "ast_hash": "9c839aea46a87f528c58708890d98259",
     "semantic_hash": ""
   },
   "tests/settings/route.test.ts": {
@@ -2790,9 +2790,9 @@
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E011-HR-Settings.md": {
-    "mtime": 1796104080.337879,
-    "seen": 1796104085.564471,
-    "ast_hash": "fdb44016aad284f1293ffcb5ac266e19",
+    "mtime": 1796182612.1772108,
+    "seen": 1796182619.60995,
+    "ast_hash": "cb93b7926f5ab079b700058139ac2910",
     "semantic_hash": ""
   },
   "lib/users/types.ts": {
@@ -2946,15 +2946,15 @@
     "semantic_hash": ""
   },
   "app/(app)/profile/actions.ts": {
-    "mtime": 1796116934.5695865,
-    "seen": 1796117059.607022,
-    "ast_hash": "5a4d3224b90b18055a0183c91cff7e77",
+    "mtime": 1796183633.679933,
+    "seen": 1796183642.9468071,
+    "ast_hash": "40019202e2048f0017b158081571a9c4",
     "semantic_hash": ""
   },
   "app/(app)/profile/page.tsx": {
-    "mtime": 1796116324.6004639,
-    "seen": 1796116334.8243551,
-    "ast_hash": "54f02c97befad044fd38eaad231ec795",
+    "mtime": 1796183634.1074684,
+    "seen": 1796183642.946808,
+    "ast_hash": "6237b819fe955edcd840dc24f3d24939",
     "semantic_hash": ""
   },
   "components/profile/password-form.tsx": {
@@ -3216,15 +3216,15 @@
     "semantic_hash": ""
   },
   "lib/mfa/memory-store.ts": {
-    "mtime": 1796116013.0962992,
-    "seen": 1796116019.347701,
-    "ast_hash": "5f26cda7a886031e074fa812fb3e4f38",
+    "mtime": 1796182314.4280078,
+    "seen": 1796182323.119393,
+    "ast_hash": "023447e6fccfb7ada3c0992b1432849a",
     "semantic_hash": ""
   },
   "lib/mfa/postgres-store.ts": {
-    "mtime": 1796116013.0922627,
-    "seen": 1796116019.347701,
-    "ast_hash": "21d7f28b614f29a3aa8812cdf0643889",
+    "mtime": 1796182329.121407,
+    "seen": 1796182335.953324,
+    "ast_hash": "aeec5f8f0871ef5382bd3a396fadc71d",
     "semantic_hash": ""
   },
   "lib/mfa/store.ts": {
@@ -3234,15 +3234,15 @@
     "semantic_hash": ""
   },
   "lib/mfa/service.ts": {
-    "mtime": 1796116935.0154424,
-    "seen": 1796117059.612138,
-    "ast_hash": "9d286474cc200b3076e10ba7676102c1",
+    "mtime": 1796183634.0536366,
+    "seen": 1796183642.952357,
+    "ast_hash": "15e8980cd01bdebc310e4a11ab344145",
     "semantic_hash": ""
   },
   "lib/mfa/index.ts": {
-    "mtime": 1796116058.2414966,
-    "seen": 1796116064.4219031,
-    "ast_hash": "1e8915bfb0c53c7cdd245d3ab3cee8ee",
+    "mtime": 1796182183.6991985,
+    "seen": 1796182192.862786,
+    "ast_hash": "627a0901ddcdbcabade11862bf100469",
     "semantic_hash": ""
   },
   "app/(public)/login/mfa/actions.ts": {
@@ -3294,9 +3294,9 @@
     "semantic_hash": ""
   },
   "components/profile/mfa-settings.tsx": {
-    "mtime": 1796116934.9218063,
-    "seen": 1796117059.609387,
-    "ast_hash": "f46dd25edf64a6971c508e6c5ae911ab",
+    "mtime": 1796183633.6803372,
+    "seen": 1796183642.949339,
+    "ast_hash": "b5204c2678fe13c62fa6cbda2ef8746f",
     "semantic_hash": ""
   },
   "scripts/mfa-reset.mjs": {
@@ -3306,9 +3306,9 @@
     "semantic_hash": ""
   },
   "tests/auth/mfa.test.ts": {
-    "mtime": 1796116934.977176,
-    "seen": 1796117059.614124,
-    "ast_hash": "e001f2b207c27d2b0bdb4d7ea99fcbab",
+    "mtime": 1796183655.2213032,
+    "seen": 1796183664.501492,
+    "ast_hash": "7ff47bbb2924c7b6db5443242b2a88ec",
     "semantic_hash": ""
   },
   "tests/auth/email-code.test.ts": {
@@ -3336,21 +3336,21 @@
     "semantic_hash": ""
   },
   "e2e-supabase/mfa.spec.ts": {
-    "mtime": 1796117967.0627058,
-    "seen": 1796117976.512365,
-    "ast_hash": "a19ea4e6a8a6b08759e540521c118570",
+    "mtime": 1796184037.780101,
+    "seen": 1796184202.654036,
+    "ast_hash": "00cb5d9238a69cf185709772b20517a5",
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E014-MFA-and-Email-Codes.md": {
-    "mtime": 1796116922.9925456,
-    "seen": 1796116930.143408,
-    "ast_hash": "4cc47c756a1639cea362c1e513fae91a",
+    "mtime": 1796183744.085568,
+    "seen": 1796183751.3916621,
+    "ast_hash": "052d4b5bfe3fdbb75f69df80365c89a5",
     "semantic_hash": ""
   },
   "knowledge/patterns/supabase-mfa-assurance.md": {
-    "mtime": 1796118019.1183152,
-    "seen": 1796118025.9920902,
-    "ast_hash": "8cf7b4bcf77c1dc8408a3b30d956e076",
+    "mtime": 1796183744.0860841,
+    "seen": 1796183751.39182,
+    "ast_hash": "1a6a5bdba267180294049f3dcd75f6d6",
     "semantic_hash": ""
   },
   "knowledge/retros/2026-12-01-task-046-mfa.md": {
@@ -3519,6 +3519,36 @@
     "mtime": 1796181401.2775476,
     "seen": 1796181415.395285,
     "ast_hash": "bd1d65dc2fe90091a49b47d783e4626b",
+    "semantic_hash": ""
+  },
+  "lib/settings/format.ts": {
+    "mtime": 1796182430.673411,
+    "seen": 1796182457.668968,
+    "ast_hash": "a0d5a7b284ef085f12c7e45ee85cd3df",
+    "semantic_hash": ""
+  },
+  "tests/profile/mfa-card.test.ts": {
+    "mtime": 1796182386.1647851,
+    "seen": 1796182397.802916,
+    "ast_hash": "d406b573db69329c94ab342616bb3516",
+    "semantic_hash": ""
+  },
+  "tests/settings/format.test.ts": {
+    "mtime": 1796182430.673557,
+    "seen": 1796182457.673275,
+    "ast_hash": "7122342fb4fe10fdf7a650addcb63699",
+    "semantic_hash": ""
+  },
+  "e2e/two-step-setting.mobile.spec.ts": {
+    "mtime": 1796182430.685498,
+    "seen": 1796182457.665283,
+    "ast_hash": "9a7b19af973f9a49a4297725c16ff17b",
+    "semantic_hash": ""
+  },
+  "knowledge/retros/2026-12-02-task-063-two-step-switch.md": {
+    "mtime": 1796183744.090251,
+    "seen": 1796183751.391936,
+    "ast_hash": "b9a5a5a668a5d707fe14ea4331738525",
     "semantic_hash": ""
   }
 }

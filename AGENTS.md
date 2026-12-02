@@ -214,7 +214,9 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
   and `getSession()` re-checks it with the Auth server (signed-out sessions are rejected);
   every provider failure fails closed. The mock picker refuses to run unless
   `AUTH_PROVIDER=mock`. `SUPABASE_SERVICE_ROLE_KEY` is read from the environment only by the
-  operator scripts (`user:invite`, `user:mfa-reset`).
+  operator scripts (`user:invite`, `user:mfa-reset`). **Local-only exception (TASK-054):**
+  `npm run db:seed:auth` creates sign-ins for seeded people on the LOCAL stack (credentials from
+  `supabase status`, never `.env.local`), linking by id only while unlinked; it has no remote mode.
 - Analytics (TASK-048, ADR-LeaveTrack-E015): `/analytics` is read-only and every figure comes from
   `balance_ledger`. Who is visible is decided INSIDE the SQL from the acting user's own row
   (`ALLOWED_PEOPLE` in `lib/analytics/postgres-store.ts`: `me` / `team` = direct reports / `org` =
@@ -228,9 +230,12 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
   authenticator app (`lib/auth/mfa-policy.ts`) — on every request, never from token claims. Sign-in
   paths mint `lt-session` only after the `/login/mfa` code; wrong codes and emailed-code sends share
   the sign-in throttle. Emailed codes never create identities (`shouldCreateUser: false`) and never
-  reveal whether an address exists. Every enrolment, removal and reset is audited and notified. **Local-only exception (TASK-054):** `npm run db:seed:auth` creates sign-ins
-  for seeded people on the LOCAL stack (credentials from `supabase status`, never `.env.local`),
-  linking by id only while unlinked; it has no remote mode.
+  reveal whether an address exists. Every enrolment, removal and reset is audited and notified.
+  HR's switch "Allow two-step verification" (`two_step_available`, TASK-063) gates NEW set-ups by
+  Employees and Managers only (`lib/mfa/service.ts`, checked when a set-up starts and finishes,
+  never in `getSession`); anyone who already has an authenticator app keeps being asked for a code
+  (the provider refuses password/email changes at `aal1` for them), and everyone can turn theirs
+  off. HR Admins always use one, whatever the switch says.
 - **Local development stays local (TASK-054):** scripts under `scripts/` that serve local
   development (`local:*`, `env:local`, `db:*:local`, `db:seed:auth`) go through
   `scripts/lib/local-only.mjs` and refuse non-local URLs. Anything that targets the hosted

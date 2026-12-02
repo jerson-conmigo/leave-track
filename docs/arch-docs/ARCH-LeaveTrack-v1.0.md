@@ -125,7 +125,7 @@ mappings for every new named constraint. Server actions mirror the routes.
 
 - Signed, httpOnly, `SameSite=Lax`, `Secure` sessions; idle timeout (default 30 min) plus 8 h
   absolute; new session on every sign-in (TASK-023 – TASK-025; built).
-- MFA (TOTP) mandatory for HR Admins (TASK-046).
+- MFA (TOTP) mandatory for HR Admins (TASK-046); optional for others when HR allows it (TASK-063).
 - `safeRedirectPath` compares parsed origins and rejects control characters (TASK-020).
 - Production fails closed without `DATABASE_URL`, auth secrets or `CRON_SECRET` (TASK-019).
 - Nonce-based CSP; rate limits stored in Postgres for sign-in, submit and decisions (TASK-041).
@@ -154,7 +154,7 @@ mappings for every new named constraint. Server actions mirror the routes.
 | D11 | Employees may cancel approved leave before its start date; the manager is notified.         |
 | D12 | In-app notifications first; email through a provider REST API (Resend), no SDK.             |
 | D13 | "Admin" means HR Admin; no new role.                                                        |
-| D14 | MFA mandatory for HR Admins, optional for others; emailed one-time code optional.           |
+| D14 | MFA mandatory for HR Admins; optional for others once HR allows it (Settings, TASK-063); emailed one-time code optional. |
 | D15 | Keep the in-memory store for now; replacing it with PGlite in dev/e2e needs its own ADR.     |
 | D16 | Rate limits are stored in a Postgres table (no new service).                                |
 | D17 | Charts use Recharts (pinned exact version, client components on /analytics only; changed from inline SVG on 2026-12-02 for tooltips and per-person views). Every chart keeps a text alternative and a table of its numbers. |

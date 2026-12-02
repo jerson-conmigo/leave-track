@@ -16,7 +16,7 @@ export function createPostgresMfaAuditStore(sql: SqlClient): MfaAuditStore {
           [userId],
           "security.mfa_changed",
           { change },
-          `mfa:${change}:${userId}:${Date.now()}`,
+          `mfa:${change}:${userId}:${crypto.randomUUID()}`, // unique even for two changes in one tick
         );
       });
     },

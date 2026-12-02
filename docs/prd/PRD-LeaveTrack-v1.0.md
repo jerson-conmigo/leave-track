@@ -184,6 +184,7 @@ so that I can plan around it.
 **US-14 — Multi-Factor Authentication** _(BR-09)_
 - AC1: Given I am an HR Admin, when I sign in, then I must complete an authenticator-app (TOTP) challenge, enrolling by QR code on first use.
 - AC2: Given I am an Employee or Manager, when I enable MFA or sign in with an emailed one-time code, then the session is created only after the code is verified.
+- AC3: Given HR has turned on "Allow two-step verification" in Settings, when I open Profile, then I can turn two-step verification on or off for myself; while HR has it off I cannot set it up (an HR Admin always uses it).
 
 **US-15 — Approval Routing for Managers and HR Admins** _(BR-10)_
 - AC1: Given a manager who reports to an HR Admin, when they submit, then the request appears in that HR Admin's approvals queue and nowhere else.

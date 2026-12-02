@@ -16,6 +16,7 @@ import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { getIdentityChangeDeps, listMyIdentityChanges } from "@/lib/identity-changes";
 import { getMfaAuditStore, listMyAuthenticators } from "@/lib/mfa";
+import { twoStepAvailable } from "@/lib/settings";
 import { getPhotoStore } from "@/lib/photos";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -42,8 +43,11 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         provider,
         io: fromCookieJar(await cookies()),
         audit: getMfaAuditStore(),
+        optInAllowed: twoStepAvailable,
       })
     : null;
+  // TASK-063: HR Admins always may add one; everyone else only while HR has allowed it.
+  const canAddTwoStep = session.role === "hr_admin" || (realSignIn && (await twoStepAvailable()));
   const emailParam = (await searchParams).email;
   const notice = typeof emailParam === "string" ? EMAIL_NOTICE[emailParam] : undefined;
 
@@ -122,9 +126,13 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         <CardHeader className="px-5">
           <CardTitle className="text-base">Two-step verification</CardTitle>
           <CardDescription>
-            {session.role === "hr_admin"
-              ? "Required for HR Admins: you sign in with your password and a code from an authenticator app."
-              : "Optional: also ask for a code from an authenticator app on your phone each time you sign in."}
+            {!realSignIn
+              ? "Available when you sign in with your own account."
+              : session.role === "hr_admin"
+                ? "Required for HR Admins: you sign in with your password and a code from an authenticator app."
+                : canAddTwoStep
+                  ? "Optional: also ask for a code from an authenticator app on your phone each time you sign in. You can turn it on or off here."
+                  : "HR hasn't turned on two-step verification yet."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 px-5">
@@ -138,8 +146,14 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </p>
           ) : (
             <>
-              <MfaSettings factors={factors} hrAdmin={session.role === "hr_admin"} />
-              <RecoveryGuidance hrAdmin={session.role === "hr_admin"} />
+              <MfaSettings
+                factors={factors}
+                hrAdmin={session.role === "hr_admin"}
+                canAdd={canAddTwoStep}
+              />
+              {factors.length > 0 || canAddTwoStep ? (
+                <RecoveryGuidance hrAdmin={session.role === "hr_admin"} />
+              ) : null}
             </>
           )}
         </CardContent>

@@ -12,7 +12,8 @@ audited, and to apply only to new proposals, sessions and requests.
 
 ## Decision
 
-- **One store, four keys.** `app_settings` holds `resolution_response_days` (1–14),
+- **One store, five keys** (the fifth, `two_step_available`, is TASK-063's on/off switch stored as
+  0/1 — ADR-E014). `app_settings` holds `resolution_response_days` (1–14),
   `session_idle_timeout_minutes` (5–480), `max_request_days` (1–365) and `cto_hours_per_day`
   (1–24, HR-confirmed). Each has a database range check, the service validates first (AC1), and
   HR-set keys must record `updated_by`. A missing key means today's default (3 days, the env

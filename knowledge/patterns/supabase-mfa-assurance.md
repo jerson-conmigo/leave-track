@@ -19,6 +19,21 @@ second `mfa.enroll`. Consequences:
   in-memory client (`memoryCookies()` in the adapter), then act on the person's own session.
 - **Recovery links give aal1.** A password reset for someone with an app needs a TOTP code first.
 
+## Removing several factors: the one this session used goes LAST
+
+Probed on local Supabase: unenrolling the factor a session verified with downgrades that session to
+aal1 (visible after a token refresh), and from then on `unenroll` of any other factor returns
+`insufficient_aal` — a half-finished "turn off" with two apps. Removing the other factors first
+works. The app can't tell which factor a session used, so the turn-off asks for a code, finds which
+app accepts it, and removes that one last (`turnOffTwoStep` in `lib/mfa/service.ts`). A single
+"Remove" of the session's own app logs the person out at their next request (they keep the other).
+
+## An HR switch must not depend on per-request reads
+
+`getSession` runs on every request; a settings switch that only gates NEW set-ups (read when a
+set-up starts and finishes) needs no read there. Ignoring existing factors when the switch is off is
+NOT an option: the provider still refuses password/email changes at aal1 for them.
+
 ## Emailed codes
 
 `signInWithOtp({ shouldCreateUser: false })` answers an unknown address with `otp_disabled` —

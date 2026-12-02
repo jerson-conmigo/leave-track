@@ -1,10 +1,10 @@
 import { History } from "lucide-react";
 import { EmptyState } from "@/components/leave/empty-state";
 import { formatDateTime } from "@/lib/format";
+import { formatSettingValue } from "@/lib/settings/format";
 import { SETTING_DEFINITIONS, type SettingChange, type SettingKey } from "@/lib/settings/types";
 
 const labelOf = (key: string) => SETTING_DEFINITIONS[key as SettingKey]?.label ?? key;
-const shown = (v: unknown) => (v === null || v === undefined ? "not set" : String(v));
 
 /** TASK-040 (AC2) — the settings history: who changed what, from → to, when (newest first). */
 export function SettingHistory({
@@ -35,7 +35,7 @@ export function SettingHistory({
             <li key={c.id} className="rounded-lg border bg-card p-3 text-sm shadow-xs">
               <p className="font-medium">{labelOf(c.key)}</p>
               <p>
-                {shown(c.oldValue)} → {shown(c.newValue)}
+                {formatSettingValue(c.key, c.oldValue)} → {formatSettingValue(c.key, c.newValue)}
               </p>
               <p className="text-xs text-muted-foreground">
                 {c.changedByName ?? "System"} · {formatDateTime(c.changedAt)}
