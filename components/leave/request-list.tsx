@@ -24,6 +24,8 @@ type RequestListProps = {
   label?: string;
   emptyTitle?: string;
   emptyDescription?: string;
+  /** TASK-050: replaces the "New request" button in the empty state (e.g. when filtered). */
+  emptyAction?: React.ReactNode;
   /** TASK-036: approved requests whose approval took the balance below zero — annotated. */
   overdrawnIds?: ReadonlySet<string>;
 };
@@ -52,6 +54,7 @@ export function RequestList({
   emptyTitle = "No leave requests yet",
   emptyDescription = "When you request time off, it shows up here with its approval status.",
   overdrawnIds,
+  emptyAction,
 }: RequestListProps) {
   if (requests.length === 0) {
     return (
@@ -60,12 +63,16 @@ export function RequestList({
         title={emptyTitle}
         description={emptyDescription}
         action={
-          <Button asChild>
-            <Link href="/requests/new">
-              <CalendarPlus aria-hidden />
-              New request
-            </Link>
-          </Button>
+          emptyAction !== undefined ? (
+            emptyAction
+          ) : (
+            <Button asChild>
+              <Link href="/requests/new">
+                <CalendarPlus aria-hidden />
+                New request
+              </Link>
+            </Button>
+          )
         }
       />
     );

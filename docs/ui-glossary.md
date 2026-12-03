@@ -144,3 +144,16 @@ holidays, notifications, errors) for inconsistencies with the terms above.
 | Resolution card — recovery schedule (validation fix 1)                 | …still to be deducted from your monthly accruals.         | …still to be taken from your future monthly leave.                   |
 | Propose dialog, HR (validation fix 2)                                  | Recover from accruals (days)                              | Take from future monthly leave (days)                                |
 | Balance card and /balance header (validation fix 3)                    | No accrual policy · As of (the) last (monthly) accrual on … · No (monthly) accrual has run yet | No monthly rate set · Monthly leave last added on … · No monthly leave added yet |
+
+## Filtering and paging (TASK-050)
+
+| Term                              | Meaning                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| Apply filters / Clear filters     | Search with the chosen filters / remove them all.                        |
+| Leave from / Leave to             | Leave that overlaps these dates (not the date it was submitted).         |
+| Action                            | Audit event: Submitted, Approved, Rejected, Cancelled.                   |
+| Older / Newest                    | The next 50 older records / back to the first page.                      |
+| No older records                  | End of the list.                                                         |
+| No matches for these filters      | Nothing fits the filters (not the same as having nothing yet).           |
+| That page link is no longer valid | The page position didn't fit these filters; the newest records are shown. |
+| Records per page / Show           | 5, 10, 20 or 100 per list (10 unless chosen); Show applies it.           |

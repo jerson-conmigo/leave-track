@@ -78,12 +78,23 @@ export const TeamRequestViewSchema = LeaveRequestViewSchema.extend({
   balanceAvailable: z.number().nullable(),
 });
 
+/** TASK-050: present only when `limit` or `cursor` was sent. */
+const nextCursor = z
+  .string()
+  .nullable()
+  .optional()
+  .describe("Only with `limit` or `cursor`: send it back for older requests; null = none left");
+
 export const MyLeaveContextSchema = z.object({
   balances: z.array(BalanceSummarySchema),
   requests: z.array(LeaveRequestViewSchema),
+  nextCursor,
 });
 
-export const TeamQueueSchema = z.object({ requests: z.array(TeamRequestViewSchema) });
+export const TeamQueueSchema = z.object({
+  requests: z.array(TeamRequestViewSchema),
+  nextCursor,
+});
 
 export const SubmitWarningSchema = z.object({
   code: z.literal("EXCEEDS_BALANCE"),

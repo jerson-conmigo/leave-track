@@ -68,3 +68,16 @@ check a real local database (`supabase migration up`) before handing over, not o
   BEFORE trigger derives. List the source columns too (users_admin_audit: first_name, last_name).
 - Verify provider behaviour on the real local stack before relying on a setting: Supabase's
   `double_confirm_changes` did not require both links on gotrue v2.198.
+
+## Keyset pagination (TASK-050)
+
+- Order by `(ts desc, id asc)` and compare exactly that way; add the redundant `ts <= $cursor` so the
+  index can range-scan. Ask for `size + 1` rows to know whether a next page exists.
+- Produce the cursor time in SQL with microseconds (`to_char(… 'US')`); never round-trip it through a
+  JavaScript `Date`.
+- Supporting reads for a page (balances, pending sums) must cover everything about the people on it,
+  not only the page's rows.
+- A literal in the query (`status = 'pending'`) lets a partial index match.
+- Measure with a rolled-back load plus `ANALYZE` before adding an index. ADR-LeaveTrack-E017.
+- Paging changes what existing counts mean: re-read every "N records" label on a paged screen.
+- Validate dates against what the DATABASE accepts (no year 0), not only the ISO format.

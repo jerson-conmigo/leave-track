@@ -46,3 +46,13 @@ export function workingDays(start: string, end: string): number {
     holidays.filter((h) => h.removedAt === null).map((h) => h.date),
   );
 }
+
+/**
+ * The first offset from today, at least `min` days ahead, that lands on a MONDAY (UTC). Ranges
+ * `[o, o + 2]` are then always Monday–Wednesday: three working days (none of the seeded sample
+ * holidays aside), whatever weekday the suite runs on.
+ */
+export function mondayOffset(min: number, now: Date = new Date()): number {
+  const day = new Date(`${daysFromToday(min, now)}T00:00:00Z`).getUTCDay();
+  return min + ((8 - day) % 7);
+}

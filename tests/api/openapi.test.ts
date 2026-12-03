@@ -36,7 +36,12 @@ import type {
   TeamQueue,
   TeamRequestView,
 } from "@/lib/data/types";
-import { AuditParamsSchema, AuditQuerySchema, ListQuerySchema } from "@/lib/validation/api";
+import {
+  AuditParamsSchema,
+  AuditQuerySchema,
+  ListPagingQuerySchema,
+  ListQuerySchema,
+} from "@/lib/validation/api";
 import { DecisionSchema, LeaveRequestSchema } from "@/lib/validation/leave-request";
 
 /**
@@ -321,14 +326,17 @@ describe("request schemas come from the routes' own zod schemas", () => {
     ).toEqual(input(DecisionSchema));
   });
 
-  it("parameters: ListQuerySchema, AuditParamsSchema, AuditQuerySchema", () => {
+  it("parameters: ListQuerySchema + ListPagingQuerySchema, AuditParamsSchema, AuditQuerySchema", () => {
     const props = (s: z.ZodType) =>
       (input(s) as { properties: Record<string, unknown> }).properties;
     const schemasOf = (op: Operation) =>
       Object.fromEntries(
         (op.parameters as { name: string; schema: unknown }[]).map((p) => [p.name, p.schema]),
       );
-    expect(schemasOf(paths["/api/leave-requests"]!.get!)).toEqual(props(ListQuerySchema));
+    expect(schemasOf(paths["/api/leave-requests"]!.get!)).toEqual({
+      ...props(ListQuerySchema),
+      ...props(ListPagingQuerySchema), // TASK-050
+    });
     expect(schemasOf(paths["/api/audit/{userId}"]!.get!)).toEqual({
       ...props(AuditParamsSchema),
       ...props(AuditQuerySchema),

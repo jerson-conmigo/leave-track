@@ -24,7 +24,7 @@ import {
 import type { CancelStore, DecideStore, SubmitStore } from "@/lib/leave-requests/store";
 import { submitLeaveRequest } from "@/lib/leave-requests/submit";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
-import { daysFromToday as d } from "../support/dates";
+import { daysFromToday as d, mondayOffset } from "../support/dates";
 import { calendarDays } from "@/lib/format";
 import { isWeekend } from "@/lib/calendar/business-days";
 
@@ -270,7 +270,8 @@ describe.each<[string, () => Promise<Backend>]>([
   it("AC2: cancelling approved future Vacation restores exactly its days — ledger reversed, reconciled, Sick untouched", async () => {
     const before = await b.balance(ana, Vacation);
     const sickBefore = await b.balance(ana, Sick);
-    const { request } = await submit(ana, Vacation, 70, 72);
+    const monday = mondayOffset(70); // Mon–Wed: three working days on any run day
+    const { request } = await submit(ana, Vacation, monday, monday + 2);
     await approve(request.id);
     expect(round(await b.balance(ana, Vacation))).toBe(round(before - 3));
     expect((await b.repo.listMyRequests(ana)).find((r) => r.id === request.id)?.cancellable).toBe(

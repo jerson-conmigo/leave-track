@@ -263,6 +263,7 @@ or cash compensation, so that the extra work is recognised.
 
 **US-23 — Search, Filtering and CSV Export** _(BR-15, BR-04)_
 - AC1: Given filters (person, type, status, dates), when I search requests, approvals or the audit log, then results are scoped, paginated by cursor and stable.
+  _(TASK-050: no free-text search; approvals stay pending-only; "stable" means new records never shift or duplicate paged results, not a snapshot. ADR-LeaveTrack-E017.)_
 - AC2: Given I am an HR Admin, when I export, then a CSV of the filtered rows downloads, spreadsheet-formula characters are escaped, and the export is audited.
 
 **US-24 — Light/Dark Theme and Role Accents** _(BR-05)_

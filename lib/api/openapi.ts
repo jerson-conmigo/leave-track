@@ -47,7 +47,12 @@ import {
   RequestIdentityChangeSchema,
 } from "@/lib/identity-changes/validation";
 import { MarkReadSchema } from "@/lib/notifications/read";
-import { AuditParamsSchema, AuditQuerySchema, ListQuerySchema } from "@/lib/validation/api";
+import {
+  AuditParamsSchema,
+  AuditQuerySchema,
+  ListPagingQuerySchema,
+  ListQuerySchema,
+} from "@/lib/validation/api";
 import { DecisionSchema, LeaveRequestSchema } from "@/lib/validation/leave-request";
 import {
   DeclineResolutionSchema,
@@ -245,9 +250,19 @@ export function buildOpenApiDocument() {
             "decide, scoped in SQL (a manager's reports; for an HR Admin also the managers who " +
             "report to them and other HR Admins without a manager; never their own); " +
             "`status` (`pending` by default, or `all`) only applies to `scope=team`. " +
-            "The subject is always the signed-in user — `userId`/`managerId` parameters are ignored.",
+            "The subject is always the signed-in user — `userId`/`managerId` parameters are ignored. " +
+            "Optional (TASK-050): `requestStatus` (mine), `person` (team), `type`, `from`/`to` " +
+            "(leave dates, overlapping), and `limit` (1–100) / `cursor` for keyset pages, newest " +
+            "first, with `nextCursor`. Filters without `limit` or `cursor` return every match, with no cap — send `limit` when " +
+            "the result may be large. " +
+            "`scope=team&status=all` ignores all of these. Pages are not a snapshot: new requests " +
+            "never shift or duplicate older pages, but a request changed between two page " +
+            "requests shows as it is when its page is read.",
           security: COOKIE,
-          parameters: parameters(ListQuerySchema, "query"),
+          parameters: [
+            ...parameters(ListQuerySchema, "query"),
+            ...parameters(ListPagingQuerySchema, "query"),
+          ],
           responses: {
             ...success(200, "For `scope=mine` a MyLeaveContext; for `scope=team` a TeamQueue.", {
               oneOf: [ref("MyLeaveContext"), ref("TeamQueue")],

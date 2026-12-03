@@ -41,7 +41,7 @@ export function AuditTable({ entries }: { entries: AuditEntryView[] }) {
   return (
     <>
       <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">
-        {entries.length} {entries.length === 1 ? "record" : "records"}
+        {entries.length} {entries.length === 1 ? "record" : "records"} on this page
       </p>
 
       <ul aria-label="Audit records" className="flex flex-col gap-3 md:hidden">

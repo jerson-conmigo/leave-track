@@ -239,6 +239,27 @@ export type AuditHistoryFilter = {
   to?: string; // YYYY-MM-DD
 };
 
+/**
+ * TASK-050 (US-23) — structured list filters. No free-text search (never over reasons). Absent
+ * fields don't filter. Request filters use the LEAVE dates (overlap with from–to); the audit
+ * filters use the UTC date of the event, as `AuditFilter` always has (TASK-065 owns any change).
+ */
+export type MyRequestFilter = {
+  status?: RequestStatus;
+  leaveTypeId?: string;
+  from?: string; // YYYY-MM-DD — leave on or after
+  to?: string; // YYYY-MM-DD — leave on or before
+};
+/** The pending approvals queue. `employeeId` only narrows what can_decide already allows. */
+export type QueueFilter = {
+  employeeId?: string;
+  leaveTypeId?: string;
+  from?: string;
+  to?: string;
+};
+export type AuditEventFilter = AuditFilter & { leaveTypeId?: string; action?: AuditAction };
+export type ResolutionEventFilter = AuditFilter & { leaveTypeId?: string };
+
 export type AuditEvent = {
   action: AuditAction;
   actorId: string;
@@ -315,11 +336,15 @@ export type SubmitLeaveRequestResult = {
 export type MyLeaveContext = {
   balances: BalanceSummary[];
   requests: LeaveRequestView[];
+  /** TASK-050: only when `limit` or `cursor` was sent; null = no older requests. */
+  nextCursor?: string | null;
 };
 
 /** `data` of GET /api/leave-requests?scope=team — US-04 manager queue. */
 export type TeamQueue = {
   requests: TeamRequestView[];
+  /** TASK-050: only when `limit` or `cursor` was sent; null = no older requests. */
+  nextCursor?: string | null;
 };
 
 export type Decision = "approve" | "reject";

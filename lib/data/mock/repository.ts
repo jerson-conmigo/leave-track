@@ -6,10 +6,14 @@ import {
   AUDIT_LOG_LIMIT,
   type LeaveRequest,
   type LeaveRequestView,
+  type AuditLogEntry,
   type LeaveType,
+  type TeamRequestView,
   type User,
 } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
+import { toCursorTimestamp } from "@/lib/pagination/cursor";
+import { clampPageSize, filterRecord, keysetSlice, toPage } from "@/lib/pagination/page";
 import { approverLabel, canDecide, hasApprover } from "@/lib/leave-requests/approver";
 import {
   OPEN_RESOLUTION_STATUSES,
@@ -61,6 +65,83 @@ function toView(r: LeaveRequest): LeaveRequestView {
 
 const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) =>
   b.createdAt.localeCompare(a.createdAt);
+
+/** One queue row, shared by listTeamRequests and its paged form (mirrors teamViewOf in SQL). */
+function teamViewOf(r: LeaveRequest, emp: User): TeamRequestView {
+  return {
+    ...toView(r),
+    employee: { id: emp.id, name: emp.name, email: emp.email },
+    balanceAvailable: availableForRequest({
+      tracksBalance: typeOf(r.leaveTypeId).tracksBalance,
+      confirmed: leaveBalances.find((b) => b.userId === r.userId && b.leaveTypeId === r.leaveTypeId)
+        ?.balance,
+      pendingRanges: active().filter((p) => p.userId === r.userId && p.status === "pending"),
+      request: r,
+    }),
+  };
+}
+
+function auditViewOf({ entry, request }: { entry: AuditLogEntry; request: LeaveRequest }) {
+  return {
+    id: entry.id,
+    requestId: request.id,
+    employeeName: userName(request.userId) ?? "Unknown",
+    leaveType: typeOf(request.leaveTypeId).name,
+    startDate: request.startDate,
+    endDate: request.endDate,
+    days: request.days, // TASK-038: stored at submission
+    action: entry.action,
+    actorName: userName(entry.actorId) ?? "Unknown",
+    occurredAt: entry.occurredAt,
+    requestDecided: request.decidedAt !== null,
+  };
+}
+
+function resolutionEventOf({
+  e,
+  r,
+}: {
+  e: (typeof mockDb.balanceResolutionEvents)[number];
+  r: (typeof mockDb.balanceResolutions)[number];
+}) {
+  return toResolutionEventView({
+    id: e.id,
+    resolutionId: e.resolutionId,
+    employeeName: userName(r.userId) ?? "Unknown",
+    leaveType: typeOf(r.leaveTypeId).name,
+    action: e.action as ResolutionEventAction,
+    actorName: userName(e.actorId),
+    balanceBefore: e.balanceBefore,
+    balanceAfter: e.balanceAfter,
+    details: e.details,
+    reason: null,
+    occurredAt: e.occurredAt,
+  });
+}
+
+/** Audit rows with their (non-deleted) request, filtered like the SQL. */
+function auditRows(filter: { employeeId?: string; from?: string; to?: string }) {
+  const requests = new Map(leaveRequests.map((r) => [r.id, r]));
+  return auditLog
+    .map((entry) => ({ entry, request: requests.get(entry.leaveRequestId)! }))
+    .filter(({ request }) => !request.isDeleted)
+    .filter(({ request }) => !filter.employeeId || request.userId === filter.employeeId)
+    .filter(({ entry }) => withinUtcDays(entry.occurredAt, filter.from, filter.to));
+}
+
+function resolutionRows(filter: { employeeId?: string; from?: string; to?: string }) {
+  const resolutions = new Map(mockDb.balanceResolutions.map((r) => [r.id, r]));
+  return mockDb.balanceResolutionEvents
+    .map((e) => ({ e, r: resolutions.get(e.resolutionId)! }))
+    .filter(({ r }) => !filter.employeeId || r.userId === filter.employeeId)
+    .filter(({ e }) => withinUtcDays(e.occurredAt, filter.from, filter.to));
+}
+
+/** Leave-date overlap with from–to (either bound optional). */
+const overlaps = (r: LeaveRequest, f: { from?: string; to?: string }) =>
+  (!f.from || r.endDate >= f.from) && (!f.to || r.startDate <= f.to);
+
+const requestPosition = (r: LeaveRequest) => ({ t: toCursorTimestamp(r.createdAt), i: r.id });
 
 /** TASK-038 Phase B — work request read model (mirrors listWorkRequests in SQL). */
 function workRequestViews(keep: (w: WorkRequest) => boolean): WorkRequestView[] {
@@ -148,49 +229,18 @@ export const mockRepository: LeaveRepository = {
       .filter((r) => reports.has(r.userId))
       .filter((r) => !opts?.status || r.status === opts.status)
       .sort(newestFirst)
-      .map((r) => {
-        const emp = reports.get(r.userId)!;
-        return {
-          ...toView(r),
-          employee: { id: emp.id, name: emp.name, email: emp.email },
-          balanceAvailable: availableForRequest({
-            tracksBalance: typeOf(r.leaveTypeId).tracksBalance,
-            confirmed: leaveBalances.find(
-              (b) => b.userId === r.userId && b.leaveTypeId === r.leaveTypeId,
-            )?.balance,
-            pendingRanges: active().filter((p) => p.userId === r.userId && p.status === "pending"),
-            request: r,
-          }),
-        };
-      });
+      .map((r) => teamViewOf(r, reports.get(r.userId)!));
   },
 
   async listAudit(filter) {
-    const requests = new Map(leaveRequests.map((r) => [r.id, r]));
-    return auditLog
-      .map((entry) => ({ entry, request: requests.get(entry.leaveRequestId)! }))
-      .filter(({ request }) => !request.isDeleted)
-      .filter(({ request }) => !filter.employeeId || request.userId === filter.employeeId)
-      .filter(({ entry }) => withinUtcDays(entry.occurredAt, filter.from, filter.to))
+    return auditRows(filter)
       .sort(
         (a, b) =>
           b.entry.occurredAt.localeCompare(a.entry.occurredAt) ||
           a.entry.id.localeCompare(b.entry.id),
       )
       .slice(0, AUDIT_LOG_LIMIT)
-      .map(({ entry, request }) => ({
-        id: entry.id,
-        requestId: request.id,
-        employeeName: userName(request.userId) ?? "Unknown",
-        leaveType: typeOf(request.leaveTypeId).name,
-        startDate: request.startDate,
-        endDate: request.endDate,
-        days: request.days, // TASK-038: stored at submission
-        action: entry.action,
-        actorName: userName(entry.actorId) ?? "Unknown",
-        occurredAt: entry.occurredAt,
-        requestDecided: request.decidedAt !== null,
-      }));
+      .map(auditViewOf);
   },
 
   // TASK-039 — mirrors the SQL: one row per (user, type) with a live version.
@@ -450,28 +500,99 @@ export const mockRepository: LeaveRepository = {
   },
 
   async listResolutionEvents(filter) {
-    const resolutions = new Map(mockDb.balanceResolutions.map((r) => [r.id, r]));
-    return mockDb.balanceResolutionEvents
-      .map((e) => ({ e, r: resolutions.get(e.resolutionId)! }))
-      .filter(({ r }) => !filter.employeeId || r.userId === filter.employeeId)
-      .filter(({ e }) => withinUtcDays(e.occurredAt, filter.from, filter.to))
+    return resolutionRows(filter)
       .sort((a, b) => b.e.occurredAt.localeCompare(a.e.occurredAt) || a.e.id.localeCompare(b.e.id))
       .slice(0, AUDIT_LOG_LIMIT)
-      .map(({ e, r }) =>
-        toResolutionEventView({
-          id: e.id,
-          resolutionId: e.resolutionId,
-          employeeName: userName(r.userId) ?? "Unknown",
-          leaveType: typeOf(r.leaveTypeId).name,
-          action: e.action as ResolutionEventAction,
-          actorName: userName(e.actorId),
-          balanceBefore: e.balanceBefore,
-          balanceAfter: e.balanceAfter,
-          details: e.details,
-          reason: null,
-          occurredAt: e.occurredAt,
-        }),
+      .map(resolutionEventOf);
+  },
+
+  // ── TASK-050: paged, filtered lists (mirrors the SQL: same scope, filters and order) ───────
+  async listMyRequestsPage(userId, filter, { limit, after }) {
+    const size = clampPageSize(limit);
+    const rows = active().filter(
+      (r) =>
+        r.userId === userId &&
+        (!filter.status || r.status === filter.status) &&
+        (!filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId) &&
+        overlaps(r, filter),
+    );
+    return toPage(keysetSlice(rows, requestPosition, after, size), {
+      size,
+      kind: "mine",
+      filters: filterRecord(filter),
+      position: requestPosition,
+      item: toView,
+    });
+  },
+
+  async listTeamRequestsPage(approverId, filter, { limit, after }) {
+    const size = clampPageSize(limit);
+    const mine = new Map<string, User>(
+      users.filter((u) => canDecide(users, approverId, u.id)).map((u) => [u.id, u]),
+    );
+    const rows = active().filter(
+      (r) =>
+        mine.has(r.userId) &&
+        r.status === "pending" &&
+        (!filter.employeeId || r.userId === filter.employeeId) &&
+        (!filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId) &&
+        overlaps(r, filter),
+    );
+    return toPage(keysetSlice(rows, requestPosition, after, size), {
+      size,
+      kind: "queue",
+      filters: filterRecord(filter),
+      position: requestPosition,
+      item: (r) => teamViewOf(r, mine.get(r.userId)!),
+    });
+  },
+
+  async listDecidablePeople(approverId) {
+    return users
+      .filter((u) => canDecide(users, approverId, u.id))
+      .map((u) => ({ id: u.id, name: u.name }))
+      .sort(
+        (a, b) =>
+          a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id),
       );
+  },
+
+  async listAuditPage(filter, { limit, after }) {
+    const size = clampPageSize(limit);
+    const rows = auditRows(filter).filter(
+      ({ entry, request }) =>
+        (!filter.leaveTypeId || request.leaveTypeId === filter.leaveTypeId) &&
+        (!filter.action || entry.action === filter.action),
+    );
+    const position = ({ entry }: (typeof rows)[number]) => ({
+      t: toCursorTimestamp(entry.occurredAt),
+      i: entry.id,
+    });
+    return toPage(keysetSlice(rows, position, after, size), {
+      size,
+      kind: "audit",
+      filters: filterRecord(filter),
+      position,
+      item: auditViewOf,
+    });
+  },
+
+  async listResolutionEventsPage(filter, { limit, after }) {
+    const size = clampPageSize(limit);
+    const rows = resolutionRows(filter).filter(
+      ({ r }) => !filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId,
+    );
+    const position = ({ e }: (typeof rows)[number]) => ({
+      t: toCursorTimestamp(e.occurredAt),
+      i: e.id,
+    });
+    return toPage(keysetSlice(rows, position, after, size), {
+      size,
+      kind: "res",
+      filters: filterRecord(filter),
+      position,
+      item: resolutionEventOf,
+    });
   },
 
   // TASK-030: only the recipient's own rows (mirrors WHERE recipient_id = $1).

@@ -25,6 +25,9 @@ type ApprovalQueueProps = {
   requests: TeamRequestView[];
   /** Day 0 default persists nothing; Day 1 passes the TASK-014 server action. */
   onDecide?: (requestId: string, decision: Decision, reason?: string) => Promise<ActionResult>;
+  /** TASK-050: what an empty list means here (e.g. filtered, or past the last page). */
+  emptyTitle?: string;
+  emptyDescription?: string;
 };
 
 function BalanceHint({ r }: { r: TeamRequestView }) {
@@ -46,7 +49,12 @@ function BalanceHint({ r }: { r: TeamRequestView }) {
   );
 }
 
-export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueueProps) {
+export function ApprovalQueue({
+  requests,
+  onDecide = mockSubmit,
+  emptyTitle = "You're all caught up",
+  emptyDescription = "There are no pending leave requests waiting for your decision.",
+}: ApprovalQueueProps) {
   const [decided, setDecided] = useState<Record<string, RequestStatus>>({});
   const [active, setActive] = useState<{ request: TeamRequestView; decision: Decision } | null>(
     null,
@@ -57,13 +65,7 @@ export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueue
   const [returnFocusTo, setReturnFocusTo] = useState<HTMLElement | null>(null);
 
   if (requests.length === 0) {
-    return (
-      <EmptyState
-        icon={ClipboardCheck}
-        title="You're all caught up"
-        description="There are no pending leave requests waiting for your decision."
-      />
-    );
+    return <EmptyState icon={ClipboardCheck} title={emptyTitle} description={emptyDescription} />;
   }
 
   const open = (request: TeamRequestView, decision: Decision) => {

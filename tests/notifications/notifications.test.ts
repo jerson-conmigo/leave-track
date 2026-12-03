@@ -32,7 +32,7 @@ import {
 } from "@/lib/notifications/read";
 import type { Notification } from "@/lib/notifications/types";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
-import { daysFromToday } from "../support/dates";
+import { daysFromToday, mondayOffset } from "../support/dates";
 
 /**
  * TASK-030 (US-17 AC1, ADR-LeaveTrack-E007) — notifications and the outbox on BOTH stores:
@@ -164,17 +164,20 @@ describe.each<[string, () => Promise<Backend>]>([
   beforeEach(async () => {
     b = await make();
   });
-  const submit = (userId: string, offset = 70) =>
-    submitLeaveRequest(
+  // Always Monday–Wednesday (three working days), whatever weekday the suite runs on.
+  const submit = (userId: string, offset = 70) => {
+    const monday = mondayOffset(offset);
+    return submitLeaveRequest(
       { userId },
       {
         leaveTypeId: LEAVE_TYPE_IDS.Vacation,
-        startDate: daysFromToday(offset),
-        endDate: daysFromToday(offset + 2),
+        startDate: daysFromToday(monday),
+        endDate: daysFromToday(monday + 2),
         reason: "Family visit",
       },
       { store: b.submitStore, notifier },
     );
+  };
   const decide = (actor: keyof typeof ROLE, id: string, decision: "approve" | "reject") =>
     decideLeaveRequest(
       as(actor),

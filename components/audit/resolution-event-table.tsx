@@ -63,7 +63,7 @@ export function ResolutionEventTable({ events }: { events: ResolutionEventView[]
   return (
     <>
       <p className="mb-3 text-sm text-muted-foreground">
-        {events.length} {events.length === 1 ? "event" : "events"}
+        {events.length} {events.length === 1 ? "event" : "events"} on this page
       </p>
 
       <ul aria-label="Resolution events" className="flex flex-col gap-3 md:hidden">

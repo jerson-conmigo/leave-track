@@ -13,11 +13,16 @@ import type {
   WorkRequestView,
 } from "@/lib/work-requests/types";
 import { getSql } from "@/lib/db/postgres";
+import type { Page, PageRequest } from "@/lib/pagination/page";
 import { logger } from "@/lib/logger";
 import { mockRepository } from "@/lib/data/mock/repository";
 import { createPostgresRepository } from "@/lib/data/postgres-repository";
 import type {
   AuditEntryView,
+  AuditEventFilter,
+  MyRequestFilter,
+  QueueFilter,
+  ResolutionEventFilter,
   AuditFilter,
   AuditHistoryFilter,
   BalanceSummary,
@@ -65,6 +70,32 @@ export interface LeaveRepository {
   listTeamRequests(approverId: string, opts?: { status?: "pending" }): Promise<TeamRequestView[]>;
   /** All-employees event log, newest first, capped at AUDIT_LOG_LIMIT. */
   listAudit(filter: AuditFilter): Promise<AuditEntryView[]>;
+  /**
+   * TASK-050 (US-23) — keyset-paged, filtered forms of the lists above (newest first: timestamp
+   * desc, id asc; ADR-LeaveTrack-E017). The capped / unpaged methods are unchanged. `after` is a
+   * decoded cursor; `nextCursor` is null when nothing older exists. Scope is applied in SQL
+   * exactly as in the unpaged forms, whatever the cursor or filters say.
+   */
+  listMyRequestsPage(
+    userId: string,
+    filter: MyRequestFilter,
+    page: PageRequest,
+  ): Promise<Page<LeaveRequestView>>;
+  /** The PENDING approvals queue only: `WHERE public.can_decide(:approverId, …)`. */
+  listTeamRequestsPage(
+    approverId: string,
+    filter: QueueFilter,
+    page: PageRequest,
+  ): Promise<Page<TeamRequestView>>;
+  /** Everyone whose requests `approverId` may decide (the approvals person filter), by name. */
+  listDecidablePeople(approverId: string): Promise<{ id: string; name: string }[]>;
+  /** HR audit event log, paged. Date filters use the UTC date of the event, as `listAudit`. */
+  listAuditPage(filter: AuditEventFilter, page: PageRequest): Promise<Page<AuditEntryView>>;
+  /** HR resolution events, paged (same employee / date rules as `listResolutionEvents`). */
+  listResolutionEventsPage(
+    filter: ResolutionEventFilter,
+    page: PageRequest,
+  ): Promise<Page<ResolutionEventView>>;
   /** One employee's non-deleted requests with decisions and events; null if no such user. */
   getEmployeeAuditHistory(
     userId: string,

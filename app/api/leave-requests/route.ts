@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { AppError } from "@/lib/api/errors";
+import { listMine, listQueue, parseListPaging } from "@/lib/api/leave-request-list";
 import { ok } from "@/lib/api/response";
 import { withErrorHandler } from "@/lib/api/with-error-handler";
 import { getSession } from "@/lib/auth/session";
@@ -45,8 +46,12 @@ const NO_STORE = { headers: { "Cache-Control": "private, no-store" } };
  *   or `all`. The role check lives here because proxy.ts's route→role matrix only
  *   covers pages.  200 { success: true, data: { requests } } · 403 FORBIDDEN
  *
+ * TASK-050 (opt-in): `requestStatus` (mine), `person` (team), `type`, `from`, `to`, `limit`,
+ * `cursor`. With `limit` or `cursor` the answer is one page plus `nextCursor`. `scope=team&
+ * status=all` ignores them. Without them the answer is unchanged.
+ *
  * The subject is ALWAYS the session user — `userId` / `managerId` query params
- * are ignored. 400 VALIDATION_ERROR (bad scope/status) · 401 UNAUTHENTICATED
+ * are ignored. 400 VALIDATION_ERROR (bad scope/status/filter/cursor) · 401 UNAUTHENTICATED
  */
 export const GET = withErrorHandler(async (req: NextRequest) => {
   const session = await getSession();
@@ -62,11 +67,27 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     if (session.role !== "manager" && session.role !== "hr_admin") {
       throw new AppError("FORBIDDEN", "Only managers and HR Admins can view an approvals queue.");
     }
+    const paging =
+      query.data.status === "pending" ? parseListPaging(req.nextUrl.searchParams) : null;
+    if (paging) {
+      const data: TeamQueue = await listQueue(session.userId, paging);
+      return ok(data, NO_STORE);
+    }
     const requests = await repository.listTeamRequests(
       session.userId,
       query.data.status === "pending" ? { status: "pending" } : undefined,
     );
     const data: TeamQueue = { requests };
+    return ok(data, NO_STORE);
+  }
+
+  const paging = parseListPaging(req.nextUrl.searchParams);
+  if (paging) {
+    const [balances, list] = await Promise.all([
+      repository.getBalances(session.userId),
+      listMine(session.userId, paging),
+    ]);
+    const data: MyLeaveContext = { balances, ...list };
     return ok(data, NO_STORE);
   }
 

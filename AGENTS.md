@@ -21,6 +21,10 @@ Traceability: `docs/brd/BRD-LeaveTrack-v1.0.md` → `docs/prd/PRD-LeaveTrack-v1.
 EPIC 1 (US-01 – US-08) is Done; EPIC 2 (US-09 – US-24, TASK-019 – TASK-053) is defined in each
 document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-resolution-tasks.csv`.
 
+**Filtered lists (TASK-050, ADR-LeaveTrack-E017):** use the `*Page` repository methods with
+`lib/pagination` cursors — keyset only, never OFFSET; scope stays in SQL; filters are structured
+(no free-text search); API pagination is opt-in.
+
 ## Stack
 
 | Layer   | Choice                                                                                                              |
