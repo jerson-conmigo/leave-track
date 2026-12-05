@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 
 type SidebarNavProps = {
   role: Role;
+  /** TASK-045: false when nobody can approve this person's requests (hides their leave pages). */
+  canRequest?: boolean;
   /** Called after a link is chosen — lets the mobile sheet close itself. */
   onNavigate?: () => void;
   className?: string;
@@ -15,9 +17,9 @@ type SidebarNavProps = {
 
 const GROUP_LABEL: Record<NavItem["group"], string> = { me: "My leave", manage: "Manage" };
 
-export function SidebarNav({ role, onNavigate, className }: SidebarNavProps) {
+export function SidebarNav({ role, canRequest = true, onNavigate, className }: SidebarNavProps) {
   const pathname = usePathname();
-  const items = navItemsFor(role);
+  const items = navItemsFor(role, { canRequest });
   const current = activeHref(pathname, items);
   const groups = (["me", "manage"] as const)
     .map((g) => ({ group: g, items: items.filter((i) => i.group === g) }))

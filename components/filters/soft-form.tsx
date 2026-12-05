@@ -1,0 +1,133 @@
+"use client";
+
+import { Loader2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { createContext, useContext, useLayoutEffect, useTransition } from "react";
+import { FormProvider, useForm, useFormContext } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { ReadyFieldset } from "@/components/ui/ready-fieldset";
+
+/**
+ * TASK-070 — a GET form that updates the page without reloading it. react-hook-form holds the
+ * values (and follows the URL on Back / Clear without rebuilding the fields, so focus stays put);
+ * on submit the router navigates to the SAME address a native GET submit would. The navigation is
+ * a transition: the current content stays on screen while the button shows it is busy.
+ */
+const Pending = createContext(false);
+
+/** `path?query#hash` for a native-style GET submit of `data` to `action`. */
+export function getHref(action: string, data: Iterable<[string, FormDataEntryValue]>): string {
+  const [path, hash] = action.split("#") as [string, string?];
+  const query = new URLSearchParams([...data].map(([k, v]) => [k, String(v)])).toString();
+  return `${path}?${query}${hash ? `#${hash}` : ""}`;
+}
+
+export function SoftForm({
+  action,
+  label,
+  values,
+  className,
+  children,
+}: {
+  action: string;
+  /** Accessible name of the form. */
+  label: string;
+  /** What the URL currently says, one entry per field ("" = not set). */
+  values: Record<string, string>;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const form = useForm<Record<string, string>>({ values });
+  // The fields show what the ADDRESS says after every navigation — also when the filter values are
+  // unchanged (Back after a page-size change) or the server ignored one: edits that were never
+  // applied don't linger beside results they didn't produce.
+  const search = useSearchParams().toString();
+  const { reset } = form;
+  const current = JSON.stringify(values);
+  useLayoutEffect(() => {
+    reset(JSON.parse(current) as Record<string, string>);
+  }, [search, current, reset]);
+  return (
+    <FormProvider {...form}>
+      <form
+        method="get"
+        action={action}
+        aria-label={label}
+        className={className}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          startTransition(() => router.push(getHref(action, data)));
+        }}
+      >
+        <ReadyFieldset>
+          <Pending value={pending}>{children}</Pending>
+        </ReadyFieldset>
+      </form>
+    </FormProvider>
+  );
+}
+
+export function SoftSelect({
+  name,
+  defaultValue,
+  ...props
+}: Omit<React.ComponentProps<"select">, "name"> & { name: string }) {
+  const { register } = useFormContext<Record<string, string>>();
+  return <select defaultValue={defaultValue} {...props} {...register(name)} />;
+}
+
+export function SoftInput({
+  name,
+  ...props
+}: Omit<React.ComponentProps<"input">, "name"> & { name: string }) {
+  const { register } = useFormContext<Record<string, string>>();
+  return <input {...props} {...register(name)} />;
+}
+
+/**
+ * The submit button. While the page updates, a spinner takes the icon's place (and screen readers
+ * are told).
+ */
+export function SoftSubmit({
+  icon,
+  children,
+  ...props
+}: React.ComponentProps<typeof Button> & { icon?: React.ReactNode }) {
+  const pending = useContext(Pending);
+  return (
+    <>
+      <Button type="submit" aria-disabled={pending || undefined} {...props}>
+        {pending ? <Loader2 className="animate-spin" aria-hidden /> : icon}
+        {children}
+      </Button>
+      <span role="status" className="sr-only">
+        {pending ? "Updating results…" : ""}
+      </span>
+    </>
+  );
+}
+
+/**
+ * "Clear filters": a link to the unfiltered list that also empties the fields at once — the address
+ * may not change at all if nothing had been applied.
+ */
+export function SoftClear({
+  fields,
+  onClick,
+  ...props
+}: React.ComponentProps<typeof Link> & { fields: string[] }) {
+  const { reset } = useFormContext<Record<string, string>>();
+  return (
+    <Link
+      {...props} // includes the button styling passed down by <Button asChild>
+      onClick={(event) => {
+        onClick?.(event);
+        reset(Object.fromEntries(fields.map((f) => [f, ""])));
+      }}
+    />
+  );
+}

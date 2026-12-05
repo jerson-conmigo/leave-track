@@ -10,6 +10,13 @@ Expands `AGENTS.md`. When the two disagree, fix whichever is wrong in the same P
 - Prefer `type` aliases; export prop types for every component (`XxxProps`).
 - Path alias `@/` for everything outside the current folder.
 - Server-only modules start with `import "server-only"` (env, logger, session, repositories).
+- Redirect targets go through `safeRedirectPath()`: reject ASCII control characters and
+  backslashes, then resolve with the WHATWG `URL` parser and compare origins — never prefix
+  checks alone (browsers strip tab/CR/LF, so `/\t/evil.com` becomes `//evil.com`; TASK-020).
+- Environment strictness keys on the deployment stage (`isDeployedEnv`: `APP_ENV` /
+  `VERCEL_ENV`), never `NODE_ENV`. `lib/env.ts` runs at build ("collect configuration"), at
+  server start (`instrumentation.ts`, which exits 1 on failure — Next.js would otherwise stay
+  up returning 500s) and on first import. Error messages name variables, never values.
 
 ## Next.js 16
 
@@ -81,6 +88,9 @@ export const POST = withErrorHandler(async (req) => {
 - **Scheduled jobs:** write the idempotency ledger row and the effect in ONE transaction; assume
   duplicate, overlapping and missed invocations (Vercel Cron is best-effort, never retried);
   catch up missed periods with a sanity cap; record an audit snapshot of the inputs used.
+  When a job consumes rows scheduled for a period (e.g. `balance_recoveries`), select
+  `period <= claimed` and `applied_at is null`, not `period = claimed`: a row written after its
+  month was already claimed is then applied at the next claim instead of silently skipped (TASK-035).
 - **Never bind a parameter as a custom enum.** Send enums as text and cast inside SQL —
   `($3::text)::public.request_status` — and read them back as `::text`. A `$n::public.<enum>`
   parameter makes postgres.js issue a type-lookup query mid-statement (extra round trips; on a
@@ -114,11 +124,25 @@ export const POST = withErrorHandler(async (req) => {
 - Every security rule gets a test: scoping (manager sees only reports), 403 on non-reports,
   no hard delete, accrual idempotency.
 - A bug fix lands with the test that would have caught it.
+- **Renaming a table:** migration tests that load the CURRENT seed into an older schema
+  (`migratedDb({ upTo })`) break. Mark the affected seed block and use `seedFor(upTo)` from
+  `tests/db/helpers.ts`, which swaps in the old statement for schemas before the rename (TASK-039).
+- **Append-only config with a "fix a mistake" path:** allow exactly one stamped transition
+  (e.g. `withdrawn_at`/`withdrawn_by` set once) in the append-only trigger and scope the
+  uniqueness index to live rows, instead of permitting updates (TASK-039).
+- **e2e axe after an action:** a success toast (sonner) is still on screen and fails
+  colour-contrast on its empty `data-title` div — reload (or wait for it to go) before
+  `seriousA11yViolations`, so the scan covers the state under test (TASK-036).
+- **Events sharing a timestamp:** rows written in one transaction share `now()`; never assert
+  their order by position — look them up by a distinguishing field (TASK-036, B44).
 
 ## Dependencies
 
 - Exact versions only (no `^`/`~`/`latest`); resolve from the registry, never from memory.
 - No beta/RC/canary, no deprecated packages. Justify every new dependency in the PR.
+- If a dependency's peer range excludes the installed major, pin to the newest version every
+  peer supports (TASK-021: ESLint 9.39.5 for eslint-config-next's plugins). Never use
+  `overrides` or `--legacy-peer-deps` to hide it.
 
 ## Hard-won rules (from Day 0 VALIDATE)
 

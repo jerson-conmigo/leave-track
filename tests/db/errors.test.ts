@@ -49,7 +49,7 @@ const CASES: [string, () => Promise<unknown>, string, number][] = [
     "end before start (CHECK)",
     () =>
       raise(
-        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason) values ($1, $2, '2027-02-10', '2027-02-01', 'x')`,
+        `insert into leave_requests (user_id, leave_type_id, start_date, end_date, reason, days, day_count_rule) values ($1, $2, '2027-02-10', '2027-02-01', 'x', -8, 'calendar')`,
         [ANA, VACATION],
       ),
     "VALIDATION_ERROR",
@@ -68,6 +68,26 @@ const CASES: [string, () => Promise<unknown>, string, number][] = [
   [
     "duplicate accrual month",
     () => raise(`insert into accrual_runs (period) values ('2026-11-01')`),
+    "CONFLICT",
+    409,
+  ],
+  [
+    "a provider identity linked twice (TASK-024)",
+    async () => {
+      const id = "30000000-0000-4000-8000-000000000001";
+      await db.query(`update users set auth_user_id = $1 where id = $2`, [id, ANA]);
+      return raise(`update users set auth_user_id = $1 where id = $2`, [id, BEN]);
+    },
+    "CONFLICT",
+    409,
+  ],
+  [
+    "an email differing only in case (TASK-024)",
+    () =>
+      raise(
+        `insert into users (name, email) select 'Twin', upper(email) from users where id = $1`,
+        [ANA],
+      ),
     "CONFLICT",
     409,
   ],

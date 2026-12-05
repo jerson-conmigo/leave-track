@@ -1,26 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
-  countDays,
+  calendarDays,
   formatDateRange,
   formatDateTime,
   formatDayNumber,
   formatDays,
+  formatTimeLeft,
   initials,
 } from "@/lib/format";
 
-describe("countDays", () => {
+describe("calendarDays", () => {
   it("counts inclusive calendar days", () => {
-    expect(countDays("2026-12-21", "2026-12-31")).toBe(11);
-    expect(countDays("2026-11-30", "2026-11-30")).toBe(1);
+    expect(calendarDays("2026-12-21", "2026-12-31")).toBe(11);
+    expect(calendarDays("2026-11-30", "2026-11-30")).toBe(1);
   });
 
   it("is safe across DST and month boundaries", () => {
-    expect(countDays("2026-03-07", "2026-03-09")).toBe(3);
-    expect(countDays("2026-02-27", "2026-03-02")).toBe(4);
+    expect(calendarDays("2026-03-07", "2026-03-09")).toBe(3);
+    expect(calendarDays("2026-02-27", "2026-03-02")).toBe(4);
   });
 
   it("returns 0 for an inverted range", () => {
-    expect(countDays("2026-12-31", "2026-12-21")).toBe(0);
+    expect(calendarDays("2026-12-31", "2026-12-21")).toBe(0);
   });
 });
 
@@ -50,7 +51,7 @@ describe("hydration-safe date formatting", () => {
 
   it("formatDateTime uses only plain spaces", () => {
     const out = formatDateTime("2026-11-18T09:12:00.000Z");
-    expect(out).toBe("Nov 18, 2026, 9:12 AM UTC");
+    expect(out).toBe("Nov 18, 2026, 5:12 PM PHT");
     expect(out).not.toMatch(unicodeSpace);
   });
 });
@@ -61,5 +62,18 @@ describe("formatDayNumber", () => {
     expect(formatDayNumber(0.25)).toBe("0.25");
     expect(formatDayNumber(11)).toBe("11");
     expect(formatDays(1.5)).toBe(`${formatDayNumber(1.5)} days`);
+  });
+});
+
+describe("formatTimeLeft (TASK-036 countdown)", () => {
+  const now = new Date("2026-12-01T10:00:00Z");
+  it.each([
+    ["2026-12-04T10:00:00Z", "3 days left"],
+    ["2026-12-02T12:00:00Z", "1 day left"],
+    ["2026-12-01T22:00:00Z", "less than a day left"],
+    ["2026-12-01T10:00:00Z", "deadline passed"],
+    ["2026-11-30T10:00:00Z", "deadline passed"],
+  ])("%s → %s", (deadline, expected) => {
+    expect(formatTimeLeft(deadline, now)).toBe(expected);
   });
 });

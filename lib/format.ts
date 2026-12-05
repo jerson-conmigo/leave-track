@@ -1,7 +1,9 @@
 /**
  * Formatting helpers. All date math is done in UTC on YYYY-MM-DD strings so
- * server and client render identically (no hydration mismatch).
+ * server and client render identically (no hydration mismatch). Timestamps are shown in
+ * Philippine Time (lib/time.ts); date-only values are never time-zone converted.
  */
+import { formatPhtDate, formatPhtDateTime } from "@/lib/time";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -11,11 +13,11 @@ function toUtc(isoDate: string): number {
 }
 
 /**
- * Inclusive calendar-day count between two YYYY-MM-DD dates.
- * NOTE: business-day vs calendar-day counting is an open Day 1 decision
- * (TASK-011); this helper is the single place to change it.
+ * Inclusive CALENDAR-day span between two YYYY-MM-DD dates. TASK-038 (D9): leave is counted in
+ * BUSINESS days (lib/calendar/business-days.ts) and stored on the request at submission; this
+ * span is only for the calendar-based 90-day maximum and for pre-TASK-038 (calendar) requests.
  */
-export function countDays(startDate: string, endDate: string): number {
+export function calendarDays(startDate: string, endDate: string): number {
   const diff = Math.round((toUtc(endDate) - toUtc(startDate)) / DAY_MS);
   return diff < 0 ? 0 : diff + 1;
 }
@@ -25,16 +27,6 @@ const dateFmt = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   year: "numeric",
   timeZone: "UTC",
-});
-
-const dateTimeFmt = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: "UTC",
-  timeZoneName: "short",
 });
 
 /**
@@ -50,8 +42,21 @@ export function formatDate(iso: string): string {
   return plain(dateFmt.format(new Date(toUtc(iso))));
 }
 
+/**
+ * An actual TIMESTAMP, in Philippine Time: "Nov 18, 2026, 5:12 PM PHT" (TASK-049, D1 — every place
+ * that shows a timestamp goes through here; stored values stay UTC). Date-only values use
+ * formatDate / formatDateRange below and are never converted.
+ */
 export function formatDateTime(iso: string): string {
-  return plain(dateTimeFmt.format(new Date(iso)));
+  return formatPhtDateTime(iso);
+}
+
+/**
+ * The Philippine DATE of a TIMESTAMP ("Dec 3, 2026") — submitted-on, respond-by and as-of dates.
+ * Never use formatDate on a timestamp: it reads the UTC date. Date-only values still use formatDate.
+ */
+export function formatTimestampDate(iso: string): string {
+  return formatPhtDate(iso);
 }
 
 export function formatDateRange(startDate: string, endDate: string): string {
@@ -76,4 +81,28 @@ export function initials(name: string): string {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
+}
+
+const monthFmt = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "2027-01-01" → "January 2027" (TASK-032 recovery periods; UTC, so no off-by-one month). */
+export function formatMonth(period: string): string {
+  return plain(monthFmt.format(new Date(toUtc(period))));
+}
+
+/**
+ * TASK-036: time left to respond, for the proposal countdown. Computed on the SERVER at
+ * request time and passed down as text, so it can never differ between server and client
+ * render (hydration #418). Whole days are rounded down; under a day says so.
+ */
+export function formatTimeLeft(deadlineIso: string, now: Date = new Date()): string {
+  const ms = Date.parse(deadlineIso) - now.getTime();
+  if (ms <= 0) return "deadline passed";
+  const days = Math.floor(ms / 86_400_000);
+  if (days === 0) return "less than a day left";
+  return `${days} ${days === 1 ? "day" : "days"} left`;
 }

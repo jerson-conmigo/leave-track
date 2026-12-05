@@ -7,13 +7,14 @@
 export const ROLES = ["employee", "manager", "hr_admin"] as const;
 export type Role = (typeof ROLES)[number];
 
-export const REQUEST_STATUSES = ["pending", "approved", "rejected"] as const;
+export const REQUEST_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
-export const AUDIT_ACTIONS = ["submitted", "approved", "rejected"] as const;
+export const AUDIT_ACTIONS = ["submitted", "approved", "rejected", "cancelled"] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export const LEAVE_TYPE_NAMES = ["Vacation", "Sick", "Unpaid"] as const;
+/** TASK-038 Phase B: "CTO" — compensatory time off, credited only by approved work requests. */
+export const LEAVE_TYPE_NAMES = ["Vacation", "Sick", "Unpaid", "CTO"] as const;
 export type LeaveTypeName = (typeof LEAVE_TYPE_NAMES)[number];
 
 /* ── Table rows ─────────────────────────────────────────────────────────── */
@@ -24,19 +25,46 @@ export type User = {
   email: string;
   role: Role;
   managerId: string | null;
+  /** TASK-043: false = deactivated — can't sign in, decides nothing (no hard delete). */
+  isActive: boolean;
+  /**
+   * TASK-044 (AC2): sessions signed in before this ISO time are refused (set by a password
+   * change). Absent / null = never revoked.
+   */
+  sessionsValidAfter?: string | null;
+  /** TASK-045: the name's parts (users.name = first + " " + last, kept by the database). */
+  firstName?: string;
+  lastName?: string;
 };
 
 export type LeaveType = {
   id: string;
   name: LeaveTypeName;
   tracksBalance: boolean;
+  /** TASK-027: how many days before today a request of this type may start (Sick 30, others 0). */
+  maxBackdateDays: number;
+  /**
+   * TASK-038 Phase B: false = never accrues (no policy, no monthly accrual) — CTO, whose balance
+   * comes only from approved work requests. Logic keys on this attribute, never on the name.
+   */
+  accrues: boolean;
 };
 
-export type LeavePolicy = {
+/**
+ * TASK-039 — one effective-dated accrual policy version (leave_policy_versions). The ONLY source
+ * of accrual rates: resolve "the rate for a month" with lib/policies/rates.ts, never by reading a
+ * row directly. Append-only; a version not yet accrued may be withdrawn once.
+ */
+export type LeavePolicyVersion = {
   id: string;
   userId: string;
   leaveTypeId: string;
   accrualPerMonth: number;
+  effectiveFrom: string; // YYYY-MM-01
+  createdBy: string | null; // null = baseline (migration / seed)
+  createdAt: string;
+  withdrawnAt: string | null;
+  withdrawnBy: string | null;
 };
 
 export type LeaveBalance = {
@@ -61,13 +89,72 @@ export type LeaveRequest = {
   decisionReason: string | null;
   isDeleted: boolean;
   createdAt: string;
+  /** TASK-028: set when the requester withdrew or cancelled it. */
+  cancelledAt?: string | null;
+  /**
+   * TASK-038: the day count FIXED at submission — business days for new requests, the calendar
+   * span for requests that existed before D9 (backfilled). Never recalculated; every reader
+   * (balances, approval delta, notifications, audit) uses it.
+   */
+  days: number;
+  dayCountRule: DayCountRule;
 };
+
+export type DayCountRule = "calendar" | "business";
+
+/** TASK-038 — one entry of the holiday calendar (HR-managed; one region). */
+export const HOLIDAY_KINDS = ["regular", "special_non_working", "company"] as const;
+export type HolidayKind = (typeof HOLIDAY_KINDS)[number];
+export type Holiday = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  name: string;
+  kind: HolidayKind;
+  createdBy: string | null; // null = seeded sample
+  createdAt: string;
+  removedAt: string | null;
+  removedBy: string | null;
+};
+export type HolidayView = Holiday & { createdByName: string | null; removedByName: string | null };
 
 export type AuditLogEntry = {
   id: string;
   leaveRequestId: string;
   actorId: string;
   action: AuditAction;
+  occurredAt: string;
+};
+
+/** TASK-029 (ADR-E006 §1): why a balance changed. */
+export const LEDGER_SOURCES = [
+  "opening",
+  "approval",
+  "accrual",
+  "cancellation",
+  "recovery",
+  "conversion",
+  "compensation", // TASK-038 Phase B: a CTO credit from an approved work request
+] as const;
+export type LedgerSource = (typeof LEDGER_SOURCES)[number];
+
+/** One append-only balance_ledger row: every leave_balances change writes exactly one. */
+export type LedgerEntry = {
+  id: string;
+  userId: string;
+  leaveTypeId: string;
+  delta: number;
+  balanceAfter: number;
+  source: LedgerSource;
+  /** Unique: the same change can never be recorded twice (e.g. approval:<request id>). */
+  sourceKey: string;
+  leaveRequestId: string | null;
+  /**
+   * TASK-059 (M2): the work request a `compensation` (CTO credit) row belongs to — derived from
+   * `sourceKey` ('compensation:<id>'), as the database's generated column; null otherwise.
+   */
+  workRequestId: string | null;
+  /** Null = the system (accrual, opening). */
+  actorId: string | null;
   occurredAt: string;
 };
 
@@ -96,6 +183,18 @@ export type LeaveRequestView = {
   createdAt: string;
   decidedAt: string | null;
   decidedByName: string | null;
+  /** TASK-026 (US-15 AC4): pending → the approver's name or "HR"; null once decided (or if
+   *  nobody can decide it). Read from the current org chart, so it follows manager changes. */
+  awaiting: string | null;
+  /** TASK-028: the requester may withdraw (pending) or cancel (approved, not started yet). */
+  cancellable: boolean;
+};
+
+/** TASK-028: POST /api/leave-requests/{id}/cancel. */
+export type CancelLeaveRequestResult = {
+  request: LeaveRequestView;
+  /** Days put back on the balance (approved leave of a tracked type); null otherwise. */
+  restoredDays: number | null;
 };
 
 export type TeamRequestView = LeaveRequestView & {
@@ -118,6 +217,11 @@ export type AuditEntryView = {
   action: AuditAction;
   actorName: string;
   occurredAt: string;
+  /**
+   * TASK-062 (AC4): the request was decided (approved) before it was cancelled — so a
+   * `cancelled` event reads "Cancelled"; otherwise it was withdrawn while pending ("Withdrawn").
+   */
+  requestDecided: boolean;
 };
 
 export type AuditFilter = {
@@ -126,7 +230,10 @@ export type AuditFilter = {
   to?: string; // YYYY-MM-DD, inclusive — compared to the UTC date of occurredAt
 };
 
-/** Newest-first cap for the all-employees /audit event log (cursor paging: backlog B21). */
+/**
+ * Cap of the unpaged `listAudit` and `listResolutionEvents`. The /audit page itself pages both
+ * (TASK-050).
+ */
 export const AUDIT_LOG_LIMIT = 500;
 
 /** Date range for one employee's history — UTC date of the request's createdAt, inclusive. */
@@ -134,6 +241,27 @@ export type AuditHistoryFilter = {
   from?: string; // YYYY-MM-DD
   to?: string; // YYYY-MM-DD
 };
+
+/**
+ * TASK-050 (US-23) — structured list filters. No free-text search (never over reasons). Absent
+ * fields don't filter. Request filters use the LEAVE dates (overlap with from–to); the audit
+ * filters use the UTC date of the event, as `AuditFilter` always has (TASK-065 owns any change).
+ */
+export type MyRequestFilter = {
+  status?: RequestStatus;
+  leaveTypeId?: string;
+  from?: string; // YYYY-MM-DD — leave on or after
+  to?: string; // YYYY-MM-DD — leave on or before
+};
+/** The pending approvals queue. `employeeId` only narrows what can_decide already allows. */
+export type QueueFilter = {
+  employeeId?: string;
+  leaveTypeId?: string;
+  from?: string;
+  to?: string;
+};
+export type AuditEventFilter = AuditFilter & { leaveTypeId?: string; action?: AuditAction };
+export type ResolutionEventFilter = AuditFilter & { leaveTypeId?: string };
 
 export type AuditEvent = {
   action: AuditAction;
@@ -155,14 +283,37 @@ export type EmployeeAuditHistory = {
   requests: AuditRequestRecord[];
 };
 
+/**
+ * One (user, tracked type) on /policies (TASK-039). `accrualPerMonth` is the rate in effect THIS
+ * month (null = none yet, e.g. a first policy scheduled for later); `scheduled` the next live
+ * future version; `upcomingRecoveries` the unapplied agreed deductions (TASK-035) used to warn
+ * when a new rate would fall below one.
+ */
 export type PolicyView = {
-  id: string;
+  id: string; // `${userId}:${leaveTypeId}`
   userId: string;
   userName: string;
   role: Role;
+  leaveTypeId: string;
   leaveType: LeaveTypeName;
-  accrualPerMonth: number;
+  accrualPerMonth: number | null;
+  scheduled: { versionId: string; accrualPerMonth: number; effectiveFrom: string } | null;
+  upcomingRecoveries: { period: string; amount: number }[];
 };
+
+/** TASK-039 — one row of a (user, type)'s policy history, newest effective month first. */
+export type PolicyVersionView = {
+  id: string;
+  accrualPerMonth: number;
+  effectiveFrom: string;
+  createdByName: string | null; // null = baseline
+  createdAt: string;
+  withdrawnAt: string | null;
+  withdrawnByName: string | null;
+};
+
+/** TASK-039 — whether the current UTC month can still be chosen as an effective month. */
+export type PolicyCalendar = { currentPeriod: string; currentMonthAccrued: boolean };
 
 export type OrgStats = {
   pendingCount: number;
@@ -188,11 +339,15 @@ export type SubmitLeaveRequestResult = {
 export type MyLeaveContext = {
   balances: BalanceSummary[];
   requests: LeaveRequestView[];
+  /** TASK-050: only when `limit` or `cursor` was sent; null = no older requests. */
+  nextCursor?: string | null;
 };
 
 /** `data` of GET /api/leave-requests?scope=team — US-04 manager queue. */
 export type TeamQueue = {
   requests: TeamRequestView[];
+  /** TASK-050: only when `limit` or `cursor` was sent; null = no older requests. */
+  nextCursor?: string | null;
 };
 
 export type Decision = "approve" | "reject";
@@ -225,7 +380,13 @@ export type AccrualRun = {
 
 /** Result of one accrual job invocation. */
 export type AccrualResult = {
-  accrued: { period: string; usersAccrued: number; daysAccrued: number }[];
+  accrued: {
+    period: string;
+    usersAccrued: number;
+    daysAccrued: number;
+    recoveriesApplied: number;
+    daysRecovered: number;
+  }[];
   upToDate: boolean;
   catchUp: boolean;
 };
