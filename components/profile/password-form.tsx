@@ -3,6 +3,7 @@
 import { CircleAlert, CircleCheck, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 import { changePasswordAction } from "@/app/(app)/profile/actions";
+import { ReadyFieldset } from "@/components/ui/ready-fieldset";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,32 +78,34 @@ export function PasswordForm() {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {field("currentPassword", "Current password", "current-password")}
-      {field("password", "New password", "new-password", ids.hint)}
-      <p id={ids.hint} className="-mt-2 text-xs text-muted-foreground">
-        {PASSWORD_MIN} to {PASSWORD_MAX} characters, different from your current password.
-      </p>
-      {field("confirm", "Repeat the new password", "new-password")}
-      {error ? (
-        <Alert variant="destructive">
-          <CircleAlert aria-hidden />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {done ? (
-        <Alert role="status">
-          <CircleCheck aria-hidden />
-          <AlertDescription>
-            Password changed. You&apos;ve been signed out on your other devices.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="flex justify-end">
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Change password
-        </Button>
-      </div>
+      <ReadyFieldset>
+        {field("currentPassword", "Current password", "current-password")}
+        {field("password", "New password", "new-password", ids.hint)}
+        <p id={ids.hint} className="-mt-2 text-xs text-muted-foreground">
+          {PASSWORD_MIN} to {PASSWORD_MAX} characters, different from your current password.
+        </p>
+        {field("confirm", "Repeat the new password", "new-password")}
+        {error ? (
+          <Alert variant="destructive">
+            <CircleAlert aria-hidden />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {done ? (
+          <Alert role="status">
+            <CircleCheck aria-hidden />
+            <AlertDescription>
+              Password changed. You&apos;ve been signed out on your other devices.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+            Change password
+          </Button>
+        </div>
+      </ReadyFieldset>
     </form>
   );
 }

@@ -4,6 +4,7 @@ import { CircleAlert, Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { updateSettingAction } from "@/app/(app)/settings/actions";
+import { ReadyFieldset } from "@/components/ui/ready-fieldset";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,73 +79,75 @@ function SettingCard({
       </CardHeader>
       <CardContent className="px-5">
         <form onSubmit={save} noValidate className="flex flex-col gap-3">
-          <div className="grid gap-2">
-            {toggle ? (
-              /* TASK-063: an on/off switch — the whole row is the 44px target, and the state is
+          <ReadyFieldset>
+            <div className="grid gap-2">
+              {toggle ? (
+                /* TASK-063: an on/off switch — the whole row is the 44px target, and the state is
                  written out ("On"/"Off"), never colour alone. */
-              <button
-                id={ids.input}
-                type="button"
-                role="switch"
-                aria-checked={on}
-                disabled={pending}
-                aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
-                onClick={() => setOn((v) => !v)}
-                className="flex min-h-11 w-full items-center gap-3 rounded-md text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 md:min-h-9"
-              >
-                <span
-                  aria-hidden
-                  className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
-                    on ? "border-primary bg-primary" : "border-input bg-muted"
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 size-5 rounded-full bg-background shadow transition-[left] ${
-                      on ? "left-[1.375rem]" : "left-0.5"
-                    }`}
-                  />
-                </span>
-                <span className="wrap-anywhere">
-                  {d.label}: {on ? "On" : "Off"}
-                </span>
-              </button>
-            ) : (
-              <>
-                <Label htmlFor={ids.input}>
-                  {d.label} ({d.unit}, {d.min}–{d.max})
-                </Label>
-                <Input
+                <button
                   id={ids.input}
-                  inputMode={d.integer ? "numeric" : "decimal"}
-                  value={draft}
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
                   disabled={pending}
                   aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
-                  aria-invalid={error ? true : undefined}
-                  onChange={(e) => setDraft(e.target.value)}
-                />
-              </>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {isSet
-                ? "Set by HR."
-                : value === null
-                  ? "Not set yet."
-                  : "Default value (not changed yet)."}
-            </p>
-          </div>
-          {error ? (
-            <Alert variant="destructive" id={ids.error}>
-              <CircleAlert aria-hidden />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="flex justify-end">
-            <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-              {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              Save
-              <span className="sr-only"> {d.label}</span>
-            </Button>
-          </div>
+                  onClick={() => setOn((v) => !v)}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-md text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 md:min-h-9"
+                >
+                  <span
+                    aria-hidden
+                    className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                      on ? "border-primary bg-primary" : "border-input bg-muted"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 size-5 rounded-full bg-background shadow transition-[left] ${
+                        on ? "left-[1.375rem]" : "left-0.5"
+                      }`}
+                    />
+                  </span>
+                  <span className="wrap-anywhere">
+                    {d.label}: {on ? "On" : "Off"}
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <Label htmlFor={ids.input}>
+                    {d.label} ({d.unit}, {d.min}–{d.max})
+                  </Label>
+                  <Input
+                    id={ids.input}
+                    inputMode={d.integer ? "numeric" : "decimal"}
+                    value={draft}
+                    disabled={pending}
+                    aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
+                    aria-invalid={error ? true : undefined}
+                    onChange={(e) => setDraft(e.target.value)}
+                  />
+                </>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {isSet
+                  ? "Set by HR."
+                  : value === null
+                    ? "Not set yet."
+                    : "Default value (not changed yet)."}
+              </p>
+            </div>
+            {error ? (
+              <Alert variant="destructive" id={ids.error}>
+                <CircleAlert aria-hidden />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+            <div className="flex justify-end">
+              <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+                {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                Save
+                <span className="sr-only"> {d.label}</span>
+              </Button>
+            </div>
+          </ReadyFieldset>
         </form>
       </CardContent>
     </Card>

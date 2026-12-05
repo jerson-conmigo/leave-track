@@ -170,20 +170,20 @@ test("whose leave: names in the picker, the charts' titles, the tooltip and the 
 
   // Pick one person: both charts are titled with their name; the by-person chart goes away.
   const picker = page.getByLabel("Person", { exact: true });
-  await expect(picker.locator("option")).toHaveText([
+  await picker.click();
+  await expect(page.getByRole("option")).toHaveText([
     "Everyone in this view (3)",
     "Ana Reyes",
     "Jordan Lee",
     "Priya Nair",
   ]);
-  await picker.selectOption({ label: "Ana Reyes" });
-  await page.getByRole("button", { name: "Show" }).click();
+  await page.getByRole("option", { name: "Ana Reyes" }).click(); // TASK-070: applies at once
   await expect(page).toHaveURL(new RegExp(`person=${USERS.ana}`));
   await expect(page.getByText("Showing")).toContainText("Ana Reyes");
   await expect(page.getByRole("img", { name: /Leave days by month.*Ana Reyes/s })).toBeVisible();
   await expect(page.getByRole("img", { name: /Balance at the end.*Ana Reyes/s })).toBeVisible();
   await expect(page.getByRole("img", { name: /Leave days by person/ })).toHaveCount(0);
-  await expect(page.getByLabel("Person", { exact: true })).toHaveValue(USERS.ana);
+  await expect(page.getByLabel("Person", { exact: true })).toContainText("Ana Reyes");
 });
 
 test("whose leave: someone outside your view can't be picked by editing the address", async ({
@@ -208,9 +208,11 @@ test("an HR Admin can pick anyone in the organisation by name", async ({ context
   await signInAs(context, "hr_admin", USERS.carla);
   await page.goto(`/analytics?year=${year}`);
   const picker = page.getByLabel("Person", { exact: true });
-  await expect(picker.locator("option")).toContainText(["Ana Reyes", "Ben Ortiz", "Maya Chen"]);
-  await picker.selectOption({ label: "Ana Reyes" });
-  await page.getByRole("button", { name: "Show" }).click();
+  await picker.click();
+  for (const name of ["Ana Reyes", "Ben Ortiz", "Maya Chen"]) {
+    await expect(page.getByRole("option", { name })).toBeVisible();
+  }
+  await page.getByRole("option", { name: "Ana Reyes" }).click();
   await expect(page.getByText("Showing")).toContainText("Ana Reyes");
 });
 

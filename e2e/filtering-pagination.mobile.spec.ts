@@ -16,7 +16,7 @@ import {
 /**
  * TASK-050 (US-23) in a real browser (demo sign-in, mock store) at 375, 320 and landscape:
  *  AC1 — filters combine, live in the URL, survive reload/Back, and reset the cursor;
- *  AC2 — Older / Newest walk pages of 50 without duplicates, also after a new request arrives;
+ *  AC2 — Older / Newest walk the pages (10 by default) without duplicates, also after a new request arrives;
  *  AC3 — an approver's person filter can't show anyone outside the queue.
  */
 const UNPAID = "10000000-0000-4000-8000-000000000003";

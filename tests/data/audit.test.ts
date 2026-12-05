@@ -241,7 +241,7 @@ describe("date filters — identical UTC semantics in Postgres and mock", () => 
   });
 });
 
-describe("event log cap (cursor paging: backlog B21)", () => {
+describe("cap of the unpaged event log (the /audit page itself pages, TASK-050)", () => {
   it(`returns at most ${AUDIT_LOG_LIMIT} entries, newest first`, async () => {
     await db.query(
       `insert into audit_log (leave_request_id, actor_id, action, occurred_at)

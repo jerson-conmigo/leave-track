@@ -190,6 +190,8 @@ test.describe("submit-request form on mobile", () => {
   });
 
   test("no serious/critical accessibility violations (empty and with errors)", async ({ page }) => {
+    // TASK-076: scan the form once it is ready, not while its controls are being released.
+    await expect(field.submit(page)).toBeEnabled();
     expect(await seriousA11yViolations(page)).toEqual([]);
     await field.submit(page).tap();
     await expect(page.locator('[data-slot="form-message"]').first()).toBeVisible();
@@ -235,6 +237,7 @@ test("TASK-038: the working-day preview and the Holidays page pass at every view
 }) => {
   await signInAs(context, "employee", USERS.ana);
   await page.goto("/requests/new");
+  await expect(page.locator('input[name="startDate"]')).toBeEnabled(); // TASK-076: ready
   await page.locator('input[name="startDate"]').fill(future("2027-03-01")); // Monday
   await page.locator('input[name="endDate"]').fill(future("2027-03-14")); // Sunday
   await expect(page.getByText("10 days requested (working days")).toBeVisible();
@@ -271,9 +274,11 @@ test("TASK-060: the leave calendar — a range across a weekend, at every viewpo
 }) => {
   await signInAs(context, "employee", USERS.ana);
   await page.goto("/requests/new");
+  await expect(page.locator('input[name="startDate"]')).toBeEnabled(); // TASK-076: ready
   const monday = future("2027-03-01");
+  // TASK-068: only the start is typed, so the calendar tap is the END (a tap on a complete range
+  // would start a new selection).
   await page.locator('input[name="startDate"]').fill(monday);
-  await page.locator('input[name="endDate"]').fill(monday);
   // Sunday of that week, picked on the calendar (muted, still selectable).
   const d = new Date(`${monday}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 6);

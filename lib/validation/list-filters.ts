@@ -12,9 +12,9 @@ import { isQueryableDate, screenPageSize } from "@/lib/pagination/page";
 /**
  * TASK-050 — the URL parameters of the filtered lists (/requests, /approvals, /audit). Pages are
  * forgiving: anything unusable (including the empty value a GET form sends for "All") is dropped,
- * never an error and never a wider result. `rangeError` = From is after To: the page says so and
- * shows nothing. Cursors are passed through raw here; lib/pagination/cursor validates them against
- * the list and these filters.
+ * never an error. Dropping a filter shows more rows, but never rows outside the viewer's scope.
+ * `rangeError` = From is after To: the page says so and shows nothing. Cursors are passed through
+ * raw here; lib/pagination/cursor validates them against the list and these filters.
  */
 const uuid = z.uuid().optional().catch(undefined);
 const date = z.iso.date().refine(isQueryableDate).optional().catch(undefined);

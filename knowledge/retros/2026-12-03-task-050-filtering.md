@@ -1,4 +1,4 @@
-# Retro — TASK-050 Search, filtering and keyset pagination (Done 2026-12-03)
+# Retro — TASK-050 Search, filtering and keyset pagination (Done; signed off 2026-12-04)
 
 ## Known limitation: signed-in pages need JavaScript
 
@@ -40,7 +40,7 @@ sleep from 17:45:05 to 17:49:56 (291 s) on 2026-12-02, during that run. For long
 - Filtered API requests without `limit` / `cursor` have no size cap (Product Owner decision;
   documented in ADR-E017). Revisit if a client matches many rows.
 
-Closes backlog **B21** (the audit log's 500-row cap) (TASK-050 validated and signed off).
+Closes backlog **B21** (the audit log's 500-row cap).
 
 Added after APPLY (Product Owner): the screen page size is a per-list dropdown (5 / 10 / 20 / 100,
 default 10, URL only). Paging the other tables is split into **TASK-066**.
@@ -61,3 +61,33 @@ default 10, URL only). Paging the other tables is split into **TASK-066**.
   TASK-050. Likely typing before the page is ready (not proven).
 - The desktop sidebar's background stops short on tall pages (seen in screenshots; layout shell).
 - The real-Supabase browser suite does not open the filtered lists and was not run.
+
+## Validation status (correction, 2026-12-03)
+
+The "validation" above was run by the same assistant that implemented the task: a self-check, **not**
+independent validation. TASK-050 was marked Done on that basis and has been returned to In Progress.
+The independent reviews are recorded below; the Product Owner signed off on 2026-12-04.
+
+## Independent review (2026-12-03, pr-verifier on ecc5856): PASS WITH ISSUES
+
+All three criteria passed. Fixed afterwards: the glossary's "next 50", a missing test for deleted
+pending requests in "available", stale comments. Product Owner decisions:
+
+- **API parameter quirks: left as they are.** A parameter meant for the other scope still selects the
+  filtered path and is validated, then ignored (`scope=team&requestStatus=approved` returns the
+  pending queue; `scope=mine&person=zzz` is a 400); an empty `cursor=` or `limit=` counts as absent.
+- **CI coverage** was already under its function threshold before this task: TASK-075.
+- Backlog: a "request decided" notification links to `/requests`, where an older request may not be
+  on the first page.
+- `request-form.mobile.spec.ts` had TWO intermittent tests: "working-day preview" and "TASK-060:
+  the leave calendar — a range across a weekend". (An earlier version of this line said they were
+  fixed within TASK-068 before any fix existed. The cause and fix belong to TASK-076, which still
+  needs its own validation.)
+
+Not verified by the reviewer: the index timing table, the 600-combination run, the real-driver
+precision check for the queue, audit and resolution lists, the real-Supabase suite, Linux CI.
+
+A second independent review (2026-12-04) of the follow-up changes: PASS WITH ISSUES. No production
+behaviour changed and the new test catches the fault in both stores. Its documentation findings (the
+README's audit description, this retro, B21 wording, a test title, a comment) were then corrected as
+text only, without a further review (Product Owner decision).

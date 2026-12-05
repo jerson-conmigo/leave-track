@@ -14,7 +14,17 @@ export function RequestFilters({
   keep?: Record<string, string | undefined>;
 }) {
   return (
-    <FilterForm action="/requests" keep={keep} label="Filter my requests" values={value}>
+    <FilterForm
+      action="/requests"
+      keep={keep}
+      label="Filter my requests"
+      fields={{
+        status: value.status ?? "",
+        type: value.leaveTypeId ?? "",
+        from: value.from ?? "",
+        to: value.to ?? "",
+      }}
+    >
       <FilterSelect
         id="requests-status"
         name="status"

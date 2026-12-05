@@ -19,7 +19,12 @@ export function ApprovalFilters({
       action="/approvals"
       keep={keep}
       label="Filter pending leave requests"
-      values={value}
+      fields={{
+        person: value.employeeId ?? "",
+        type: value.leaveTypeId ?? "",
+        from: value.from ?? "",
+        to: value.to ?? "",
+      }}
     >
       <FilterSelect
         id="approvals-person"

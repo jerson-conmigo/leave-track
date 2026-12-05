@@ -1,13 +1,18 @@
 import { Filter } from "lucide-react";
-import Link from "next/link";
 import { listHref } from "@/components/filters/list-pager";
+import {
+  SoftClear,
+  SoftForm,
+  SoftInput,
+  SoftSelect,
+  SoftSubmit,
+} from "@/components/filters/soft-form";
 import { Button } from "@/components/ui/button";
 
 /**
- * TASK-050 — URL-driven list filters: a plain GET form (the URL is shareable) with native
- * controls. Signed-in pages still need JavaScript, because the app-wide `app/(app)/loading.tsx`
- * streams their content in. It carries no cursor field, so applying a filter always returns to the newest
- * page. The form is keyed on its values so client navigation ("Clear filters", Back) resets it.
+ * TASK-050 — URL-driven list filters: a GET form (the URL is shareable) with native controls. It
+ * carries no cursor field, so applying a filter always returns to the newest page.
+ * TASK-070: it updates the page without a reload (SoftForm).
  */
 const CONTROL =
   "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-9 md:text-sm";
@@ -15,7 +20,7 @@ const CONTROL =
 export function FilterForm({
   action,
   label,
-  values,
+  fields,
   note,
   keep = {},
   children,
@@ -23,38 +28,42 @@ export function FilterForm({
   action: string;
   /** Accessible name of the form. */
   label: string;
-  /** The filters in effect. */
-  values: object;
+  /** The value of every field as the URL has it ("" = not set). */
+  fields: Record<string, string>;
   note?: string;
   /** Parameters that survive Apply and Clear (the page sizes). */
   keep?: Record<string, string | undefined>;
   children: React.ReactNode;
 }) {
+  const kept = Object.entries(keep).filter((e): e is [string, string] => Boolean(e[1]));
   return (
-    <form
-      key={JSON.stringify([values, keep])}
-      method="get"
+    <SoftForm
       action={action}
-      aria-label={label}
+      label={label}
+      values={fields}
       className="flex flex-col gap-4 rounded-lg border bg-card p-4 shadow-xs"
     >
-      {Object.entries(keep).map(([k, v]) =>
-        v ? <input key={k} type="hidden" name={k} value={v} /> : null,
-      )}
+      {kept.map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] lg:items-end">
         {children}
       </div>
       {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11 flex-1 sm:flex-none md:min-h-9">
-          <Filter aria-hidden />
+      <div className="flex flex-wrap items-center gap-2">
+        <SoftSubmit
+          icon={<Filter aria-hidden />}
+          className="min-h-11 flex-1 sm:flex-none md:min-h-9"
+        >
           Apply filters
-        </Button>
+        </SoftSubmit>
         <Button variant="outline" asChild className="min-h-11 flex-1 sm:flex-none md:min-h-9">
-          <Link href={listHref(action, keep)}>Clear filters</Link>
+          <SoftClear href={listHref(action, keep)} fields={Object.keys(fields)}>
+            Clear filters
+          </SoftClear>
         </Button>
       </div>
-    </form>
+    </SoftForm>
   );
 }
 
@@ -81,7 +90,7 @@ export function FilterSelect({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <select id={id} name={name} defaultValue={value ?? ""} className={CONTROL}>
+      <SoftSelect id={id} name={name} defaultValue={value ?? ""} className={CONTROL}>
         <option value="">{allLabel}</option>
         {unknown ? <option value={value}>Not in this list</option> : null}
         {options.map((o) => (
@@ -89,7 +98,7 @@ export function FilterSelect({
             {o.label}
           </option>
         ))}
-      </select>
+      </SoftSelect>
     </div>
   );
 }
@@ -110,7 +119,7 @@ export function FilterDate({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <input id={id} name={name} type="date" defaultValue={value ?? ""} className={CONTROL} />
+      <SoftInput id={id} name={name} type="date" defaultValue={value ?? ""} className={CONTROL} />
     </div>
   );
 }

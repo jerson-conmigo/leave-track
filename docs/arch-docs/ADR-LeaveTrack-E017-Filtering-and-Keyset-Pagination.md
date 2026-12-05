@@ -1,6 +1,6 @@
 # ADR-LeaveTrack-E017 — Filtering and Keyset Pagination
 
-**Status:** Accepted (TASK-050, 2026-12-03) · **Story:** US-23 (AC1) ·
+**Status:** Accepted (TASK-050, 2026-12-03; independently reviewed; signed off 2026-12-04) · **Story:** US-23 (AC1) ·
 **BR-15, BR-04** · Closes backlog B21. CSV export (US-23 AC2) is TASK-051.
 
 ## Context

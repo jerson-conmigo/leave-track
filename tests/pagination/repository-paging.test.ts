@@ -435,6 +435,23 @@ describe.each([
       }
     });
 
+    it("a soft-deleted pending request no longer counts against 'available'", async () => {
+      const filter = { employeeId: ana, from: "2027-03-01", to: "2027-03-01" };
+      const available = async () =>
+        (await b.repo.listTeamRequestsPage(ben, filter, { limit: 5 })).items[0]!.balanceAvailable;
+      const before = await available();
+      await b.addRequest({
+        n: 70,
+        user: ana,
+        type: Vacation,
+        day: "2027-07-05",
+        createdAt: "2026-11-26T00:00:00.000000Z",
+      });
+      expect(await available()).toBe(before! - 1); // another pending day is reserved
+      await b.softDelete(70);
+      expect(await available()).toBe(before);
+    });
+
     it("unfiltered, the paged lists hold the same rows as the unpaged ones", async () => {
       const paged = await everything(b.repo);
       const sorted = (rows: { id: string }[]) => rows.map((r) => r.id).sort();

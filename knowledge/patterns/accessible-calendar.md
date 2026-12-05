@@ -31,3 +31,18 @@
   `hidden`, which also removes it from the accessibility tree (only one layout is read).
 - **Say it in words:** weekend and holiday cells are muted AND labelled ("Weekend", "Holiday: …"); pending
   leave is dashed AND says "Pending approval"; today is a filled number AND announced.
+
+## Range selection (TASK-068)
+
+- Decide the new range from the CLICKED day (`lib/calendar/range-selection.ts`), not from the range
+  the library computes.
+- One click gives start = end, indistinguishable from a one-day leave: keep an explicit "waiting
+  for the end" state, tied to the values so typing or reset ends it.
+- Apply a maximum length only while choosing the end, and say why days are off.
+- A `hover:` style on day buttons also hits selected days: restate the selected fill on hover.
+
+## Showing more than one month (TASK-071)
+
+Pass `numberOfMonths` for only the months that fit (ResizeObserver, width in rem). Do not render two
+and hide one with CSS: react-day-picker thinks the hidden month is shown, so arrow keys move focus
+into it and focus is lost.

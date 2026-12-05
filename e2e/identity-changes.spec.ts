@@ -112,8 +112,11 @@ test("HR changes someone's name directly with a reason; never their own", async 
   await page.getByRole("button", { name: "Change name: Ben Ortiz" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("First name").fill("Benjamin");
+  // The exact error text: the dialog's instructions also say "Give a reason" (TASK-078).
+  const reasonError = dialog.getByText("Give a reason (at least 3 characters).", { exact: true });
+  await expect(reasonError).toHaveCount(0);
   await dialog.getByRole("button", { name: "Change name" }).click();
-  await expect(dialog.getByText(/Give a reason/)).toBeVisible();
+  await expect(reasonError).toBeVisible();
   await dialog.getByLabel("Reason").fill("Payroll record correction");
   await dialog.getByRole("button", { name: "Change name" }).click();
   await expect(toast(page)).toContainText("Name changed");

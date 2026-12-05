@@ -230,7 +230,10 @@ export type AuditFilter = {
   to?: string; // YYYY-MM-DD, inclusive — compared to the UTC date of occurredAt
 };
 
-/** Newest-first cap for the all-employees /audit event log (cursor paging: backlog B21). */
+/**
+ * Cap of the unpaged `listAudit` and `listResolutionEvents`. The /audit page itself pages both
+ * (TASK-050).
+ */
 export const AUDIT_LOG_LIMIT = 500;
 
 /** Date range for one employee's history — UTC date of the request's createdAt, inclusive. */

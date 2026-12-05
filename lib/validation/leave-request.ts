@@ -23,6 +23,10 @@ function spanDays(startDate: string, endDate: string): number {
   return Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86_400_000) + 1;
 }
 
+const isDate = (value: string) => z.iso.date().safeParse(value).success;
+const bothDates = (v: { startDate: string; endDate: string }) =>
+  isDate(v.startDate) && isDate(v.endDate);
+
 /** TASK-040: the request schema for a given maximum (HR's setting; default 90). */
 export const leaveRequestSchema = (maxDays: number = MAX_REQUEST_DAYS) =>
   z
@@ -36,14 +40,20 @@ export const leaveRequestSchema = (maxDays: number = MAX_REQUEST_DAYS) =>
         .min(3, { error: "Add a short reason (at least 3 characters)." })
         .max(500, { error: "Keep the reason under 500 characters." }),
     })
-    .refine((v) => v.endDate >= v.startDate, {
+    // TASK-076: judge the range only when both dates are real — otherwise the date's own message
+    // is the whole story. Acceptance is unchanged (an unusable date already fails above).
+    .refine((v) => !bothDates(v) || v.endDate >= v.startDate, {
       path: ["endDate"],
       error: "End date can't be before the start date.",
     })
-    .refine((v) => v.endDate < v.startDate || spanDays(v.startDate, v.endDate) <= maxDays, {
-      path: ["endDate"],
-      error: maxLengthMessage(maxDays),
-    });
+    .refine(
+      (v) =>
+        !bothDates(v) || v.endDate < v.startDate || spanDays(v.startDate, v.endDate) <= maxDays,
+      {
+        path: ["endDate"],
+        error: maxLengthMessage(maxDays),
+      },
+    );
 
 /** The default (90-day) schema — OpenAPI and callers without a setting. */
 export const LeaveRequestSchema = leaveRequestSchema();

@@ -6,6 +6,18 @@ import { DayPicker } from "react-day-picker";
 import { cn } from "@/lib/utils";
 
 /**
+ * TASK-080: defined once, outside Calendar. Inline, every re-render made a new component type and
+ * replaced the icon — a click on it just as a date box lost focus was swallowed.
+ */
+function Chevron({ orientation }: { orientation?: "left" | "right" | "up" | "down" }) {
+  return orientation === "left" ? (
+    <ChevronLeft className="size-4" aria-hidden />
+  ) : (
+    <ChevronRight className="size-4" aria-hidden />
+  );
+}
+
+/**
  * shadcn/ui Calendar over react-day-picker (TASK-060). Tokens only — no react-day-picker
  * stylesheet — so it follows the light / dark theme. Day cells are 44px tall (WCAG 2.5.5 / the
  * project's tap-target rule); the seven columns share the width, so it fits a 320px screen.
@@ -19,10 +31,10 @@ export function Calendar({
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn("w-full max-w-sm p-2", className)}
+      className={cn("w-full p-2", className)}
       classNames={{
-        months: "relative flex w-full flex-col gap-4",
-        month: "flex w-full flex-col gap-3",
+        months: "relative flex w-full gap-4",
+        month: "flex w-full min-w-0 flex-col gap-3",
         nav: "absolute inset-x-0 top-0 flex items-center justify-between",
         button_previous:
           "inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50",
@@ -36,27 +48,21 @@ export function Calendar({
         week: "mt-1 flex w-full",
         day: "relative flex-1 p-0 text-center text-sm",
         day_button:
-          "inline-flex h-11 w-full items-center justify-center rounded-md hover:bg-accent focus-visible:relative focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+          "inline-flex h-11 w-full items-center justify-center rounded-md hover:bg-accent focus-visible:relative focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none [fieldset:disabled_&]:cursor-not-allowed [fieldset:disabled_td:not([data-disabled])_&]:opacity-50",
         range_start:
-          "rounded-l-md bg-primary/15 [&>button]:bg-primary [&>button]:text-primary-foreground",
+          // TASK-068: keep the selected fill under the pointer (day_button's hover would pale it).
+          "rounded-l-md bg-primary/15 [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary",
         range_end:
-          "rounded-r-md bg-primary/15 [&>button]:bg-primary [&>button]:text-primary-foreground",
+          "rounded-r-md bg-primary/15 [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary",
         range_middle: "bg-primary/15",
         selected: "",
         today: "font-semibold underline underline-offset-4",
         outside: "text-muted-foreground",
-        disabled: "opacity-50 [&>button]:cursor-not-allowed",
+        disabled: "opacity-50 [&>button]:cursor-not-allowed [&>button]:line-through",
         hidden: "invisible",
         ...classNames,
       }}
-      components={{
-        Chevron: ({ orientation }) =>
-          orientation === "left" ? (
-            <ChevronLeft className="size-4" aria-hidden />
-          ) : (
-            <ChevronRight className="size-4" aria-hidden />
-          ),
-      }}
+      components={{ Chevron }}
       {...props}
     />
   );

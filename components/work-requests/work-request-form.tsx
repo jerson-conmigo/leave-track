@@ -4,6 +4,7 @@ import { CircleAlert, Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { submitWorkRequestAction } from "@/app/(app)/work-requests/actions";
+import { ReadyFieldset } from "@/components/ui/ready-fieldset";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,107 +76,109 @@ export function WorkRequestForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor={ids.date}>Date you worked</Label>
-          <Input
-            id={ids.date}
-            type="date"
-            value={workDate}
-            disabled={pending}
-            aria-describedby={ids.cls}
-            onChange={(e) => setWorkDate(e.target.value)}
-          />
-          <p id={ids.cls} className="text-sm" aria-live="polite">
-            {!workDate ? (
-              <span className="text-muted-foreground">
-                The day type is filled in from the holiday calendar.
-              </span>
-            ) : classification ? (
-              <Badge variant="secondary">
-                {WORK_CLASSIFICATION_LABEL[classification]}
-                {holiday ? ` — ${holiday.name}` : ""}
-              </Badge>
-            ) : (
-              <span className="font-medium text-destructive">
-                An ordinary working day — work requests are for weekends, rest days and holidays.
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={ids.hours}>Hours worked</Label>
-          <Input
-            id={ids.hours}
-            inputMode="decimal"
-            value={hours}
-            disabled={pending}
-            onChange={(e) => setHours(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <fieldset className="grid gap-2" aria-describedby={ids.comp}>
-        <legend className="mb-1 text-sm font-medium">Compensation you&apos;d like</legend>
-        {WORK_COMPENSATIONS.map((c) => (
-          <label
-            key={c}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 has-[:checked]:border-primary has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
-          >
-            {/* The native radio stays focusable and announced; the 44px label is the target. */}
-            <input
-              type="radio"
-              name="compensation"
-              value={c}
-              checked={compensation === c}
+      <ReadyFieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor={ids.date}>Date you worked</Label>
+            <Input
+              id={ids.date}
+              type="date"
+              value={workDate}
               disabled={pending}
-              onChange={() => setCompensation(c)}
-              className="peer sr-only"
+              aria-describedby={ids.cls}
+              onChange={(e) => setWorkDate(e.target.value)}
             />
-            <span
-              aria-hidden
-              className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-input peer-checked:border-primary"
+            <p id={ids.cls} className="text-sm" aria-live="polite">
+              {!workDate ? (
+                <span className="text-muted-foreground">
+                  The day type is filled in from the holiday calendar.
+                </span>
+              ) : classification ? (
+                <Badge variant="secondary">
+                  {WORK_CLASSIFICATION_LABEL[classification]}
+                  {holiday ? ` — ${holiday.name}` : ""}
+                </Badge>
+              ) : (
+                <span className="font-medium text-destructive">
+                  An ordinary working day — work requests are for weekends, rest days and holidays.
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={ids.hours}>Hours worked</Label>
+            <Input
+              id={ids.hours}
+              inputMode="decimal"
+              value={hours}
+              disabled={pending}
+              onChange={(e) => setHours(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <fieldset className="grid gap-2" aria-describedby={ids.comp}>
+          <legend className="mb-1 text-sm font-medium">Compensation you&apos;d like</legend>
+          {WORK_COMPENSATIONS.map((c) => (
+            <label
+              key={c}
+              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 has-[:checked]:border-primary has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 [fieldset:disabled_&]:cursor-not-allowed [fieldset:disabled_&]:opacity-50"
             >
-              <span
-                className={`size-2 rounded-full ${compensation === c ? "bg-primary" : "bg-transparent"}`}
+              {/* The native radio stays focusable and announced; the 44px label is the target. */}
+              <input
+                type="radio"
+                name="compensation"
+                value={c}
+                checked={compensation === c}
+                disabled={pending}
+                onChange={() => setCompensation(c)}
+                className="peer sr-only"
               />
-            </span>
-            <span>
-              <span className="block text-sm font-medium">{WORK_COMPENSATION_LABEL[c]}</span>
-              <span className="block text-xs text-muted-foreground">{HINT[c]}</span>
-            </span>
-          </label>
-        ))}
-        <p id={ids.comp} className="text-xs text-muted-foreground">
-          Choose one. Your manager approves it; the app records the decision and never calculates
-          pay.
-        </p>
-      </fieldset>
+              <span
+                aria-hidden
+                className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-input peer-checked:border-primary"
+              >
+                <span
+                  className={`size-2 rounded-full ${compensation === c ? "bg-primary" : "bg-transparent"}`}
+                />
+              </span>
+              <span>
+                <span className="block text-sm font-medium">{WORK_COMPENSATION_LABEL[c]}</span>
+                <span className="block text-xs text-muted-foreground">{HINT[c]}</span>
+              </span>
+            </label>
+          ))}
+          <p id={ids.comp} className="text-xs text-muted-foreground">
+            Choose one. Your manager approves it; the app records the decision and never calculates
+            pay.
+          </p>
+        </fieldset>
 
-      <div className="grid gap-2">
-        <Label htmlFor={ids.reason}>Why you worked</Label>
-        <Textarea
-          id={ids.reason}
-          rows={3}
-          value={reason}
-          disabled={pending}
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </div>
+        <div className="grid gap-2">
+          <Label htmlFor={ids.reason}>Why you worked</Label>
+          <Textarea
+            id={ids.reason}
+            rows={3}
+            value={reason}
+            disabled={pending}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
 
-      {error ? (
-        <Alert variant="destructive">
-          <CircleAlert aria-hidden />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+        {error ? (
+          <Alert variant="destructive">
+            <CircleAlert aria-hidden />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
-      <div className="flex justify-end">
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Send work request
-        </Button>
-      </div>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+            Send work request
+          </Button>
+        </div>
+      </ReadyFieldset>
     </form>
   );
 }

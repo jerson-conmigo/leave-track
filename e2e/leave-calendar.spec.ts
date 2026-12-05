@@ -50,8 +50,8 @@ async function pickRange(page: Page) {
   const monday = future("2027-03-01");
   await page.locator('main button[role="combobox"]').click();
   await page.getByRole("option", { name: /Vacation/ }).click();
+  // TASK-068: only the start is typed, so the next day picked on the calendar is the END.
   await page.locator('input[name="startDate"]').fill(monday);
-  await page.locator('input[name="endDate"]').fill(monday);
   return monday;
 }
 
@@ -81,7 +81,9 @@ test("weekends are muted but selectable; the range includes them; only working d
     /, selected, weekend, not counted/,
   );
 
-  // Keyboard: from Saturday, → to Sunday and Enter extends the range; still 5 counted.
+  // Keyboard: with the end open again, from Saturday → to Sunday and Enter ends the range there;
+  // still 5 counted. (TASK-068: on a complete range, Enter would start a new selection.)
+  await page.locator('input[name="endDate"]').fill("");
   await page.getByRole("button", { name: dayName(saturday) }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -103,8 +105,7 @@ test("a holiday is muted, selectable, not counted — and named with its type (T
   await page.locator('main button[role="combobox"]').click();
   await page.getByRole("option", { name: /Vacation/ }).click();
   // The seeded sample holiday: Friday 25 December 2026.
-  await page.locator('input[name="startDate"]').fill("2026-12-21");
-  await page.locator('input[name="endDate"]').fill("2026-12-21");
+  await page.locator('input[name="startDate"]').fill("2026-12-21"); // the click below is the end
   const christmas = page.getByRole("button", { name: dayName("2026-12-25") });
   await expect(christmas).toHaveAccessibleName(
     /holiday: Christmas Day \(sample\) \(Regular holiday\), not counted as a leave day$/,

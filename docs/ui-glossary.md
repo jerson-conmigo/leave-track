@@ -87,7 +87,7 @@ database are unchanged.
 | ----------------------------------------- | ---------------------------------------------------------------- |
 | The page                                  | **Analytics**                                                    |
 | Views                                     | **My leave** / **My team** / **Organisation**                    |
-| Narrowing to one person                   | **Person** — "Everyone in this view (N)" or a name; button **Show** |
+| Narrowing to one person                   | **Person** — "Everyone in this view (N)" or a name; applies as soon as a name is chosen |
 | Who the figures are about                 | "Showing **Name**" / "My team · 3 people" under each chart title |
 | By-person chart                           | **Leave days by person**                                         |
 | Usage chart                               | **Leave days by month** (approved leave minus cancellations, by the month the leave starts) |
@@ -152,8 +152,17 @@ holidays, notifications, errors) for inconsistencies with the terms above.
 | Apply filters / Clear filters     | Search with the chosen filters / remove them all.                        |
 | Leave from / Leave to             | Leave that overlaps these dates (not the date it was submitted).         |
 | Action                            | Audit event: Submitted, Approved, Rejected, Cancelled.                   |
-| Older / Newest                    | The next 50 older records / back to the first page.                      |
+| Older / Newest                    | The next older page (as many records as chosen) / back to the first page. |
 | No older records                  | End of the list.                                                         |
 | No matches for these filters      | Nothing fits the filters (not the same as having nothing yet).           |
 | That page link is no longer valid | The page position didn't fit these filters; the newest records are shown. |
 | Records per page / Show           | 5, 10, 20 or 100 per list (10 unless chosen); Show applies it.           |
+
+## Date picker and form readiness (TASK-068, TASK-076)
+
+| Term                                                            | Meaning                                                           |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Start: <date>. Choose an end date, or submit for one day.       | The first click is made; the next click on or after it ends it.   |
+| Start: <date>. Choose an end date.                              | Only the start is typed: the end date is still needed.            |
+| Latest end date: <date> (N days at most). To start later than … | The longest request from that start; later days are off for now.  |
+| Getting the form ready…                                         | Screen-reader message while the form can't yet receive input.     |

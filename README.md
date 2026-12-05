@@ -348,10 +348,12 @@ always adds up to their balance. Ledger rows can't be edited or deleted.
 
 ### HR audit (TASK-015)
 
-- `/audit` — all-employees event log (newest first, capped at 500; narrow the filters for older
-  records — cursor paging is backlog B21), then **Resolution events** (TASK-036): every
+- `/audit` — all-employees event log, newest first, then **Resolution events** (TASK-036): every
   proposal, response, expiry, final decision and recovery deduction with its actor (or
-  _System_ for the jobs), amounts, balance change and reason, under the same filters and cap.
+  _System_ for the jobs), amounts, balance change and reason. Both filter by employee, leave type
+  and date (UTC days); the event log also filters by Action. Each list is paged on its own with
+  "Older" and "Newest" links, 10 records a page by default (5, 10, 20 or 100), so older records are
+  reached by paging (TASK-050, `docs/arch-docs/ADR-LeaveTrack-E017-Filtering-and-Keyset-Pagination.md`).
 - `GET /api/audit/:userId` (HR admin only) — one employee's full history: every non-deleted
   request with status, decision-maker, decision time, reason and its events. No default date
   cap (3+ year retention, BR-04); optional `from` / `to` (UTC dates, inclusive) on the request's

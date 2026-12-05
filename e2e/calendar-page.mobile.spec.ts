@@ -106,14 +106,14 @@ test("a manager sees their direct reports — pending marked in words — and ca
   await expect(list).toContainText("Approved");
 
   const picker = page.getByLabel("Person", { exact: true });
-  await expect(picker.locator("option")).toHaveText([
+  await picker.click();
+  await expect(page.getByRole("option")).toHaveText([
     "Everyone in this view (3)",
     "Ana Reyes",
     "Jordan Lee",
     "Priya Nair",
   ]);
-  await picker.selectOption({ label: "Jordan Lee" });
-  await page.getByRole("button", { name: "Show" }).click();
+  await page.getByRole("option", { name: "Jordan Lee" }).click(); // TASK-070: applies at once
   await expect(page).toHaveURL(/person=/);
   await expect(page.getByRole("list", { name: /Leave by day/ })).toContainText("Jordan Lee");
   await expect(page.getByRole("list", { name: /Leave by day/ })).not.toContainText("Ana Reyes");

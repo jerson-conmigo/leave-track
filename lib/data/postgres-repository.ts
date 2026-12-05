@@ -446,7 +446,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       return rows.map((r) => teamViewOf(r, balances, pending));
     },
 
-    /** All-employees event log (/audit), newest first, capped (cursor paging: backlog B21). */
+    /** All-employees event log, newest first, capped. /audit uses listAuditPage (TASK-050). */
     async listAudit(filter) {
       const rows = await sql.query<AuditRow>(
         `select a.id, r.id request_id, e.name employee_name, t.name type_name,

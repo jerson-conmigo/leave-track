@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApprovalFilters } from "@/components/approvals/approval-filters";
 import { AUDIT_DATE_NOTE, AuditFilters } from "@/components/audit/audit-filters";
 import { AuditTable } from "@/components/audit/audit-table";
@@ -14,6 +14,12 @@ import { PageSize } from "@/components/filters/page-size";
 import { RequestFilters } from "@/components/leave/request-filters";
 import { resolveCursor } from "@/lib/pagination/page";
 import { encodeCursor } from "@/lib/pagination/cursor";
+
+// TASK-070: the forms navigate with the app router, which a static render doesn't mount.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 /**
  * TASK-050 (phase 4) — the filter forms are plain GET forms with native controls and no cursor

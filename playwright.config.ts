@@ -39,13 +39,13 @@ export default defineConfig({
     {
       name: "mobile-320",
       testMatch:
-        /(request-form|balance|profile|analytics|two-step-setting|calendar-page|filtering-pagination)\.mobile\.spec\.ts/,
+        /(request-form|balance|profile|analytics|two-step-setting|calendar-page|filtering-pagination|date-picker|early-input|soft-navigation)\.mobile\.spec\.ts/,
       use: { ...mobile, viewport: { width: 320, height: 568 } },
     },
     {
       name: "landscape",
       testMatch:
-        /(request-form|balance|profile|analytics|two-step-setting|calendar-page|filtering-pagination)\.mobile\.spec\.ts/,
+        /(request-form|balance|profile|analytics|two-step-setting|calendar-page|filtering-pagination|date-picker|early-input|soft-navigation)\.mobile\.spec\.ts/,
       use: { ...mobile, viewport: { width: 667, height: 375 } },
     },
   ],

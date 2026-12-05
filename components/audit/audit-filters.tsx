@@ -27,7 +27,13 @@ export function AuditFilters({
       action="/audit"
       keep={keep}
       label="Filter audit report"
-      values={value}
+      fields={{
+        employee: value.employeeId ?? "",
+        type: value.leaveTypeId ?? "",
+        action: value.action ?? "",
+        from: value.from ?? "",
+        to: value.to ?? "",
+      }}
       note={AUDIT_DATE_NOTE}
     >
       <FilterSelect

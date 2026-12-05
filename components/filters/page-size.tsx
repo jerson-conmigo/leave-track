@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { SoftForm, SoftSelect, SoftSubmit } from "@/components/filters/soft-form";
 import { PAGE_SIZE_OPTIONS } from "@/lib/pagination/page";
 
 /**
@@ -25,11 +25,10 @@ export function PageSize({
   keep: Record<string, string | undefined>;
 }) {
   return (
-    <form
-      key={`${value}:${JSON.stringify(keep)}`}
-      method="get"
+    <SoftForm
       action={action}
-      aria-label={label}
+      label={label}
+      values={{ [name]: String(value) }}
       className="flex flex-wrap items-center justify-end gap-2"
     >
       {Object.entries(keep).map(([k, v]) =>
@@ -38,7 +37,7 @@ export function PageSize({
       <label htmlFor={id} className="text-sm font-medium">
         Records per page
       </label>
-      <select
+      <SoftSelect
         id={id}
         name={name}
         defaultValue={String(value)}
@@ -49,10 +48,10 @@ export function PageSize({
             {n}
           </option>
         ))}
-      </select>
-      <Button type="submit" variant="outline" className="min-h-11 md:min-h-9">
+      </SoftSelect>
+      <SoftSubmit variant="outline" className="min-h-11 md:min-h-9">
         Show
-      </Button>
-    </form>
+      </SoftSubmit>
+    </SoftForm>
   );
 }

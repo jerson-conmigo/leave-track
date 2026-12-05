@@ -251,6 +251,14 @@ export function focusedLabel(page: Page): Promise<string> {
 
 /** WCAG 2.1 A/AA scan; returns serious/critical violations only. */
 export async function seriousA11yViolations(page: Page) {
+  // TASK-076: forms stay disabled until ready, and controls fade in as they are released. Scan the
+  // settled page: no locked form, and any finite transition finished.
+  await expect(page.locator('fieldset[aria-busy="true"]')).toHaveCount(0);
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+    }
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
