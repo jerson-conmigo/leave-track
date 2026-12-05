@@ -24,7 +24,13 @@ import {
 } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
 import { clampPageSize, filterRecord, toPage } from "@/lib/pagination/page";
-import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
+import {
+  pageBounds,
+  type SortOf,
+  type TablePage,
+  type TableRequest,
+} from "@/lib/pagination/offset";
+import { type SqlClient, type SqlRow, toIso, toNumber } from "@/lib/db/sql";
 import {
   PAYROLL_COLUMNS,
   type PayrollRow,
@@ -315,6 +321,72 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           }
         : null,
     }));
+  }
+
+  /** TASK-072: one numbered page. The total and newer counts use the rows' own FROM / WHERE. */
+  async function numbered<R extends SqlRow, S extends string>(
+    request: TableRequest<S>,
+    list: {
+      select: string;
+      from: string;
+      where: string;
+      params: (string | null)[];
+      ts: string;
+      id: string;
+      sorts: Record<S, string>;
+    },
+  ): Promise<TablePage<R>> {
+    const { select, from, where, params, ts, id } = list;
+    let anchor = request.anchor;
+    if (!anchor) {
+      const [now] = await sql.query<{ anchor: string }>(`select ${cursorTs("now()")} anchor`);
+      anchor = now!.anchor;
+    }
+    const n = params.length + 1;
+    const at = `$${n}::text::timestamptz`;
+    const [counts] = await sql.query<{ total: number; newer: number }>(
+      `select count(*) filter (where ${ts} <= ${at})::int total,
+              count(*) filter (where ${ts} > ${at})::int newer
+         from ${from}
+        where ${where}`,
+      [...params, anchor],
+    );
+    const { total, newer } = counts!;
+    const { page, pages, offset } = pageBounds(request, total);
+    const order = `${list.sorts[request.sort]} ${request.dir === "asc" ? "asc" : "desc"}`;
+    const items = await sql.query<R>(
+      `select ${select}
+         from ${from}
+        where ${where} and ${ts} <= ${at}
+        order by ${order}, ${id}
+        limit $${n + 1} offset $${n + 2}`,
+      [...params, anchor, request.size, offset],
+    );
+    return { items, total, newer, page, pages, anchor };
+  }
+
+  /** "Available" counts ALL of each shown person's pending requests, not just this page's. */
+  async function queueViewer(approverId: string, rows: TeamRow[]) {
+    const people = [...new Set(rows.map((r) => r.user_id))];
+    const [balances, pending] =
+      people.length === 0
+        ? [[], []]
+        : await Promise.all([
+            sql.query<QueueBalanceRow>(
+              `select b.user_id, b.leave_type_id, b.balance
+                 from leave_balances b
+                where public.can_decide($1, b.user_id) and b.user_id = any($2::uuid[])`,
+              [approverId, people],
+            ),
+            sql.query<QueuePendingRow>(
+              `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text, r.days
+                 from leave_requests r
+                where public.can_decide($1, r.user_id) and r.status = 'pending'
+                  and not r.is_deleted and r.user_id = any($2::uuid[])`,
+              [approverId, people],
+            ),
+          ]);
+    return (r: TeamRow) => teamViewOf(r, balances, pending);
   }
 
   return {
@@ -886,6 +958,145 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       return rows.map(resolutionEventOf);
     },
 
+    // ── TASK-072: numbered pages. Each list's FROM / WHERE is written once and shared by its
+    // rows, total and newer-records statements. ORDER BY comes only from the maps below. ──
+    async listMyRequestsTable(userId, filter, request) {
+      const page = await numbered<RequestRow, SortOf<"mine">>(request, {
+        select: `r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
+                 r.status::text, r.created_at, r.decided_at, d.name decided_by_name,
+                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting`,
+        from: `leave_requests r
+               join leave_types t on t.id = r.leave_type_id
+               left join users d on d.id = r.decided_by`,
+        where: `r.user_id = $1 and not r.is_deleted
+                and ($2::text is null or r.status::text = $2::text)
+                and ($3::uuid is null or r.leave_type_id = $3::uuid)
+                and ($4::date is null or r.end_date >= $4::date)
+                and ($5::date is null or r.start_date <= $5::date)`,
+        params: [
+          userId,
+          filter.status ?? null,
+          filter.leaveTypeId ?? null,
+          filter.from ?? null,
+          filter.to ?? null,
+        ],
+        ts: "r.created_at",
+        id: "r.id",
+        sorts: {
+          created: "r.created_at",
+          type: "t.name",
+          start: "r.start_date",
+          days: "r.days",
+          status: "r.status::text",
+        },
+      });
+      return { ...page, items: page.items.map(requestViewOf) };
+    },
+
+    async listTeamRequestsTable(approverId, filter, request) {
+      const page = await numbered<TeamRow, SortOf<"queue">>(request, {
+        select: `r.id, r.user_id, r.leave_type_id, t.name type_name, t.tracks_balance,
+                 r.start_date::text, r.end_date::text, r.days, r.reason, r.status::text,
+                 r.created_at, r.decided_at, d.name decided_by_name,
+                 u.name employee_name, u.email employee_email,
+                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting`,
+        from: `leave_requests r
+               join users u on u.id = r.user_id
+               join leave_types t on t.id = r.leave_type_id
+               left join users d on d.id = r.decided_by`,
+        where: `public.can_decide($1, r.user_id) and not r.is_deleted and r.status = 'pending'
+                and ($2::uuid is null or r.user_id = $2::uuid)
+                and ($3::uuid is null or r.leave_type_id = $3::uuid)
+                and ($4::date is null or r.end_date >= $4::date)
+                and ($5::date is null or r.start_date <= $5::date)`,
+        params: [
+          approverId,
+          filter.employeeId ?? null,
+          filter.leaveTypeId ?? null,
+          filter.from ?? null,
+          filter.to ?? null,
+        ],
+        ts: "r.created_at",
+        id: "r.id",
+        sorts: {
+          created: "r.created_at",
+          employee: "lower(u.name)",
+          type: "t.name",
+          start: "r.start_date",
+        },
+      });
+      const view = await queueViewer(approverId, page.items);
+      return { ...page, items: page.items.map(view) };
+    },
+
+    async listAuditTable(filter, request) {
+      const page = await numbered<AuditRow, SortOf<"audit">>(request, {
+        select: `a.id, r.id request_id, e.name employee_name, t.name type_name,
+                 r.start_date::text, r.end_date::text, r.days, a.action::text, act.name actor_name,
+                 a.occurred_at, r.decided_at is not null request_decided`,
+        from: `audit_log a
+               join leave_requests r on r.id = a.leave_request_id
+               join users e on e.id = r.user_id
+               join leave_types t on t.id = r.leave_type_id
+               join users act on act.id = a.actor_id`,
+        where: `not r.is_deleted
+                and ($1::uuid is null or r.user_id = $1::uuid)
+                and ($2::date is null or (a.occurred_at at time zone 'UTC')::date >= $2::date)
+                and ($3::date is null or (a.occurred_at at time zone 'UTC')::date <= $3::date)
+                and ($4::uuid is null or r.leave_type_id = $4::uuid)
+                and ($5::text is null or a.action::text = $5::text)`,
+        params: [
+          filter.employeeId ?? null,
+          filter.from ?? null,
+          filter.to ?? null,
+          filter.leaveTypeId ?? null,
+          filter.action ?? null,
+        ],
+        ts: "a.occurred_at",
+        id: "a.id",
+        sorts: {
+          when: "a.occurred_at",
+          action: "a.action::text",
+          employee: "lower(e.name)",
+          type: "t.name",
+          by: "lower(act.name)",
+        },
+      });
+      return { ...page, items: page.items.map(auditViewOf) };
+    },
+
+    async listResolutionEventsTable(filter, request) {
+      const page = await numbered<ResolutionEventRow, SortOf<"res">>(request, {
+        select: `e.id, e.resolution_id, u.name employee_name, t.name type_name, e.action,
+                 act.name actor_name, e.balance_before, e.balance_after, e.details, e.reason,
+                 e.occurred_at`,
+        from: `balance_resolution_events e
+               join balance_resolutions r on r.id = e.resolution_id
+               join users u on u.id = r.user_id
+               join leave_types t on t.id = r.leave_type_id
+               left join users act on act.id = e.actor_id`,
+        where: `($1::uuid is null or r.user_id = $1::uuid)
+                and ($2::date is null or (e.occurred_at at time zone 'UTC')::date >= $2::date)
+                and ($3::date is null or (e.occurred_at at time zone 'UTC')::date <= $3::date)
+                and ($4::uuid is null or r.leave_type_id = $4::uuid)`,
+        params: [
+          filter.employeeId ?? null,
+          filter.from ?? null,
+          filter.to ?? null,
+          filter.leaveTypeId ?? null,
+        ],
+        ts: "e.occurred_at",
+        id: "e.id",
+        sorts: {
+          when: "e.occurred_at",
+          action: "e.action",
+          employee: "lower(u.name)",
+          by: "lower(act.name)",
+        },
+      });
+      return { ...page, items: page.items.map(resolutionEventOf) };
+    },
+
     // ── TASK-050: paged, filtered lists ─────────────────────────────────────
     async listMyRequestsPage(userId, filter, { limit, after }) {
       const size = clampPageSize(limit);
@@ -958,32 +1169,13 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           size + 1,
         ],
       );
-      // "Available" counts ALL of each shown person's pending requests, not just this page's.
-      const people = [...new Set(rows.slice(0, size).map((r) => r.user_id))];
-      const [balances, pending] =
-        people.length === 0
-          ? [[], []]
-          : await Promise.all([
-              sql.query<QueueBalanceRow>(
-                `select b.user_id, b.leave_type_id, b.balance
-                   from leave_balances b
-                  where public.can_decide($1, b.user_id) and b.user_id = any($2::uuid[])`,
-                [approverId, people],
-              ),
-              sql.query<QueuePendingRow>(
-                `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text, r.days
-                   from leave_requests r
-                  where public.can_decide($1, r.user_id) and r.status = 'pending'
-                    and not r.is_deleted and r.user_id = any($2::uuid[])`,
-                [approverId, people],
-              ),
-            ]);
+      const view = await queueViewer(approverId, rows.slice(0, size));
       return toPage(rows, {
         size,
         kind: "queue",
         filters: filterRecord(filter),
         position: (r) => ({ t: r.cursor_ts, i: r.id }),
-        item: (r) => teamViewOf(r, balances, pending),
+        item: view,
       });
     },
 

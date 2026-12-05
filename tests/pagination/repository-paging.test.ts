@@ -5,6 +5,7 @@ import { mockDb, resetMockDb } from "@/lib/data/mock/store";
 import { createPostgresRepository } from "@/lib/data/postgres-repository";
 import type { LeaveRepository } from "@/lib/data/repositories";
 import type { SqlClient } from "@/lib/db/sql";
+import { TABLE_SORTS, type TableRequest } from "@/lib/pagination/offset";
 import { decodeCursor } from "@/lib/pagination/cursor";
 import { filterRecord, type Page, type PageRequest } from "@/lib/pagination/page";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
@@ -214,6 +215,81 @@ describe.each([
   beforeEach(async () => {
     b = await make();
     await load(b);
+  });
+
+  describe("TASK-072 — numbered pages", () => {
+    const req = <S extends string = "created">(over: Partial<TableRequest<S>> = {}) => ({
+      page: 1,
+      size: 3,
+      sort: "created" as S,
+      dir: "desc" as const,
+      anchor: null,
+      ...over,
+    });
+    const filter = { from: "2027-01-01" };
+    const ids = (p: { items: { id: string }[] }) => p.items.map((i) => i.id);
+
+    it("totals, ID tie-break, and a page past the end becomes the last", async () => {
+      const first = await b.repo.listMyRequestsTable(ana, filter, req());
+      expect(first).toMatchObject({ total: 5, pages: 2, page: 1, newer: 0 });
+      expect(ids(first)).toEqual([5, 3, 4].map(reqId));
+      const past = await b.repo.listMyRequestsTable(ana, filter, req({ page: 9 }));
+      expect(past.page).toBe(2);
+      expect(ids(past)).toEqual([2, 1].map(reqId));
+    });
+
+    it("rows added after the anchor are counted as newer and never shift pages", async () => {
+      const first = await b.repo.listMyRequestsTable(ana, filter, req());
+      const two = () =>
+        b.repo.listMyRequestsTable(ana, filter, req({ page: 2, anchor: first.anchor }));
+      const before = ids(await two());
+      await b.addRequest({
+        n: 30,
+        user: ana,
+        type: Unpaid,
+        day: "2027-06-01",
+        createdAt: "2099-01-01T00:00:00.000001Z",
+      });
+      const after = await two();
+      expect(ids(after)).toEqual(before);
+      expect(after).toMatchObject({ total: 5, newer: 1 });
+    });
+
+    it("the approver's scope limits rows AND total, whatever the person filter says", async () => {
+      const queue = (over: object = {}) =>
+        b.repo.listTeamRequestsTable(ben, { ...filter, ...over }, req({ size: 100 }));
+      expect((await queue()).total).toBe(8);
+      await b.moveManager(jordan, maya); // Jordan's 3 rows leave Ben's queue
+      const after = await queue();
+      expect(after.total).toBe(5);
+      expect(ids(after)).not.toEqual(expect.arrayContaining([reqId(6)]));
+      expect(await queue({ employeeId: jordan })).toMatchObject({ total: 0, items: [] });
+    });
+
+    it("every sort of every list runs, and totals match the rows", async () => {
+      for (const dir of ["asc", "desc"] as const) {
+        for (const sort of TABLE_SORTS.mine) {
+          const page = await b.repo.listMyRequestsTable(ana, filter, req({ sort, dir }));
+          expect(page.total, sort).toBe(5);
+        }
+        for (const sort of TABLE_SORTS.queue) {
+          const all = await b.repo.listTeamRequestsTable(
+            ben,
+            filter,
+            req({ sort, dir, size: 100 }),
+          );
+          expect(all.total, sort).toBe(all.items.length);
+        }
+        for (const sort of TABLE_SORTS.audit) {
+          const page = await b.repo.listAuditTable({}, req({ sort, dir, size: 100 }));
+          expect(page.total, sort).toBe(page.items.length);
+        }
+        for (const sort of TABLE_SORTS.res) {
+          const page = await b.repo.listResolutionEventsTable({}, req({ sort, dir }));
+          expect(page.total, sort).toBe(8);
+        }
+      }
+    });
   });
 
   describe("AC2 — stable keyset pages", () => {

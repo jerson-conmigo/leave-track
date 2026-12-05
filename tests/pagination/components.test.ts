@@ -4,16 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { ApprovalFilters } from "@/components/approvals/approval-filters";
 import { AUDIT_DATE_NOTE, AuditFilters } from "@/components/audit/audit-filters";
 import { AuditTable } from "@/components/audit/audit-table";
-import {
-  listHref,
-  ListPager,
-  RangeErrorNotice,
-  StaleCursorNotice,
-} from "@/components/filters/list-pager";
-import { PageSize } from "@/components/filters/page-size";
+import { listHref, RangeErrorNotice } from "@/components/filters/list-pager";
+import { nextSort, tableHref, type TableNav } from "@/components/table/table-nav";
+import { TablePagination, pageNumbers } from "@/components/table/table-pagination";
 import { RequestFilters } from "@/components/leave/request-filters";
-import { resolveCursor } from "@/lib/pagination/page";
-import { encodeCursor } from "@/lib/pagination/cursor";
 
 // TASK-070: the forms navigate with the app router, which a static render doesn't mount.
 vi.mock("next/navigation", () => ({
@@ -23,7 +17,7 @@ vi.mock("next/navigation", () => ({
 
 /**
  * TASK-050 (phase 4) — the filter forms are plain GET forms with native controls and no cursor
- * field; the pager is two links; the notices say what happened.
+ * field. TASK-072 — numbered page links and sorting links.
  */
 const TYPES = [{ id: "10000000-0000-4000-8000-000000000001", name: "Vacation" as const }];
 const PEOPLE = [{ id: "00000000-0000-4000-8000-000000000101", name: "Ana Reyes" }];
@@ -79,67 +73,43 @@ describe("filter forms", () => {
   });
 });
 
-describe("pager and notices", () => {
-  const pager = (newestHref: string | null, olderHref: string | null) =>
-    html(createElement(ListPager, { label: "Event log pages", newestHref, olderHref }));
+const nav: TableNav = {
+  name: "Event log",
+  path: "/audit",
+  prefix: "",
+  params: { action: "approved", rper: "5", anchor: "2026-12-01T00:00:00.000001Z" },
+  sort: "when",
+  dir: "desc",
+  size: 10,
+  options: [
+    { id: "when", label: "When" },
+    { id: "employee", label: "Employee" },
+  ],
+};
 
-  it("first page: Older only", () => {
-    const out = pager(null, "/audit?cursor=x");
-    expect(out).toContain('aria-label="Event log pages"');
-    expect(out).toContain('href="/audit?cursor=x">Older');
-    expect(out).not.toContain("Newest");
-  });
-
-  it("last page: Newest, and says there is nothing older", () => {
-    const out = pager("/audit", null);
-    expect(out).toContain("Newest");
-    expect(out).toContain("No older records");
-    expect(out).not.toContain(">Older");
-  });
-
-  it("links carry only what is set", () => {
-    expect(listHref("/audit", { from: "2027-01-01", to: undefined, action: "" })).toBe(
-      "/audit?from=2027-01-01",
+describe("numbered pages", () => {
+  it("links keep the view; page 1 carries no page parameter", () => {
+    expect(tableHref(nav, { page: 3 })).toBe(
+      "/audit?action=approved&rper=5&anchor=2026-12-01T00%3A00%3A00.000001Z&page=3",
     );
-    expect(listHref("/audit", {})).toBe("/audit");
-    expect(listHref("/audit", { rcursor: "a" }, "#x")).toBe("/audit?rcursor=a#x");
+    expect(tableHref(nav, { page: 1 })).not.toContain("&page=");
+    expect(tableHref(nav, { size: 20 })).toContain("per=20");
+    expect(nextSort(nav, "when")).toEqual({ sort: "when", dir: "asc" });
+    expect(nextSort(nav, "employee")).toEqual({ sort: "employee", dir: "asc" });
   });
 
-  it("a stale cursor is reported; a good one or none is not", () => {
-    const good = encodeCursor("mine", {}, { t: "2026-12-02T08:00:00.000001Z", i: TYPES[0]!.id });
-    expect(resolveCursor(good, "mine", {})).toMatchObject({ stale: false });
-    expect(resolveCursor(undefined, "mine", {})).toEqual({ after: null, stale: false });
-    expect(resolveCursor(good, "mine", { status: "approved" })).toEqual({
-      after: null,
-      stale: true,
-    });
-    expect(html(createElement(StaleCursorNotice))).toContain("newest records");
-    expect(html(createElement(RangeErrorNotice))).toContain("Check the dates");
-  });
-});
-
-describe("records per page", () => {
-  const markup = html(
-    createElement(PageSize, {
-      action: "/audit",
-      label: "Event log page size",
-      id: "audit-per",
-      value: 10,
-      keep: { action: "approved", rper: "5", cursor: undefined },
-    }),
-  );
-
-  it("offers 5, 10, 20 and 100 with the current one selected, and a button to apply", () => {
-    expect([...markup.matchAll(/<option value="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([
-      5, 10, 20, 100,
-    ]);
-    expect(markup).toContain('<option value="10" selected="">');
-    expect(markup).toContain('<label for="audit-per"');
-    expect(markup).toContain(">Show</button>");
-  });
-
-  it("carries the filters and the other list's size, never a cursor", () => {
-    expect(names(markup)).toEqual(["action", "rper", "per"]);
+  it("shows the total, the neighbours and the ends, and Go to page", () => {
+    expect(pageNumbers(5, 20)).toEqual([1, "gap", 4, 5, 6, "gap", 20]);
+    const out = html(
+      createElement(TablePagination, {
+        nav,
+        result: { items: [], total: 41, page: 2, pages: 5, newer: 0, anchor: "a" },
+      }),
+    );
+    expect(out).toContain("Page 2 of 5 · 41 records");
+    expect(out).toContain('aria-current="page"');
+    expect(out).toContain("Go to page");
+    expect(out).not.toContain(">Show<");
   });
 
   it("filtering keeps a chosen size, both on Apply and on Clear", () => {
@@ -148,6 +118,8 @@ describe("records per page", () => {
     );
     expect(out).toContain('type="hidden" name="per" value="20"');
     expect(out).toContain('href="/requests?per=20">Clear filters');
+    expect(listHref("/audit", {})).toBe("/audit");
+    expect(html(createElement(RangeErrorNotice))).toContain("Check the dates");
   });
 });
 

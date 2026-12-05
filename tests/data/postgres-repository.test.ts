@@ -270,6 +270,30 @@ describe("TASK-013 — scoping is enforced IN SQL, not in application code (BR-0
   });
 });
 
+describe("TASK-072 — the numbered queue is scoped in SQL", () => {
+  it("every statement that reads a table (rows, total, lookups) filters on can_decide($1, …)", async () => {
+    const seen: { text: string; params: readonly unknown[] }[] = [];
+    const recording: SqlClient = {
+      query: (text, params = []) => {
+        seen.push({ text, params });
+        return sql.query(text, params);
+      },
+      transaction: sql.transaction,
+    };
+    await createPostgresRepository(recording).listTeamRequestsTable(
+      USER_IDS.ben,
+      {},
+      { page: 1, size: 10, sort: "created", dir: "desc", anchor: null },
+    );
+    const reads = seen.filter((q) => /\bfrom\b/i.test(q.text));
+    expect(reads.length).toBeGreaterThanOrEqual(2);
+    for (const q of reads) {
+      expect(q.text).toMatch(/where\s+public\.can_decide\(\s*\$1\s*,\s*[rb]\.user_id\s*\)/i);
+      expect(q.params[0]).toBe(USER_IDS.ben);
+    }
+  });
+});
+
 describe("TASK-013 — balance hint per queued request", () => {
   it("excludes the request under review from the deduction (Jordan: 6.5 for his 5-day request)", async () => {
     const queue = await repo.listTeamRequests(USER_IDS.ben, { status: "pending" });

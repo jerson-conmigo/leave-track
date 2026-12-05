@@ -2,24 +2,29 @@ import type { Metadata } from "next";
 import { NoApproverNotice } from "@/components/leave/no-approver-notice";
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
-import { PageSize } from "@/components/filters/page-size";
+import { SortControl } from "@/components/table/table-choice";
+import type { TableNav } from "@/components/table/table-nav";
+import { TableNotices, TablePagination } from "@/components/table/table-pagination";
 import { PageHeader } from "@/components/layout/page-header";
 import { RequestFilters } from "@/components/leave/request-filters";
 import { RequestList } from "@/components/leave/request-list";
-import {
-  listHref,
-  ListPager,
-  RangeErrorNotice,
-  StaleCursorNotice,
-} from "@/components/filters/list-pager";
+import { RangeErrorNotice } from "@/components/filters/list-pager";
 import { Button } from "@/components/ui/button";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
-import { perParam, resolveCursor } from "@/lib/pagination/page";
+import { parseTableParams, tableParams } from "@/lib/pagination/offset";
 import { parseMyRequestParams } from "@/lib/validation/list-filters";
 import { cancelLeaveRequestAction } from "./actions";
 
 export const metadata: Metadata = { title: "My requests" };
+
+const SORT_OPTIONS = [
+  { id: "created", label: "Requested" },
+  { id: "type", label: "Type" },
+  { id: "start", label: "Dates" },
+  { id: "days", label: "Days" },
+  { id: "status", label: "Status" },
+];
 
 export default async function MyRequestsPage({ searchParams }: PageProps<"/requests">) {
   const session = await requireSession();
@@ -28,12 +33,11 @@ export default async function MyRequestsPage({ searchParams }: PageProps<"/reque
     return <NoApproverNotice title="My requests" />;
   }
   // TASK-050: structured filters and a keyset cursor from the URL; always the session's own rows.
-  const { filter, rangeError, cursor, pageSize } = parseMyRequestParams(await searchParams);
-  const { after, stale } = resolveCursor(cursor, "mine", filter);
-  const [page, overdrawn, types] = await Promise.all([
-    rangeError
-      ? { items: [], nextCursor: null }
-      : repository.listMyRequestsPage(session.userId, filter, { limit: pageSize, after }),
+  const raw = await searchParams;
+  const { filter, rangeError } = parseMyRequestParams(raw);
+  const request = parseTableParams(raw, "mine");
+  const [result, overdrawn, types] = await Promise.all([
+    rangeError ? null : repository.listMyRequestsTable(session.userId, filter, request),
     repository.listOverdrawnRequestIds(session.userId), // TASK-036: own rows only
     repository.listLeaveTypes(),
   ]);
@@ -43,7 +47,19 @@ export default async function MyRequestsPage({ searchParams }: PageProps<"/reque
     type: filter.leaveTypeId,
     from: filter.from,
     to: filter.to,
-    per: perParam(pageSize),
+    ...tableParams(request, "mine", result?.anchor),
+  };
+  // Filtering keeps the size and sorting, and starts a new anchor on page 1.
+  const keep = tableParams(request, "mine", undefined);
+  const nav: TableNav = {
+    name: "My requests",
+    path: "/requests",
+    prefix: "",
+    params,
+    sort: request.sort,
+    dir: request.dir,
+    size: request.size,
+    options: SORT_OPTIONS,
   };
 
   return (
@@ -61,50 +77,27 @@ export default async function MyRequestsPage({ searchParams }: PageProps<"/reque
         }
       />
       <div className="flex flex-col gap-4">
-        <RequestFilters types={types} value={filter} keep={{ per: params.per }} />
-        {stale ? <StaleCursorNotice /> : null}
-        {rangeError ? (
+        <RequestFilters types={types} value={filter} keep={keep} />
+        {!result ? (
           <RangeErrorNotice />
         ) : (
           <>
+            <TableNotices nav={nav} request={request} result={result} />
+            {result.total > 0 ? <SortControl nav={nav} /> : null}
             <RequestList
-              requests={page.items}
+              requests={result.items}
               onCancel={cancelLeaveRequestAction}
               overdrawnIds={new Set(overdrawn)}
-              {...(after
+              nav={nav}
+              {...(filtered
                 ? {
-                    emptyTitle: "No older requests",
-                    emptyDescription: "Go back to the newest page.",
+                    emptyTitle: "No matches for these filters",
+                    emptyDescription: "Change or clear the filters to see more requests.",
                     emptyAction: null,
                   }
-                : filtered
-                  ? {
-                      emptyTitle: "No matches for these filters",
-                      emptyDescription: "Change or clear the filters to see more requests.",
-                      emptyAction: null,
-                    }
-                  : {})}
+                : {})}
             />
-            {page.items.length > 0 || after ? (
-              <>
-                <ListPager
-                  label="My requests pages"
-                  newestHref={after ? listHref("/requests", params) : null}
-                  olderHref={
-                    page.nextCursor
-                      ? listHref("/requests", { ...params, cursor: page.nextCursor })
-                      : null
-                  }
-                />
-                <PageSize
-                  action="/requests"
-                  label="My requests page size"
-                  id="mine-per"
-                  value={pageSize}
-                  keep={{ ...params, per: undefined }}
-                />
-              </>
-            ) : null}
+            {result.total > 0 ? <TablePagination nav={nav} result={result} /> : null}
           </>
         )}
       </div>

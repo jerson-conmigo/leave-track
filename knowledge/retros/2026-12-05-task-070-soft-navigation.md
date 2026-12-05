@@ -19,3 +19,9 @@ until TASK-072. The pager and "Clear filters" links are unchanged.
 
 Five unit tests (cancel, notifications) and one browser test (`cancel-request.spec.ts`, "leave that
 has started") fail when TODAY or the chosen range has no working day.
+
+## Short validation, 2026-12-05
+
+17 unit tests, 21 browser tests (3 viewports), typecheck and lint (excluding `.claude/`) passed.
+Backlog: `npm run lint` also lints leftover agent worktrees under `.claude/worktrees/` and fails;
+ignore `.claude/**` in the ESLint config or remove the worktrees.

@@ -75,15 +75,15 @@ test("while it loads: the old rows stay, a spinner shows, no loading screen", as
   await expect(filters.getByText("Updating results")).toHaveCount(0);
 });
 
-test("page size: no reload", async ({ context, page }) => {
+test("page size: applied on choice, no reload", async ({ context, page }) => {
   await signInAs(context, "employee", USERS.ana);
   await page.goto("/requests");
-  const size = form(page, "My requests page size");
-  await expect(size.getByRole("button", { name: "Show" })).toBeEnabled();
+  const size = page.getByLabel("Records per page");
+  await expect(size).toBeEnabled();
   await stamp(page);
-  await size.getByLabel("Records per page").selectOption("5");
-  await size.getByRole("button", { name: "Show" }).click();
-  await expect(page).toHaveURL(/\/requests\?per=5$/);
+  await size.click();
+  await page.getByRole("option", { name: "5", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]per=5/);
   expect(await stayed(page)).toBe(true);
 });
 
@@ -152,12 +152,12 @@ test("the fields always show what the address says: Back, Clear and ignored valu
   const filters = form(page, "Filter my requests");
   const status = filters.getByLabel("Status");
   const from = filters.getByLabel("Leave from");
-  const size = form(page, "My requests page size");
+  const size = page.getByLabel("Records per page");
 
   // An edit that was never applied doesn't survive Back (same filters, different address).
-  await size.getByLabel("Records per page").selectOption("5");
-  await size.getByRole("button", { name: "Show" }).click();
-  await expect(page).toHaveURL(/per=5$/);
+  await size.click();
+  await page.getByRole("option", { name: "5", exact: true }).click();
+  await expect(page).toHaveURL(/per=5/);
   await status.selectOption("rejected");
   await page.goBack();
   await expect(page).toHaveURL(/\/requests$/);

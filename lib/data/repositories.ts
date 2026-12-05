@@ -14,6 +14,7 @@ import type {
 } from "@/lib/work-requests/types";
 import { getSql } from "@/lib/db/postgres";
 import type { Page, PageRequest } from "@/lib/pagination/page";
+import type { SortOf, TablePage, TableRequest } from "@/lib/pagination/offset";
 import { logger } from "@/lib/logger";
 import { mockRepository } from "@/lib/data/mock/repository";
 import { createPostgresRepository } from "@/lib/data/postgres-repository";
@@ -150,6 +151,29 @@ export interface LeaveRepository {
    * zero (the approval ledger row's balance_after < 0) — the request-list annotation.
    */
   listOverdrawnRequestIds(userId: string): Promise<string[]>;
+  /**
+   * TASK-072 (ADR-LeaveTrack-E018) — numbered pages with server-side sorting for the screens.
+   * Rows, total and newer-records count share one scope and filter condition in SQL.
+   */
+  listMyRequestsTable(
+    userId: string,
+    filter: MyRequestFilter,
+    request: TableRequest<SortOf<"mine">>,
+  ): Promise<TablePage<LeaveRequestView>>;
+  /** The PENDING queue only: `WHERE public.can_decide(:approverId, …)`. */
+  listTeamRequestsTable(
+    approverId: string,
+    filter: QueueFilter,
+    request: TableRequest<SortOf<"queue">>,
+  ): Promise<TablePage<TeamRequestView>>;
+  listAuditTable(
+    filter: AuditEventFilter,
+    request: TableRequest<SortOf<"audit">>,
+  ): Promise<TablePage<AuditEntryView>>;
+  listResolutionEventsTable(
+    filter: ResolutionEventFilter,
+    request: TableRequest<SortOf<"res">>,
+  ): Promise<TablePage<ResolutionEventView>>;
   /** TASK-036 (HR only, AC2): resolution events for /audit, newest first, capped. */
   listResolutionEvents(filter: AuditFilter): Promise<ResolutionEventView[]>;
 }

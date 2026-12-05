@@ -14,6 +14,7 @@ import {
 import { toRequestView } from "@/lib/data/views";
 import { toCursorTimestamp } from "@/lib/pagination/cursor";
 import { clampPageSize, filterRecord, keysetSlice, toPage } from "@/lib/pagination/page";
+import { pageBounds, type TablePage, type TableRequest } from "@/lib/pagination/offset";
 import { approverLabel, canDecide, hasApprover } from "@/lib/leave-requests/approver";
 import {
   OPEN_RESOLUTION_STATUSES,
@@ -175,6 +176,33 @@ function workRequestViews(keep: (w: WorkRequest) => boolean): WorkRequestView[] 
           : null,
       };
     });
+}
+
+/** TASK-072: mirrors the SQL — anchored rows, sorted with an id tie-break, then one page. */
+function numbered<R, S extends string>(
+  rows: readonly R[],
+  request: TableRequest<S>,
+  position: (row: R) => { t: string; i: string },
+  sorts: Record<S, (row: R) => string | number>,
+): TablePage<R> {
+  const anchor = request.anchor ?? toCursorTimestamp(new Date().toISOString());
+  const kept = rows.filter((r) => position(r).t <= anchor);
+  const { page, pages, offset } = pageBounds(request, kept.length);
+  const value = sorts[request.sort];
+  const sign = request.dir === "asc" ? 1 : -1;
+  const sorted = [...kept].sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    if (x !== y) return x < y ? -sign : sign;
+    return position(a).i < position(b).i ? -1 : 1;
+  });
+  return {
+    items: sorted.slice(offset, offset + request.size),
+    total: kept.length,
+    newer: rows.length - kept.length,
+    page,
+    pages,
+    anchor,
+  };
 }
 
 /** In-memory implementation of LeaveRepository over fixtures.ts. Read-only. */
@@ -504,6 +532,84 @@ export const mockRepository: LeaveRepository = {
       .sort((a, b) => b.e.occurredAt.localeCompare(a.e.occurredAt) || a.e.id.localeCompare(b.e.id))
       .slice(0, AUDIT_LOG_LIMIT)
       .map(resolutionEventOf);
+  },
+
+  // ── TASK-072: numbered pages (same scope and filters as the SQL) ──────────────────────────
+  async listMyRequestsTable(userId, filter, request) {
+    const rows = active().filter(
+      (r) =>
+        r.userId === userId &&
+        (!filter.status || r.status === filter.status) &&
+        (!filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId) &&
+        overlaps(r, filter),
+    );
+    const page = numbered(rows, request, requestPosition, {
+      created: (r) => requestPosition(r).t,
+      type: (r) => toView(r).leaveType,
+      start: (r) => r.startDate,
+      days: (r) => toView(r).days,
+      status: (r) => r.status,
+    });
+    return { ...page, items: page.items.map(toView) };
+  },
+
+  async listTeamRequestsTable(approverId, filter, request) {
+    const mine = new Map<string, User>(
+      users.filter((u) => canDecide(users, approverId, u.id)).map((u) => [u.id, u]),
+    );
+    const rows = active().filter(
+      (r) =>
+        mine.has(r.userId) &&
+        r.status === "pending" &&
+        (!filter.employeeId || r.userId === filter.employeeId) &&
+        (!filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId) &&
+        overlaps(r, filter),
+    );
+    const page = numbered(rows, request, requestPosition, {
+      created: (r) => requestPosition(r).t,
+      employee: (r) => mine.get(r.userId)!.name.toLowerCase(),
+      type: (r) => toView(r).leaveType,
+      start: (r) => r.startDate,
+    });
+    return { ...page, items: page.items.map((r) => teamViewOf(r, mine.get(r.userId)!)) };
+  },
+
+  async listAuditTable(filter, request) {
+    const rows = auditRows(filter).filter(
+      ({ entry, request: r }) =>
+        (!filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId) &&
+        (!filter.action || entry.action === filter.action),
+    );
+    const position = ({ entry }: (typeof rows)[number]) => ({
+      t: toCursorTimestamp(entry.occurredAt),
+      i: entry.id,
+    });
+    const page = numbered(rows, request, position, {
+      when: (row) => position(row).t,
+      action: (row) => row.entry.action,
+      employee: (row) => auditViewOf(row).employeeName.toLowerCase(),
+      type: (row) => auditViewOf(row).leaveType,
+      by: (row) => auditViewOf(row).actorName.toLowerCase(),
+    });
+    return { ...page, items: page.items.map(auditViewOf) };
+  },
+
+  async listResolutionEventsTable(filter, request) {
+    const rows = resolutionRows(filter).filter(
+      ({ r }) => !filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId,
+    );
+    const position = ({ e }: (typeof rows)[number]) => ({
+      t: toCursorTimestamp(e.occurredAt),
+      i: e.id,
+    });
+    const page = numbered(rows, request, position, {
+      when: (row) => position(row).t,
+      action: (row) => row.e.action,
+      employee: (row) => resolutionEventOf(row).employeeName.toLowerCase(),
+      // Postgres sorts a null actor ("System") last ascending, first descending.
+      by: (row) => resolutionEventOf(row).actorName?.toLowerCase() ?? "\uffff",
+    });
+    return { ...page, items: page.items.map(resolutionEventOf) };
   },
 
   // ── TASK-050: paged, filtered lists (mirrors the SQL: same scope, filters and order) ───────
