@@ -8,6 +8,8 @@ export {
   createUser,
   deactivateUser,
   listUsersForAdmin,
+  listUserEvents,
+  listUsersForScreen,
   reactivateUser,
   updateUser,
 } from "@/lib/users/service";

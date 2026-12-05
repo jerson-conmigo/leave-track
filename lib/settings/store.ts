@@ -1,3 +1,4 @@
+import type { SortOf, TablePage, TableRequest } from "@/lib/pagination/offset";
 import type { SettingChange, SettingKey } from "@/lib/settings/types";
 
 /**
@@ -9,6 +10,10 @@ export interface SettingsStore {
   getStored(): Promise<Partial<Record<SettingKey, number>>>;
   /** Upsert with the HR Admin as updated_by. Out-of-range values are refused (same names). */
   set(input: { key: SettingKey; value: number; actorId: string }): Promise<void>;
+  /** TASK-073: one numbered page of the history. */
+  listChangesTable(
+    request: TableRequest<SortOf<"settingChanges">>,
+  ): Promise<TablePage<SettingChange>>;
   /** Newest first, at most `limit`. */
   listChanges(limit: number): Promise<SettingChange[]>;
 }

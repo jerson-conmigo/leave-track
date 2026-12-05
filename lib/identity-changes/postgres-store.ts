@@ -1,3 +1,5 @@
+import { numbered } from "@/lib/data/numbered";
+import type { SortOf } from "@/lib/pagination/offset";
 import { type SqlClient, toIso } from "@/lib/db/sql";
 import type { IdentityChangeStore } from "@/lib/identity-changes/store";
 import type {
@@ -86,6 +88,33 @@ async function lockRequest(tx: Tx, id: string): Promise<IdentityChangeRequest | 
   );
   return row ? toRequest(row) : null;
 }
+
+type EventRow = {
+  id: string;
+  request_id: string;
+  kind: IdentityChangeKind;
+  employee_name: string;
+  actor_name: string | null;
+  action: IdentityChangeEventAction;
+  reason: string | null;
+  occurred_at: unknown;
+};
+const EVENT_COLUMNS = `e.id, e.request_id, r.kind, u.name employee_name, a.name actor_name,
+  e.action, e.reason, e.occurred_at`;
+const EVENT_FROM = `identity_change_events e
+  join identity_change_requests r on r.id = e.request_id
+  join users u on u.id = r.user_id
+  left join users a on a.id = e.actor_id`;
+const eventViewOf = (r: EventRow) => ({
+  id: r.id,
+  requestId: r.request_id,
+  kind: r.kind,
+  employeeName: r.employee_name,
+  actorName: r.actor_name,
+  action: r.action,
+  reason: r.reason,
+  occurredAt: toIso(r.occurred_at),
+});
 
 /** IdentityChangeStore over Postgres (TASK-045). */
 export function createPostgresIdentityChangeStore(sql: SqlClient): IdentityChangeStore {
@@ -316,36 +345,30 @@ export function createPostgresIdentityChangeStore(sql: SqlClient): IdentityChang
     },
 
     async listEvents(limit) {
-      const rows = await sql.query<{
-        id: string;
-        request_id: string;
-        kind: IdentityChangeKind;
-        employee_name: string;
-        actor_name: string | null;
-        action: IdentityChangeEventAction;
-        reason: string | null;
-        occurred_at: unknown;
-      }>(
-        `select e.id, e.request_id, r.kind, u.name employee_name, a.name actor_name, e.action,
-                e.reason, e.occurred_at
-           from identity_change_events e
-           join identity_change_requests r on r.id = e.request_id
-           join users u on u.id = r.user_id
-           left join users a on a.id = e.actor_id
-          order by e.seq desc
-          limit $1`,
+      const rows = await sql.query<EventRow>(
+        `select ${EVENT_COLUMNS} from ${EVENT_FROM} order by e.seq desc limit $1`,
         [limit],
       );
-      return rows.map((r) => ({
-        id: r.id,
-        requestId: r.request_id,
-        kind: r.kind,
-        employeeName: r.employee_name,
-        actorName: r.actor_name,
-        action: r.action,
-        reason: r.reason,
-        occurredAt: toIso(r.occurred_at),
-      }));
+      return rows.map(eventViewOf);
+    },
+
+    async listEventsTable(request) {
+      const page = await numbered<EventRow, SortOf<"identityEvents">>(sql, request, {
+        select: EVENT_COLUMNS,
+        from: EVENT_FROM,
+        where: "true",
+        params: [],
+        ts: "e.occurred_at",
+        id: "e.id",
+        sorts: {
+          when: "e.seq",
+          person: "lower(u.name)",
+          action: "e.action::text",
+          by: "lower(a.name)",
+        },
+        tie: { person: "e.seq desc", action: "e.seq desc", by: "e.seq desc" },
+      });
+      return { ...page, items: page.items.map(eventViewOf) };
     },
   };
 }

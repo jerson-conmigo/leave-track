@@ -103,6 +103,35 @@ export function FilterSelect({
   );
 }
 
+export function FilterText({
+  id,
+  name,
+  label,
+  value,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  value: string | undefined;
+}) {
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <SoftInput
+        id={id}
+        name={name}
+        type="search"
+        maxLength={100}
+        autoComplete="off"
+        defaultValue={value ?? ""}
+        className={CONTROL}
+      />
+    </div>
+  );
+}
+
 export function FilterDate({
   id,
   name,

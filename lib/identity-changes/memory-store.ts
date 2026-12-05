@@ -1,3 +1,5 @@
+import { numbered } from "@/lib/data/mock/numbered";
+import { toCursorTimestamp } from "@/lib/pagination/cursor";
 import { atomically, mockDb } from "@/lib/data/mock/store";
 import { displayName } from "@/lib/data/names";
 import type { IdentityChangeStore } from "@/lib/identity-changes/store";
@@ -306,6 +308,27 @@ export const memoryIdentityChangeStore: IdentityChangeStore = {
         now,
       );
     });
+  },
+
+  async listEventsTable(request) {
+    // Stored in the order written, which is what `seq` is in SQL.
+    const rows = (await memoryIdentityChangeStore.listEvents(Number.MAX_SAFE_INTEGER))
+      .reverse()
+      .map((e, seq) => ({ e, seq }));
+    const newestFirst = (row: { seq: number }) => -row.seq;
+    const page = numbered(
+      rows,
+      request,
+      ({ e }) => ({ t: toCursorTimestamp(e.occurredAt), i: e.id }),
+      {
+        when: (row) => row.seq,
+        person: ({ e }) => e.employeeName.toLowerCase(),
+        action: ({ e }) => e.action,
+        by: ({ e }) => e.actorName?.toLowerCase() ?? "\uffff",
+      },
+      { person: newestFirst, action: newestFirst, by: newestFirst },
+    );
+    return { ...page, items: page.items.map((row) => row.e) };
   },
 
   async listEvents(limit) {

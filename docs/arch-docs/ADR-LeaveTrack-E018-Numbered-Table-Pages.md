@@ -1,7 +1,7 @@
 # ADR-LeaveTrack-E018 — Numbered Table Pages and Server-side Sorting
 
-**Status:** Accepted for implementation (TASK-072, 2026-12-05); awaiting independent validation and
-Product Owner sign-off. **Replaces** the *screen* paging of ADR-E017 (Newest / Older). The API's
+**Status:** Accepted for implementation (TASK-072, 2026-12-05); signed off by the
+Product Owner 2026-12-05 (no independent validation). **Replaces** the *screen* paging of ADR-E017 (Newest / Older). The API's
 keyset pagination in E017 is unchanged.
 
 ## Decision
@@ -38,3 +38,26 @@ resolution events, seeded in a rolled-back transaction; 100 rows per page, first
 every sort both ways, median of 5, warm cache; also the audit log with an old date range.
 280 timings, **slowest 82.6 ms** (audit sorted by "By", last page); limit 200 ms. No new index.
 Not measured: cold cache, concurrent load, network latency to a hosted database.
+
+## TASK-073 (signed off by the Product Owner 2026-12-05; no independent validation)
+
+- Users, user changes, holidays and policies use the same pages. `numbered()` is shared in
+  `lib/data/numbered.ts` (memory mirror in `lib/data/mock/numbered.ts`).
+- Name search on /users is the only free-text filter (Product Owner approved with the plan).
+- Policies are flat, one row per (employee, leave type); a row's anchor time is its first live
+  version.
+- The 200 ms benchmark above does not cover these lists.
+- Limits: withdrawing a pair's first version moves its anchor time later, so the row can count as
+  newer. After paging or sorting (the address then carries an anchor), a row added in place on
+  these screens is counted as newer rather than shown.
+- /audit shows one change history at a time (settings, users, identity) as link tabs
+  (`?history=`), numbered under the `h` prefix; only the open tab is read, after an HR check in
+  its service. /settings pages its own history. The 50 / 100 record caps no longer apply on these
+  screens.
+- Resolutions: one numbered list per tab. The needs-proposal queue is computed from current
+  balances, so it has no anchor: it never reports newer records and later pages can shift.
+  Declined proposals stay cards (newest first, no sorting).
+- Payroll records, work requests (own, and all for HR) and Notifications are numbered too.
+  The approval queue of work requests
+  on /approvals is numbered under the `w` prefix. Notifications has no sorting (newest first); its unread count covers every page.
+  Leave/work conflicts and the identity change queue stay unpaged.

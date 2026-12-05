@@ -171,6 +171,7 @@ describe("structure: every test file that creates databases is reviewed and clos
     "tests/resolutions/expire.test.ts",
     "tests/resolutions/respond.test.ts",
     "tests/pagination/repository-paging.test.ts", // TASK-050
+    "tests/pagination/reference-lists.test.ts", // TASK-073
   ];
   // One database for the whole file, created in beforeAll and closed in afterAll.
   const PER_FILE = [

@@ -1,5 +1,7 @@
 import { atomically, mockDb } from "@/lib/data/mock/store";
+import { numbered } from "@/lib/data/mock/numbered";
 import { displayName } from "@/lib/data/names";
+import { toCursorTimestamp } from "@/lib/pagination/cursor";
 import type { User } from "@/lib/data/types";
 import type { UserAdminStore } from "@/lib/users/store";
 import type { UserAdminAction } from "@/lib/users/types";
@@ -95,6 +97,51 @@ export const memoryUserAdminStore: UserAdminStore = {
         activeReports: mockDb.users.filter((r) => r.managerId === u.id && r.isActive).length,
         linked: mockDb.authLinks.some((l) => l.userId === u.id),
       }));
+  },
+
+  async listUsersTable({ q }, request) {
+    const needle = q?.toLowerCase();
+    const rows = (await memoryUserAdminStore.listUsers()).filter(
+      (u) => !needle || u.name.toLowerCase().includes(needle),
+    );
+    // Seeded people have no "created" event: they are older than any anchor.
+    const createdAt = (id: string) =>
+      mockDb.userAdminEvents.find((e) => e.userId === id && e.action === "created")?.occurredAt ??
+      "2000-01-01T00:00:00.000Z";
+    const name = (u: { name: string }) => u.name.toLowerCase();
+    return numbered(
+      rows,
+      request,
+      (u) => ({ t: toCursorTimestamp(createdAt(u.id)), i: u.id }),
+      {
+        status: (u) => Number(!u.isActive),
+        name,
+        role: (u) => u.role,
+        // SQL sorts "no manager" (NULL) as the largest.
+        manager: (u) => u.managerName?.toLowerCase() ?? "\uffff",
+      },
+      { status: name, role: name, manager: name },
+    );
+  },
+
+  async listEventsTable(request) {
+    // Stored in the order written, which is what `seq` is in SQL.
+    const rows = (await memoryUserAdminStore.listEvents(Number.MAX_SAFE_INTEGER))
+      .reverse()
+      .map((e, seq) => ({ e, seq }));
+    const newestFirst = (row: { seq: number }) => -row.seq;
+    const page = numbered(
+      rows,
+      request,
+      ({ e }) => ({ t: toCursorTimestamp(e.occurredAt), i: e.id }),
+      {
+        when: (row) => row.seq,
+        person: ({ e }) => e.userName.toLowerCase(),
+        by: ({ e }) => e.actorName?.toLowerCase() ?? "\uffff",
+      },
+      { person: newestFirst, by: newestFirst },
+    );
+    return { ...page, items: page.items.map((row) => row.e) };
   },
 
   async getUser(id) {

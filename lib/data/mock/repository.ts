@@ -1,3 +1,4 @@
+import type { SortOf, TableRequest } from "@/lib/pagination/offset";
 import { availableForRequest, buildBalanceSummaries } from "@/lib/data/balance";
 import { utcMonthBounds, withinUtcDays } from "@/lib/data/dates";
 import { mockDb } from "@/lib/data/mock/store";
@@ -12,9 +13,9 @@ import {
   type User,
 } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
+import { numbered } from "@/lib/data/mock/numbered";
 import { toCursorTimestamp } from "@/lib/pagination/cursor";
 import { clampPageSize, filterRecord, keysetSlice, toPage } from "@/lib/pagination/page";
-import { pageBounds, type TablePage, type TableRequest } from "@/lib/pagination/offset";
 import { approverLabel, canDecide, hasApprover } from "@/lib/leave-requests/approver";
 import {
   OPEN_RESOLUTION_STATUSES,
@@ -144,6 +145,17 @@ const overlaps = (r: LeaveRequest, f: { from?: string; to?: string }) =>
 
 const requestPosition = (r: LeaveRequest) => ({ t: toCursorTimestamp(r.createdAt), i: r.id });
 
+/** TASK-073: one numbered page of work requests. */
+function workRequestsTable(rows: WorkRequestView[], request: TableRequest<SortOf<"work">>) {
+  const at = (w: WorkRequestView) => toCursorTimestamp(w.createdAt);
+  return numbered(rows, request, (w) => ({ t: at(w), i: w.id }), {
+    requested: at,
+    employee: (w) => w.employeeName.toLowerCase(),
+    worked: (w) => w.workDate,
+    status: (w) => w.status,
+  });
+}
+
 /** TASK-038 Phase B — work request read model (mirrors listWorkRequests in SQL). */
 function workRequestViews(keep: (w: WorkRequest) => boolean): WorkRequestView[] {
   return mockDb.workRequests
@@ -176,33 +188,6 @@ function workRequestViews(keep: (w: WorkRequest) => boolean): WorkRequestView[] 
           : null,
       };
     });
-}
-
-/** TASK-072: mirrors the SQL — anchored rows, sorted with an id tie-break, then one page. */
-function numbered<R, S extends string>(
-  rows: readonly R[],
-  request: TableRequest<S>,
-  position: (row: R) => { t: string; i: string },
-  sorts: Record<S, (row: R) => string | number>,
-): TablePage<R> {
-  const anchor = request.anchor ?? toCursorTimestamp(new Date().toISOString());
-  const kept = rows.filter((r) => position(r).t <= anchor);
-  const { page, pages, offset } = pageBounds(request, kept.length);
-  const value = sorts[request.sort];
-  const sign = request.dir === "asc" ? 1 : -1;
-  const sorted = [...kept].sort((a, b) => {
-    const [x, y] = [value(a), value(b)];
-    if (x !== y) return x < y ? -sign : sign;
-    return position(a).i < position(b).i ? -1 : 1;
-  });
-  return {
-    items: sorted.slice(offset, offset + request.size),
-    total: kept.length,
-    newer: rows.length - kept.length,
-    page,
-    pages,
-    anchor,
-  };
 }
 
 /** In-memory implementation of LeaveRepository over fixtures.ts. Read-only. */
@@ -327,6 +312,31 @@ export const mockRepository: LeaveRepository = {
       );
   },
 
+  async listPoliciesTable(request, now = new Date()) {
+    const live = leavePolicyVersions.filter((v) => v.withdrawnAt === null);
+    const position = (p: { id: string }) => ({
+      t: live
+        .filter((v) => `${v.userId}:${v.leaveTypeId}` === p.id)
+        .map((v) => toCursorTimestamp(v.createdAt))
+        .sort()[0]!,
+      i: p.id,
+    });
+    const name = (p: { userName: string }) => p.userName.toLowerCase();
+    return numbered(
+      await mockRepository.listPolicies(now),
+      request,
+      position,
+      {
+        employee: name,
+        role: (p) => p.role,
+        type: (p) => p.leaveType,
+        // SQL sorts "no rate" (NULL) as the largest.
+        rate: (p) => p.accrualPerMonth ?? Number.MAX_VALUE,
+      },
+      { employee: (p) => p.leaveType, role: name, type: name },
+    );
+  },
+
   async listPolicyVersions(userId, leaveTypeId) {
     return leavePolicyVersions
       .filter((v) => v.userId === userId && v.leaveTypeId === leaveTypeId)
@@ -361,6 +371,38 @@ export const mockRepository: LeaveRepository = {
   async listAllWorkRequests() {
     return workRequestViews(() => true);
   },
+  async listMyWorkRequestsTable(userId, request) {
+    return workRequestsTable(
+      workRequestViews((w) => w.userId === userId),
+      request,
+    );
+  },
+  async listTeamWorkRequestsTable(approverId, request) {
+    return workRequestsTable(
+      workRequestViews((w) => canDecide(users, approverId, w.userId) && w.status === "pending"),
+      request,
+    );
+  },
+  async listAllWorkRequestsTable(request) {
+    return workRequestsTable(
+      workRequestViews(() => true),
+      request,
+    );
+  },
+  async listPayrollRecordsTable(request) {
+    const at = (r: { createdAt: string }) => toCursorTimestamp(r.createdAt);
+    return numbered(
+      await mockRepository.listPayrollRecords(),
+      request,
+      (r) => ({ t: at(r), i: r.id }),
+      {
+        created: at,
+        employee: (r) => r.employeeName.toLowerCase(),
+        worked: (r) => r.workDate,
+        status: (r) => r.status,
+      },
+    );
+  },
   async listWorkRequestEvents(workRequestId) {
     return (
       mockDb.workRequestEvents
@@ -394,6 +436,17 @@ export const mockRepository: LeaveRepository = {
         createdByName: userName(h.createdBy),
         removedByName: userName(h.removedBy),
       }));
+  },
+
+  async listHolidaysTable(request) {
+    const at = (h: { createdAt: string }) => toCursorTimestamp(h.createdAt);
+    return numbered(
+      await mockRepository.listHolidays(),
+      request,
+      (h) => ({ t: at(h), i: h.id }),
+      { date: (h) => h.date, name: (h) => h.name.toLowerCase(), kind: (h) => h.kind, added: at },
+      { date: at, kind: (h) => h.date },
+    );
   },
 
   async getPolicyCalendar(now = new Date()) {
@@ -467,6 +520,39 @@ export const mockRepository: LeaveRepository = {
               ?.accrualPerMonth ?? 0,
         }))
         .sort((a, b) => a.balance - b.balance || a.userName.localeCompare(b.userName))
+    );
+  },
+
+  async listResolutionQueueTable(request) {
+    const key = (r: { userId: string; leaveTypeId: string }) => `${r.userId}:${r.leaveTypeId}`;
+    const name = (r: { userName: string }) => r.userName.toLowerCase();
+    return numbered(
+      await mockRepository.listResolutionQueue(),
+      request,
+      (r) => ({ t: "1970-01-01T00:00:00.000000Z", i: key(r) }),
+      {
+        deficit: (r) => r.deficit,
+        employee: name,
+        type: (r) => r.leaveType,
+        accrual: (r) => r.accrualPerMonth,
+      },
+      { deficit: name, type: name, accrual: name },
+    );
+  },
+
+  async listResolutionsTable(group, request) {
+    const at = (r: { proposedAt: string }) => toCursorTimestamp(r.proposedAt);
+    return numbered(
+      await mockRepository.listResolutions(group),
+      request,
+      (r) => ({ t: at(r), i: r.id }),
+      {
+        proposed: at,
+        employee: (r) => r.userName.toLowerCase(),
+        type: (r) => r.leaveType,
+        status: (r) => r.status,
+        respond: (r) => toCursorTimestamp(r.respondBy),
+      },
     );
   },
 
@@ -709,6 +795,19 @@ export const mockRepository: LeaveRepository = {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
       .slice(0, limit)
       .map((n) => structuredClone(n));
+  },
+
+  async listNotificationsTable(recipientId, request) {
+    const at = (n: { createdAt: string }) => toCursorTimestamp(n.createdAt);
+    // Newest first with ids descending, as the SQL does.
+    const rows = mockDb.notifications
+      .filter((n) => n.recipientId === recipientId)
+      .sort((a, b) => at(b).localeCompare(at(a)) || b.id.localeCompare(a.id))
+      .map((n, order) => ({ n, order }));
+    const page = numbered(rows, request, ({ n }) => ({ t: at(n), i: n.id }), {
+      created: (r) => -r.order,
+    });
+    return { ...page, items: page.items.map(({ n }) => structuredClone(n)) };
   },
 
   async countUnreadNotifications(recipientId) {

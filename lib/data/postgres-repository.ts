@@ -1,6 +1,8 @@
 import { availableForRequest, buildBalanceSummaries } from "@/lib/data/balance";
 import { RESOLUTION_GROUP_STATUSES, type ResolutionEventAction } from "@/lib/resolutions/types";
 import {
+  RESOLUTION_VIEW_COLUMNS,
+  RESOLUTION_VIEW_FROM,
   RESOLUTION_VIEW_SQL,
   type ResolutionViewRow,
   toResolutionEventView,
@@ -22,15 +24,11 @@ import {
   type Role,
   type User,
 } from "@/lib/data/types";
+import { cursorTs, numbered } from "@/lib/data/numbered";
 import { toRequestView } from "@/lib/data/views";
 import { clampPageSize, filterRecord, toPage } from "@/lib/pagination/page";
-import {
-  pageBounds,
-  type SortOf,
-  type TablePage,
-  type TableRequest,
-} from "@/lib/pagination/offset";
-import { type SqlClient, type SqlRow, toIso, toNumber } from "@/lib/db/sql";
+import { type SortOf, type TablePage, type TableRequest } from "@/lib/pagination/offset";
+import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
 import {
   PAYROLL_COLUMNS,
   type PayrollRow,
@@ -211,9 +209,6 @@ const resolutionEventOf = (e: ResolutionEventRow) => {
 };
 
 // ── TASK-050 keyset pagination (ADR-LeaveTrack-E017) ──────────────────────────
-/** A timestamp column as the cursor carries it: UTC, MICROSECONDS, never through a JS Date. */
-const cursorTs = (column: string) =>
-  `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 /**
  * Rows after the cursor in (timestamp desc, id asc) order. The time is bound as TEXT and cast in
@@ -224,6 +219,220 @@ const cursorTs = (column: string) =>
 const afterCursor = (ts: string, id: string, pTs: number, pId: number) =>
   `($${pTs}::text is null or (${ts} <= $${pTs}::text::timestamptz
               and (${ts} < $${pTs}::text::timestamptz or ${id} > $${pId}::uuid)))`;
+
+type PolicyRow = {
+  user_id: string;
+  user_name: string;
+  role: Role;
+  leave_type_id: string;
+  type_name: LeaveTypeName;
+  current_rate: unknown;
+  next_id: string | null;
+  next_rate: unknown;
+  next_from: string | null;
+  recoveries: { period: string; amount: number }[];
+};
+
+const policyViewOf = (r: PolicyRow) => ({
+  id: `${r.user_id}:${r.leave_type_id}`,
+  userId: r.user_id,
+  userName: r.user_name,
+  role: r.role,
+  leaveTypeId: r.leave_type_id,
+  leaveType: r.type_name,
+  accrualPerMonth: r.current_rate === null ? null : toNumber(r.current_rate),
+  scheduled:
+    r.next_id === null
+      ? null
+      : {
+          versionId: r.next_id,
+          accrualPerMonth: toNumber(r.next_rate),
+          effectiveFrom: r.next_from!,
+        },
+  upcomingRecoveries: r.recoveries.map((x) => ({
+    period: x.period,
+    amount: toNumber(x.amount),
+  })),
+});
+
+/** TASK-039 / TASK-073: one row per (user, type); `$1` is the current period. */
+const POLICY_COLUMNS = `u.id user_id, u.name user_name, u.role::text, t.id leave_type_id,
+              t.name type_name, cur.accrual_per_month current_rate,
+              nxt.id next_id, nxt.accrual_per_month next_rate, nxt.effective_from::text next_from,
+              coalesce((
+                select jsonb_agg(jsonb_build_object('period', rc.period::text, 'amount', rc.amount)
+                                 order by rc.period, rc.resolution_id)
+                  from balance_recoveries rc
+                  join balance_resolutions r on r.id = rc.resolution_id
+                 where r.user_id = pairs.user_id and r.leave_type_id = pairs.leave_type_id
+                   and r.status in ('accepted', 'finalized') and rc.applied_at is null
+              ), '[]'::jsonb) recoveries`;
+const POLICY_JOINS = `
+         join users u on u.id = pairs.user_id
+         join leave_types t on t.id = pairs.leave_type_id
+         left join public.policy_rates_at($1::date) cur
+           on cur.user_id = pairs.user_id and cur.leave_type_id = pairs.leave_type_id
+         left join lateral (
+           select v.id, v.accrual_per_month, v.effective_from
+             from leave_policy_versions v
+            where v.user_id = pairs.user_id and v.leave_type_id = pairs.leave_type_id
+              and v.withdrawn_at is null and v.effective_from > $1::date
+            order by v.effective_from limit 1
+         ) nxt on true`;
+
+type HolidayRow = {
+  id: string;
+  holiday_date: string;
+  name: string;
+  kind: HolidayKind;
+  created_by: string | null;
+  created_at: unknown;
+  removed_at: unknown;
+  removed_by: string | null;
+  created_by_name: string | null;
+  removed_by_name: string | null;
+};
+
+const HOLIDAY_COLUMNS = `h.id, h.holiday_date::text, h.name, h.kind, h.created_by, h.created_at,
+                h.removed_at, h.removed_by, c.name created_by_name, r.name removed_by_name`;
+const HOLIDAY_FROM = `holidays h
+  left join users c on c.id = h.created_by
+  left join users r on r.id = h.removed_by`;
+
+const holidayViewOf = (h: HolidayRow) => ({
+  id: h.id,
+  date: h.holiday_date,
+  name: h.name,
+  kind: h.kind,
+  createdBy: h.created_by,
+  createdAt: toIso(h.created_at),
+  removedAt: h.removed_at === null ? null : toIso(h.removed_at),
+  removedBy: h.removed_by,
+  createdByName: h.created_by_name,
+  removedByName: h.removed_by_name,
+});
+
+type QueueRow = {
+  user_id: string;
+  user_name: string;
+  leave_type_id: string;
+  type_name: LeaveTypeName;
+  balance: unknown;
+  accrual: unknown;
+};
+const QUEUE_COLUMNS = `u.id user_id, u.name user_name, t.id leave_type_id, t.name type_name,
+  b.balance, coalesce(p.accrual_per_month, 0) accrual`;
+/** `$1` is the current period. */
+const QUEUE_FROM = `leave_balances b
+  join users u on u.id = b.user_id
+  join leave_types t on t.id = b.leave_type_id
+  left join public.policy_rates_at($1::date) p
+    on p.user_id = b.user_id and p.leave_type_id = b.leave_type_id`;
+// TASK-038: never CTO (D-6).
+const QUEUE_WHERE = `t.tracks_balance and t.accrues and b.balance < 0 and $1::date is not null
+  and not exists (select 1 from balance_resolutions r
+                   where r.user_id = b.user_id and r.leave_type_id = b.leave_type_id
+                     and r.status in ('proposed', 'declined'))`;
+const queueRowOf = (r: QueueRow) => ({
+  userId: r.user_id,
+  userName: r.user_name,
+  leaveTypeId: r.leave_type_id,
+  leaveType: r.type_name,
+  balance: toNumber(r.balance),
+  deficit: -toNumber(r.balance),
+  accrualPerMonth: toNumber(r.accrual),
+});
+
+type WorkRow = WorkRequestRow & {
+  employee_name: string;
+  decided_by_name: string | null;
+  payroll_id: string | null;
+  payroll_status: PayrollRecord["status"] | null;
+  payroll_processed_at: unknown;
+  payroll_processed_by_name: string | null;
+  payroll_reference: string | null;
+  cover_type: string | null;
+  cover_start: string | null;
+  cover_end: string | null;
+  cover_status: "pending" | "approved" | null;
+  has_exception: boolean;
+};
+const WORK_COLUMNS = `${WORK_REQUEST_COLUMNS}, u.name employee_name, d.name decided_by_name,
+              p.id payroll_id, p.status payroll_status, p.processed_at payroll_processed_at,
+              pb.name payroll_processed_by_name, p.payroll_reference,
+              cl.type_name cover_type, cl.start_date cover_start, cl.end_date cover_end,
+              cl.status cover_status,
+              exists (select 1 from work_conflict_exceptions e
+                       where e.user_id = w.user_id and e.work_date = w.work_date
+                         and e.disposition = 'keep_both') has_exception`;
+const WORK_FROM = `work_requests w
+         join users u on u.id = w.user_id
+         left join users d on d.id = w.decided_by
+         left join payroll_compensation_records p on p.work_request_id = w.id
+         left join users pb on pb.id = p.processed_by
+         -- TASK-060: live leave whose calendar range covers the date (the approver's warning)
+         left join lateral (
+           select t.name type_name, lr.start_date::text start_date, lr.end_date::text end_date,
+                  lr.status::text status
+             from leave_requests lr
+             join leave_types t on t.id = lr.leave_type_id
+            where lr.user_id = w.user_id and lr.status in ('pending', 'approved')
+              and not lr.is_deleted and w.work_date between lr.start_date and lr.end_date
+            order by lr.start_date limit 1
+         ) cl on true`;
+const workViewOf = (r: WorkRow): WorkRequestView => ({
+  ...toWorkRequest(r),
+  employeeName: r.employee_name,
+  decidedByName: r.decided_by_name,
+  coveringLeave: r.cover_type
+    ? {
+        leaveType: r.cover_type,
+        startDate: r.cover_start!,
+        endDate: r.cover_end!,
+        status: r.cover_status!,
+      }
+    : null,
+  hasException: r.has_exception,
+  payroll: r.payroll_id
+    ? {
+        id: r.payroll_id,
+        status: r.payroll_status!,
+        processedAt: r.payroll_processed_at == null ? null : toIso(r.payroll_processed_at),
+        processedByName: r.payroll_processed_by_name,
+        payrollReference: r.payroll_reference,
+      }
+    : null,
+});
+
+type PayrollViewRow = PayrollRow & { employee_name: string; processed_by_name: string | null };
+const PAYROLL_VIEW_COLUMNS = `${PAYROLL_COLUMNS}, u.name employee_name, pb.name processed_by_name`;
+const PAYROLL_FROM = `payroll_compensation_records p
+  join users u on u.id = p.user_id
+  left join users pb on pb.id = p.processed_by`;
+const payrollViewOf = (r: PayrollViewRow) => ({
+  ...toPayrollRecord(r),
+  employeeName: r.employee_name,
+  processedByName: r.processed_by_name,
+});
+
+type NotificationRow = {
+  id: string;
+  recipient_id: string;
+  type: Notification["type"];
+  payload: Notification["payload"];
+  read_at: unknown;
+  created_at: unknown;
+};
+const NOTIFICATION_COLUMNS = `id, recipient_id, type, payload, read_at, created_at`;
+const notificationOf = (r: NotificationRow) =>
+  ({
+    id: r.id,
+    recipientId: r.recipient_id,
+    type: r.type,
+    payload: r.payload,
+    readAt: r.read_at == null ? null : toIso(r.read_at),
+    createdAt: toIso(r.created_at),
+  }) as Notification;
 
 /**
  * LeaveRepository over Postgres (ADR-LeaveTrack-E003). Every method reads
@@ -255,114 +464,35 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
 
   /** TASK-038 Phase B — work requests matching `where` (parameterised), newest first. */
   async function listWorkRequests(where: string, params: unknown[]): Promise<WorkRequestView[]> {
-    const rows = await sql.query<
-      WorkRequestRow & {
-        employee_name: string;
-        decided_by_name: string | null;
-        payroll_id: string | null;
-        payroll_status: PayrollRecord["status"] | null;
-        payroll_processed_at: unknown;
-        payroll_processed_by_name: string | null;
-        payroll_reference: string | null;
-        cover_type: string | null;
-        cover_start: string | null;
-        cover_end: string | null;
-        cover_status: "pending" | "approved" | null;
-        has_exception: boolean;
-      }
-    >(
-      `select ${WORK_REQUEST_COLUMNS}, u.name employee_name, d.name decided_by_name,
-              p.id payroll_id, p.status payroll_status, p.processed_at payroll_processed_at,
-              pb.name payroll_processed_by_name, p.payroll_reference,
-              cl.type_name cover_type, cl.start_date cover_start, cl.end_date cover_end,
-              cl.status cover_status,
-              exists (select 1 from work_conflict_exceptions e
-                       where e.user_id = w.user_id and e.work_date = w.work_date
-                         and e.disposition = 'keep_both') has_exception
-         from work_requests w
-         join users u on u.id = w.user_id
-         left join users d on d.id = w.decided_by
-         left join payroll_compensation_records p on p.work_request_id = w.id
-         left join users pb on pb.id = p.processed_by
-         -- TASK-060: live leave whose calendar range covers the date (the approver's warning)
-         left join lateral (
-           select t.name type_name, lr.start_date::text start_date, lr.end_date::text end_date,
-                  lr.status::text status
-             from leave_requests lr
-             join leave_types t on t.id = lr.leave_type_id
-            where lr.user_id = w.user_id and lr.status in ('pending', 'approved')
-              and not lr.is_deleted and w.work_date between lr.start_date and lr.end_date
-            order by lr.start_date limit 1
-         ) cl on true
+    const rows = await sql.query<WorkRow>(
+      `select ${WORK_COLUMNS} from ${WORK_FROM}
         where ${where}
         order by w.created_at desc, w.id`,
       params,
     );
-    return rows.map((r) => ({
-      ...toWorkRequest(r),
-      employeeName: r.employee_name,
-      decidedByName: r.decided_by_name,
-      coveringLeave: r.cover_type
-        ? {
-            leaveType: r.cover_type,
-            startDate: r.cover_start!,
-            endDate: r.cover_end!,
-            status: r.cover_status!,
-          }
-        : null,
-      hasException: r.has_exception,
-      payroll: r.payroll_id
-        ? {
-            id: r.payroll_id,
-            status: r.payroll_status!,
-            processedAt: r.payroll_processed_at == null ? null : toIso(r.payroll_processed_at),
-            processedByName: r.payroll_processed_by_name,
-            payrollReference: r.payroll_reference,
-          }
-        : null,
-    }));
+    return rows.map(workViewOf);
   }
 
-  /** TASK-072: one numbered page. The total and newer counts use the rows' own FROM / WHERE. */
-  async function numbered<R extends SqlRow, S extends string>(
-    request: TableRequest<S>,
-    list: {
-      select: string;
-      from: string;
-      where: string;
-      params: (string | null)[];
-      ts: string;
-      id: string;
-      sorts: Record<S, string>;
-    },
-  ): Promise<TablePage<R>> {
-    const { select, from, where, params, ts, id } = list;
-    let anchor = request.anchor;
-    if (!anchor) {
-      const [now] = await sql.query<{ anchor: string }>(`select ${cursorTs("now()")} anchor`);
-      anchor = now!.anchor;
-    }
-    const n = params.length + 1;
-    const at = `$${n}::text::timestamptz`;
-    const [counts] = await sql.query<{ total: number; newer: number }>(
-      `select count(*) filter (where ${ts} <= ${at})::int total,
-              count(*) filter (where ${ts} > ${at})::int newer
-         from ${from}
-        where ${where}`,
-      [...params, anchor],
-    );
-    const { total, newer } = counts!;
-    const { page, pages, offset } = pageBounds(request, total);
-    const order = `${list.sorts[request.sort]} ${request.dir === "asc" ? "asc" : "desc"}`;
-    const items = await sql.query<R>(
-      `select ${select}
-         from ${from}
-        where ${where} and ${ts} <= ${at}
-        order by ${order}, ${id}
-        limit $${n + 1} offset $${n + 2}`,
-      [...params, anchor, request.size, offset],
-    );
-    return { items, total, newer, page, pages, anchor };
+  async function workRequestsTable(
+    where: string,
+    params: string[],
+    request: TableRequest<SortOf<"work">>,
+  ): Promise<TablePage<WorkRequestView>> {
+    const page = await numbered<WorkRow, SortOf<"work">>(sql, request, {
+      select: WORK_COLUMNS,
+      from: WORK_FROM,
+      where,
+      params,
+      ts: "w.created_at",
+      id: "w.id",
+      sorts: {
+        requested: "w.created_at",
+        employee: "lower(u.name)",
+        worked: "w.work_date",
+        status: "w.status::text",
+      },
+    });
+    return { ...page, items: page.items.map(workViewOf) };
   }
 
   /** "Available" counts ALL of each shown person's pending requests, not just this page's. */
@@ -638,73 +768,43 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
 
     // TASK-039: one row per (user, type) with a live version; current rate via policy_rates_at.
     async listPolicies(now = new Date()) {
-      const rows = await sql.query<{
-        user_id: string;
-        user_name: string;
-        role: Role;
-        leave_type_id: string;
-        type_name: LeaveTypeName;
-        current_rate: unknown;
-        next_id: string | null;
-        next_rate: unknown;
-        next_from: string | null;
-        recoveries: { period: string; amount: number }[];
-      }>(
+      const rows = await sql.query<PolicyRow>(
         `with pairs as (
            select distinct v.user_id, v.leave_type_id
              from leave_policy_versions v where v.withdrawn_at is null
          )
-         select u.id user_id, u.name user_name, u.role::text, t.id leave_type_id,
-                t.name type_name, cur.accrual_per_month current_rate,
-                nxt.id next_id, nxt.accrual_per_month next_rate, nxt.effective_from::text next_from,
-                coalesce((
-                  select jsonb_agg(jsonb_build_object('period', rc.period::text, 'amount', rc.amount)
-                                   order by rc.period, rc.resolution_id)
-                    from balance_recoveries rc
-                    join balance_resolutions r on r.id = rc.resolution_id
-                   where r.user_id = pairs.user_id and r.leave_type_id = pairs.leave_type_id
-                     and r.status in ('accepted', 'finalized') and rc.applied_at is null
-                ), '[]'::jsonb) recoveries
-           from pairs
-           join users u on u.id = pairs.user_id
-           join leave_types t on t.id = pairs.leave_type_id
-           left join public.policy_rates_at($1::date) cur
-             on cur.user_id = pairs.user_id and cur.leave_type_id = pairs.leave_type_id
-           left join lateral (
-             select v.id, v.accrual_per_month, v.effective_from
-               from leave_policy_versions v
-              where v.user_id = pairs.user_id and v.leave_type_id = pairs.leave_type_id
-                and v.withdrawn_at is null and v.effective_from > $1::date
-              order by v.effective_from limit 1
-           ) nxt on true`,
+         select ${POLICY_COLUMNS}
+           from pairs ${POLICY_JOINS}`,
         [currentPeriod(now)],
       );
       // Sorted in TS with the same comparator as the mock (locale-aware, parity-tested).
       return rows
-        .map((r) => ({
-          id: `${r.user_id}:${r.leave_type_id}`,
-          userId: r.user_id,
-          userName: r.user_name,
-          role: r.role,
-          leaveTypeId: r.leave_type_id,
-          leaveType: r.type_name,
-          accrualPerMonth: r.current_rate === null ? null : toNumber(r.current_rate),
-          scheduled:
-            r.next_id === null
-              ? null
-              : {
-                  versionId: r.next_id,
-                  accrualPerMonth: toNumber(r.next_rate),
-                  effectiveFrom: r.next_from!,
-                },
-          upcomingRecoveries: r.recoveries.map((x) => ({
-            period: x.period,
-            amount: toNumber(x.amount),
-          })),
-        }))
+        .map(policyViewOf)
         .sort(
           (a, b) => a.userName.localeCompare(b.userName) || a.leaveType.localeCompare(b.leaveType),
         );
+    },
+
+    // TASK-073 (HR only, like listPolicies): the anchor is the pair's first live version.
+    async listPoliciesTable(request, now = new Date()) {
+      const page = await numbered<PolicyRow, SortOf<"policies">>(sql, request, {
+        select: POLICY_COLUMNS,
+        from: `(select v.user_id, v.leave_type_id, min(v.created_at) created_at
+                  from leave_policy_versions v where v.withdrawn_at is null
+                 group by v.user_id, v.leave_type_id) pairs ${POLICY_JOINS}`,
+        where: `$1::date is not null`,
+        params: [currentPeriod(now)],
+        ts: "pairs.created_at",
+        id: "pairs.user_id, pairs.leave_type_id",
+        sorts: {
+          employee: "lower(u.name)",
+          role: "u.role::text",
+          type: "t.name",
+          rate: "cur.accrual_per_month",
+        },
+        tie: { employee: "t.name", role: "lower(u.name)", type: "lower(u.name)" },
+      });
+      return { ...page, items: page.items.map(policyViewOf) };
     },
 
     // TASK-039 (HR only): the history of one (user, type), newest effective month first.
@@ -751,6 +851,19 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     async listAllWorkRequests() {
       return listWorkRequests(`true`, []);
     },
+    async listMyWorkRequestsTable(userId, request) {
+      return workRequestsTable(`w.user_id = $1`, [userId], request);
+    },
+    async listTeamWorkRequestsTable(approverId, request) {
+      return workRequestsTable(
+        `public.can_decide($1, w.user_id) and w.status = 'pending'`,
+        [approverId],
+        request,
+      );
+    },
+    async listAllWorkRequestsTable(request) {
+      return workRequestsTable(`true`, [], request);
+    },
     async listWorkRequestEvents(workRequestId) {
       const rows = await sql.query<{
         id: string;
@@ -781,55 +894,58 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       }));
     },
     async listPayrollRecords() {
-      const rows = await sql.query<
-        PayrollRow & { employee_name: string; processed_by_name: string | null }
-      >(
-        `select ${PAYROLL_COLUMNS}, u.name employee_name, pb.name processed_by_name
-           from payroll_compensation_records p
-           join users u on u.id = p.user_id
-           left join users pb on pb.id = p.processed_by
+      const rows = await sql.query<PayrollViewRow>(
+        `select ${PAYROLL_VIEW_COLUMNS} from ${PAYROLL_FROM}
           order by p.created_at desc, p.id`,
       );
-      return rows.map((r) => ({
-        ...toPayrollRecord(r),
-        employeeName: r.employee_name,
-        processedByName: r.processed_by_name,
-      }));
+      return rows.map(payrollViewOf);
+    },
+
+    async listPayrollRecordsTable(request) {
+      const page = await numbered<PayrollViewRow, SortOf<"payroll">>(sql, request, {
+        select: PAYROLL_VIEW_COLUMNS,
+        from: PAYROLL_FROM,
+        where: "true",
+        params: [],
+        ts: "p.created_at",
+        id: "p.id",
+        sorts: {
+          created: "p.created_at",
+          employee: "lower(u.name)",
+          worked: "p.work_date",
+          status: "p.status::text",
+        },
+      });
+      return { ...page, items: page.items.map(payrollViewOf) };
     },
 
     // TASK-038: the holiday calendar with who added / removed each entry.
     async listHolidays() {
-      const rows = await sql.query<{
-        id: string;
-        holiday_date: string;
-        name: string;
-        kind: HolidayKind;
-        created_by: string | null;
-        created_at: unknown;
-        removed_at: unknown;
-        removed_by: string | null;
-        created_by_name: string | null;
-        removed_by_name: string | null;
-      }>(
-        `select h.id, h.holiday_date::text, h.name, h.kind, h.created_by, h.created_at,
-                h.removed_at, h.removed_by, c.name created_by_name, r.name removed_by_name
-           from holidays h
-           left join users c on c.id = h.created_by
-           left join users r on r.id = h.removed_by
+      const rows = await sql.query<HolidayRow>(
+        `select ${HOLIDAY_COLUMNS} from ${HOLIDAY_FROM}
           order by h.holiday_date, h.created_at, h.id`,
       );
-      return rows.map((h) => ({
-        id: h.id,
-        date: h.holiday_date,
-        name: h.name,
-        kind: h.kind,
-        createdBy: h.created_by,
-        createdAt: toIso(h.created_at),
-        removedAt: h.removed_at === null ? null : toIso(h.removed_at),
-        removedBy: h.removed_by,
-        createdByName: h.created_by_name,
-        removedByName: h.removed_by_name,
-      }));
+      return rows.map(holidayViewOf);
+    },
+
+    // TASK-073: removed holidays stay listed, as above.
+    async listHolidaysTable(request) {
+      const page = await numbered<HolidayRow, SortOf<"holidays">>(sql, request, {
+        select: HOLIDAY_COLUMNS,
+        from: HOLIDAY_FROM,
+        where: "true",
+        params: [],
+        ts: "h.created_at",
+        id: "h.id",
+        sorts: {
+          date: "h.holiday_date",
+          name: "lower(h.name)",
+          kind: "h.kind::text",
+          added: "h.created_at",
+        },
+        tie: { date: "h.created_at", kind: "h.holiday_date" },
+      });
+      return { ...page, items: page.items.map(holidayViewOf) };
     },
 
     async getPolicyCalendar(now = new Date()) {
@@ -843,37 +959,51 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
 
     // TASK-032 (AC1): the queue is filtered in SQL — tracked types, balance < 0, no open resolution.
     async listResolutionQueue() {
-      const rows = await sql.query<{
-        user_id: string;
-        user_name: string;
-        leave_type_id: string;
-        type_name: LeaveTypeName;
-        balance: unknown;
-        accrual: unknown;
-      }>(
-        `select u.id user_id, u.name user_name, t.id leave_type_id, t.name type_name, b.balance,
-                coalesce(p.accrual_per_month, 0) accrual
-           from leave_balances b
-           join users u on u.id = b.user_id
-           join leave_types t on t.id = b.leave_type_id
-           left join public.policy_rates_at($1::date) p
-             on p.user_id = b.user_id and p.leave_type_id = b.leave_type_id
-          where t.tracks_balance and t.accrues and b.balance < 0 -- TASK-038: never CTO (D-6)
-            and not exists (select 1 from balance_resolutions r
-                             where r.user_id = b.user_id and r.leave_type_id = b.leave_type_id
-                               and r.status in ('proposed', 'declined'))
+      const rows = await sql.query<QueueRow>(
+        `select ${QUEUE_COLUMNS} from ${QUEUE_FROM}
+          where ${QUEUE_WHERE}
           order by b.balance, u.name`,
         [currentPeriod(new Date())],
       );
-      return rows.map((r) => ({
-        userId: r.user_id,
-        userName: r.user_name,
-        leaveTypeId: r.leave_type_id,
-        leaveType: r.type_name,
-        balance: toNumber(r.balance),
-        deficit: -toNumber(r.balance),
-        accrualPerMonth: toNumber(r.accrual),
-      }));
+      return rows.map(queueRowOf);
+    },
+
+    async listResolutionQueueTable(request) {
+      const page = await numbered<QueueRow, SortOf<"resolutionQueue">>(sql, request, {
+        select: QUEUE_COLUMNS,
+        from: QUEUE_FROM,
+        where: QUEUE_WHERE,
+        params: [currentPeriod(new Date())],
+        ts: "'epoch'::timestamptz", // computed from current balances: nothing is "newer"
+        id: "b.user_id, b.leave_type_id",
+        sorts: {
+          deficit: "-b.balance",
+          employee: "lower(u.name)",
+          type: "t.name",
+          accrual: "coalesce(p.accrual_per_month, 0)",
+        },
+        tie: { deficit: "lower(u.name)", type: "lower(u.name)", accrual: "lower(u.name)" },
+      });
+      return { ...page, items: page.items.map(queueRowOf) };
+    },
+
+    async listResolutionsTable(group, request) {
+      const page = await numbered<ResolutionViewRow, SortOf<"resolutions">>(sql, request, {
+        select: RESOLUTION_VIEW_COLUMNS,
+        from: RESOLUTION_VIEW_FROM,
+        where: `r.status = any(string_to_array($1::text, ','))`,
+        params: [RESOLUTION_GROUP_STATUSES[group].join(",")],
+        ts: "r.proposed_at",
+        id: "r.id",
+        sorts: {
+          proposed: "r.proposed_at",
+          employee: "lower(u.name)",
+          type: "t.name",
+          status: "r.status::text",
+          respond: "r.respond_by",
+        },
+      });
+      return { ...page, items: page.items.map(toResolutionView) };
     },
 
     async listResolutions(group) {
@@ -961,7 +1091,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     // ── TASK-072: numbered pages. Each list's FROM / WHERE is written once and shared by its
     // rows, total and newer-records statements. ORDER BY comes only from the maps below. ──
     async listMyRequestsTable(userId, filter, request) {
-      const page = await numbered<RequestRow, SortOf<"mine">>(request, {
+      const page = await numbered<RequestRow, SortOf<"mine">>(sql, request, {
         select: `r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
                  r.status::text, r.created_at, r.decided_at, d.name decided_by_name,
                  case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting`,
@@ -994,7 +1124,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     },
 
     async listTeamRequestsTable(approverId, filter, request) {
-      const page = await numbered<TeamRow, SortOf<"queue">>(request, {
+      const page = await numbered<TeamRow, SortOf<"queue">>(sql, request, {
         select: `r.id, r.user_id, r.leave_type_id, t.name type_name, t.tracks_balance,
                  r.start_date::text, r.end_date::text, r.days, r.reason, r.status::text,
                  r.created_at, r.decided_at, d.name decided_by_name,
@@ -1030,7 +1160,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     },
 
     async listAuditTable(filter, request) {
-      const page = await numbered<AuditRow, SortOf<"audit">>(request, {
+      const page = await numbered<AuditRow, SortOf<"audit">>(sql, request, {
         select: `a.id, r.id request_id, e.name employee_name, t.name type_name,
                  r.start_date::text, r.end_date::text, r.days, a.action::text, act.name actor_name,
                  a.occurred_at, r.decided_at is not null request_decided`,
@@ -1066,7 +1196,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     },
 
     async listResolutionEventsTable(filter, request) {
-      const page = await numbered<ResolutionEventRow, SortOf<"res">>(request, {
+      const page = await numbered<ResolutionEventRow, SortOf<"res">>(sql, request, {
         select: `e.id, e.resolution_id, u.name employee_name, t.name type_name, e.action,
                  act.name actor_name, e.balance_before, e.balance_after, e.details, e.reason,
                  e.occurred_at`,
@@ -1268,32 +1398,28 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
 
     // TASK-030: every statement is scoped to the recipient in SQL (AC3).
     async listNotifications(recipientId, opts) {
-      const rows = await sql.query<{
-        id: string;
-        recipient_id: string;
-        type: Notification["type"];
-        payload: Notification["payload"];
-        read_at: unknown;
-        created_at: unknown;
-      }>(
-        `select id, recipient_id, type, payload, read_at, created_at
+      const rows = await sql.query<NotificationRow>(
+        `select ${NOTIFICATION_COLUMNS}
            from notifications
           where recipient_id = $1
           order by created_at desc, id desc
           limit $2`,
         [recipientId, Math.min(Math.max(opts?.limit ?? 50, 1), 200)],
       );
-      return rows.map(
-        (r) =>
-          ({
-            id: r.id,
-            recipientId: r.recipient_id,
-            type: r.type,
-            payload: r.payload,
-            readAt: r.read_at == null ? null : toIso(r.read_at),
-            createdAt: toIso(r.created_at),
-          }) as Notification,
-      );
+      return rows.map(notificationOf);
+    },
+
+    async listNotificationsTable(recipientId, request) {
+      const page = await numbered<NotificationRow, SortOf<"notifications">>(sql, request, {
+        select: NOTIFICATION_COLUMNS,
+        from: "notifications",
+        where: "recipient_id = $1",
+        params: [recipientId],
+        ts: "created_at",
+        id: "id desc",
+        sorts: { created: "created_at" },
+      });
+      return { ...page, items: page.items.map(notificationOf) };
     },
 
     async countUnreadNotifications(recipientId) {

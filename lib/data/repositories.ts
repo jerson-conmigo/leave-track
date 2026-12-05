@@ -174,6 +174,42 @@ export interface LeaveRepository {
     filter: ResolutionEventFilter,
     request: TableRequest<SortOf<"res">>,
   ): Promise<TablePage<ResolutionEventView>>;
+  /** TASK-073 (HR only, like listHolidays' and listPolicies' screens). */
+  listHolidaysTable(request: TableRequest<SortOf<"holidays">>): Promise<TablePage<HolidayView>>;
+  listPoliciesTable(
+    request: TableRequest<SortOf<"policies">>,
+    now?: Date,
+  ): Promise<TablePage<PolicyView>>;
+  /** TASK-073 (HR only). The queue is the current state: it has no "newer records". */
+  listResolutionQueueTable(
+    request: TableRequest<SortOf<"resolutionQueue">>,
+  ): Promise<TablePage<ResolutionQueueRow>>;
+  listResolutionsTable(
+    group: ResolutionGroup,
+    request: TableRequest<SortOf<"resolutions">>,
+  ): Promise<TablePage<ResolutionView>>;
+  /** TASK-073: own rows only. */
+  listMyWorkRequestsTable(
+    userId: string,
+    request: TableRequest<SortOf<"work">>,
+  ): Promise<TablePage<WorkRequestView>>;
+  /** TASK-073 (HR only, like the unpaged lists). */
+  listAllWorkRequestsTable(
+    request: TableRequest<SortOf<"work">>,
+  ): Promise<TablePage<WorkRequestView>>;
+  /** TASK-073: the PENDING work requests this person may decide (`public.can_decide`). */
+  listTeamWorkRequestsTable(
+    approverId: string,
+    request: TableRequest<SortOf<"work">>,
+  ): Promise<TablePage<WorkRequestView>>;
+  listPayrollRecordsTable(
+    request: TableRequest<SortOf<"payroll">>,
+  ): Promise<TablePage<PayrollRecordView>>;
+  /** TASK-073: the recipient's own notifications only, newest first. */
+  listNotificationsTable(
+    recipientId: string,
+    request: TableRequest<SortOf<"notifications">>,
+  ): Promise<TablePage<Notification>>;
   /** TASK-036 (HR only, AC2): resolution events for /audit, newest first, capped. */
   listResolutionEvents(filter: AuditFilter): Promise<ResolutionEventView[]>;
 }

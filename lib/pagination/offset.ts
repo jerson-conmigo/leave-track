@@ -10,11 +10,45 @@ export const TABLE_SORTS = {
   queue: ["created", "employee", "type", "start"],
   audit: ["when", "action", "employee", "type", "by"],
   res: ["when", "action", "employee", "by"],
+  // TASK-073
+  users: ["status", "name", "role", "manager"],
+  userEvents: ["when", "person", "by"],
+  settingChanges: ["when", "setting", "by"],
+  identityEvents: ["when", "person", "action", "by"],
+  resolutionQueue: ["deficit", "employee", "type", "accrual"],
+  resolutions: ["proposed", "employee", "type", "status", "respond"],
+  payroll: ["created", "employee", "worked", "status"],
+  work: ["requested", "employee", "worked", "status"],
+  notifications: ["created"],
+  holidays: ["date", "name", "kind", "added"],
+  policies: ["employee", "role", "type", "rate"],
 } as const;
 
 export type TableList = keyof typeof TABLE_SORTS;
 export type SortOf<L extends TableList> = (typeof TABLE_SORTS)[L][number];
 export type SortDir = "asc" | "desc";
+
+/** "" = the page's first list; the others keep their own view in the same address. */
+export type TablePrefix = "" | "r" | "u" | "h" | "w";
+
+/** The direction of each list's default (first) sort. */
+export const DEFAULT_DIR: Record<TableList, SortDir> = {
+  mine: "desc",
+  queue: "desc",
+  audit: "desc",
+  res: "desc",
+  users: "asc",
+  userEvents: "desc",
+  settingChanges: "desc",
+  identityEvents: "desc",
+  resolutionQueue: "desc",
+  resolutions: "desc",
+  payroll: "desc",
+  work: "desc",
+  notifications: "desc",
+  holidays: "asc",
+  policies: "asc",
+};
 
 export type TableRequest<S extends string = string> = {
   page: number;
@@ -52,11 +86,11 @@ const isAnchor = (v: string) =>
 
 type Raw = Record<string, string | string[] | undefined>;
 
-/** `page`, `per`, `sort`, `dir`, `anchor` — or the same with `prefix` (/audit's second list). */
+/** `page`, `per`, `sort`, `dir`, `anchor` — or the same with `prefix` (another list). */
 export function parseTableParams<L extends TableList>(
   raw: Raw,
   list: L,
-  prefix: "" | "r" = "",
+  prefix: TablePrefix = "",
 ): ParsedTable<SortOf<L>> {
   const pick = (key: string) => {
     const v = raw[`${prefix}${key}`];
@@ -71,7 +105,7 @@ export function parseTableParams<L extends TableList>(
     page: page ?? 1,
     size: screenPageSize(pick("per")),
     sort: sorts.find((s) => s === pick("sort")) ?? sorts[0]!,
-    dir: pick("dir") === "asc" ? "asc" : "desc",
+    dir: pick("dir") === "asc" ? "asc" : pick("dir") === "desc" ? "desc" : DEFAULT_DIR[list],
     anchor,
     badPage: rawPage !== undefined && page === null,
     badAnchor: rawAnchor !== undefined && anchor === null,
@@ -83,12 +117,12 @@ export function tableParams(
   request: TableRequest,
   list: TableList,
   anchor: string | undefined,
-  prefix: "" | "r" = "",
+  prefix: TablePrefix = "",
 ): Record<string, string | undefined> {
   return {
     [`${prefix}per`]: request.size === DEFAULT_SCREEN_PAGE_SIZE ? undefined : String(request.size),
     [`${prefix}sort`]: request.sort === TABLE_SORTS[list][0] ? undefined : request.sort,
-    [`${prefix}dir`]: request.dir === "desc" ? undefined : request.dir,
+    [`${prefix}dir`]: request.dir === DEFAULT_DIR[list] ? undefined : request.dir,
     [`${prefix}anchor`]: anchor,
   };
 }

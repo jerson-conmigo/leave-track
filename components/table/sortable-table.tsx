@@ -79,7 +79,8 @@ export function SortableTable<T extends { id: string }>({
               return (
                 <TableHead
                   key={header.id}
-                  className={column.className}
+                  // A column's class is for its cells; headers keep one look and line up.
+                  className={cn(column.className, "align-middle text-sm text-foreground")}
                   aria-sort={active ? (nav?.dir === "asc" ? "ascending" : "descending") : undefined}
                 >
                   {nav && sortable ? (

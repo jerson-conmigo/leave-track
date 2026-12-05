@@ -10,6 +10,8 @@ import {
 } from "@/app/(app)/work-requests/actions";
 import { EmptyState } from "@/components/leave/empty-state";
 import { StatusBadge } from "@/components/leave/status-badge";
+import { SortableTable, type Column } from "@/components/table/sortable-table";
+import type { TableNav } from "@/components/table/table-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,7 +91,16 @@ const EVENT_LABEL: Record<WorkRequestEventView["action"], string> = {
  * approver's queue ("approve": approve / reject with a reason), or HR's oversight ("hr",
  * read-only). Every row has its history. Cards below md, a table from md up.
  */
-export function WorkRequestList({ requests, mode }: { requests: WorkRequestView[]; mode: Mode }) {
+export function WorkRequestList({
+  requests,
+  mode,
+  nav,
+}: {
+  requests: WorkRequestView[];
+  mode: Mode;
+  /** Paged lists (My work requests, Payroll); the approval queue has none. */
+  nav?: TableNav;
+}) {
   const [history, setHistory] = useState<WorkRequestView | null>(null);
   const [deciding, setDeciding] = useState<{
     w: WorkRequestView;
@@ -179,6 +190,82 @@ export function WorkRequestList({ requests, mode }: { requests: WorkRequestView[
     </div>
   );
 
+  const columns: Column<WorkRequestView>[] = [
+    ...(mode !== "mine"
+      ? [
+          {
+            id: "employee",
+            header: "Employee",
+            className: "font-medium align-top",
+            cell: (w: WorkRequestView) => w.employeeName,
+          },
+        ]
+      : []),
+    {
+      id: "worked",
+      header: "Worked",
+      className: "align-top whitespace-normal",
+      cell: (w) => (
+        <>
+          {formatDate(w.workDate)}
+          <p className="text-xs text-muted-foreground">{hoursText(w.hours)}</p>
+          {mode !== "mine" && w.coveringLeave ? (
+            <div className="mt-2 max-w-xs">
+              <LeaveCoverWarning w={w} />
+            </div>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      id: "day",
+      header: "Day type",
+      className: "align-top",
+      cell: (w) => (
+        <>
+          {WORK_CLASSIFICATION_LABEL[w.classification]}
+          {w.holidayName ? <p className="text-xs text-muted-foreground">{w.holidayName}</p> : null}
+        </>
+      ),
+    },
+    {
+      id: "compensation",
+      header: "Compensation",
+      className: "align-top whitespace-normal",
+      cell: (w) => (
+        <>
+          {WORK_COMPENSATION_LABEL[w.compensation]}
+          {outcomeText(w) ? (
+            <p className="text-xs text-muted-foreground">{outcomeText(w)}</p>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      className: "align-top",
+      cell: (w) => <StatusBadge status={w.status} withdrawn />,
+    },
+    // Only where the list can be sorted.
+    ...(nav
+      ? [
+          {
+            id: "requested",
+            header: "Requested",
+            className: "align-top text-sm text-muted-foreground",
+            cell: (w: WorkRequestView) => formatDateTime(w.createdAt),
+          },
+        ]
+      : []),
+    {
+      id: "actions",
+      header: <span className="sr-only">Actions</span>,
+      className: "align-top whitespace-normal",
+      cell: actions,
+    },
+  ];
+
   return (
     <>
       <ul aria-label="Work requests" className="flex flex-col gap-3 md:hidden">
@@ -212,52 +299,7 @@ export function WorkRequestList({ requests, mode }: { requests: WorkRequestView[
       </ul>
 
       <div className="hidden rounded-lg border bg-card shadow-xs md:block">
-        <table aria-label="Work requests" className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-muted-foreground">
-              {mode !== "mine" ? <th className="p-3 font-medium">Employee</th> : null}
-              <th className="p-3 font-medium">Worked</th>
-              <th className="p-3 font-medium">Day type</th>
-              <th className="p-3 font-medium">Compensation</th>
-              <th className="p-3 font-medium">Status</th>
-              <th className="p-3">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {requests.map((w) => (
-              <tr key={w.id} className="border-b align-top last:border-0">
-                {mode !== "mine" ? <td className="p-3 font-medium">{w.employeeName}</td> : null}
-                <td className="p-3">
-                  {formatDate(w.workDate)}
-                  <p className="text-xs text-muted-foreground">{hoursText(w.hours)}</p>
-                  {mode !== "mine" && w.coveringLeave ? (
-                    <div className="mt-2 max-w-xs">
-                      <LeaveCoverWarning w={w} />
-                    </div>
-                  ) : null}
-                </td>
-                <td className="p-3">
-                  {WORK_CLASSIFICATION_LABEL[w.classification]}
-                  {w.holidayName ? (
-                    <p className="text-xs text-muted-foreground">{w.holidayName}</p>
-                  ) : null}
-                </td>
-                <td className="p-3">
-                  {WORK_COMPENSATION_LABEL[w.compensation]}
-                  {outcomeText(w) ? (
-                    <p className="text-xs text-muted-foreground">{outcomeText(w)}</p>
-                  ) : null}
-                </td>
-                <td className="p-3">
-                  <StatusBadge status={w.status} withdrawn />
-                </td>
-                <td className="p-3">{actions(w)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <SortableTable label="Work requests" columns={columns} rows={requests} nav={nav} />
       </div>
 
       {history ? (

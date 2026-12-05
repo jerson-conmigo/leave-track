@@ -8,14 +8,8 @@ import { EmptyState } from "@/components/leave/empty-state";
 import { LeaveTypeBadge } from "@/components/leave/leave-type-badge";
 import { ProposeDialog } from "@/components/resolutions/propose-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { SortableTable, type Column } from "@/components/table/sortable-table";
+import type { TableNav } from "@/components/table/table-nav";
 import { formatDays } from "@/lib/format";
 import type { ResolutionQueueRow } from "@/lib/resolutions/types";
 
@@ -23,9 +17,11 @@ import type { ResolutionQueueRow } from "@/lib/resolutions/types";
 export function ResolutionQueue({
   rows,
   currentUserId,
+  nav,
 }: {
   rows: ResolutionQueueRow[];
   currentUserId: string;
+  nav: TableNav;
 }) {
   const [selected, setSelected] = useState<ResolutionQueueRow | null>(null);
   const [open, setOpen] = useState(false);
@@ -61,6 +57,30 @@ export function ResolutionQueue({
       </Button>
     );
 
+  type Row = ResolutionQueueRow & { id: string };
+  const columns: Column<Row>[] = [
+    { id: "employee", header: "Employee", className: "font-medium", cell: (r) => r.userName },
+    { id: "type", header: "Leave type", cell: (r) => <LeaveTypeBadge type={r.leaveType} /> },
+    {
+      id: "deficit",
+      header: "Deficit",
+      className: "text-right tabular-nums",
+      cell: (r) => formatDays(r.deficit),
+    },
+    {
+      id: "accrual",
+      header: "Accrual / month",
+      className: "text-right tabular-nums",
+      cell: (r) => formatDays(r.accrualPerMonth),
+    },
+    {
+      id: "action",
+      header: <span className="sr-only">Action</span>,
+      className: "text-right",
+      cell: action,
+    },
+  ];
+
   return (
     <>
       <ul aria-label="Balances needing a proposal" className="flex flex-col gap-3 md:hidden">
@@ -85,34 +105,12 @@ export function ResolutionQueue({
       </ul>
 
       <div className="hidden rounded-lg border bg-card shadow-xs md:block">
-        <Table aria-label="Balances needing a proposal">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Employee</TableHead>
-              <TableHead>Leave type</TableHead>
-              <TableHead className="text-right">Deficit</TableHead>
-              <TableHead className="text-right">Accrual / month</TableHead>
-              <TableHead className="text-right">
-                <span className="sr-only">Action</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={`${r.userId}:${r.leaveTypeId}`}>
-                <TableCell className="font-medium">{r.userName}</TableCell>
-                <TableCell>
-                  <LeaveTypeBadge type={r.leaveType} />
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{formatDays(r.deficit)}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatDays(r.accrualPerMonth)}
-                </TableCell>
-                <TableCell className="text-right">{action(r)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <SortableTable
+          label="Balances needing a proposal"
+          columns={columns}
+          rows={rows.map((r) => ({ ...r, id: `${r.userId}:${r.leaveTypeId}` }))}
+          nav={nav}
+        />
       </div>
 
       <ProposeDialog

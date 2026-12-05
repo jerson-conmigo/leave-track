@@ -24,7 +24,8 @@ document's "Revision v1.1" section and `docs/dev-tasks/epic-2-hardening-and-reso
 **Filtered lists (TASK-050 / TASK-072, ADR-LeaveTrack-E017 and E018):** screens use the `*Table`
 repository methods (numbered, anchored-offset pages with allowlisted server-side sorting); the API
 uses the `*Page` methods with `lib/pagination` cursors (keyset only, never OFFSET). Scope stays in
-SQL; filters are structured (no free-text search); API pagination is opt-in.
+SQL; filters are structured (no free-text search, with ONE exception: HR's name search on /users,
+TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
 
 ## Stack
 

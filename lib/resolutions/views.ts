@@ -13,18 +13,20 @@ import {
  * TASK-033 — ONE mapping from a resolution row to ResolutionView, shared by the repositories
  * (reads) and the stores (what a transition returns), for Postgres and memory alike.
  */
-export const RESOLUTION_VIEW_SQL = `
-  select r.id, r.user_id, u.name user_name, t.name type_name, r.status,
+export const RESOLUTION_VIEW_COLUMNS = `r.id, r.user_id, u.name user_name, t.name type_name, r.status,
          r.deficit_at_proposal deficit, r.unpaid_days_proposed unpaid,
          r.recovery_days_proposed recovery, r.recovery_start_period::text start,
          r.recovery_months months, r.respond_by, p.name proposed_by_name, r.proposed_at,
          r.proposal_number, r.unpaid_days_applied unpaid_applied,
          r.recovery_days_applied recovery_applied, r.response_reason, r.final_reason,
-         (r.status = 'proposed' and r.respond_by <= now()) expired
-    from balance_resolutions r
+         (r.status = 'proposed' and r.respond_by <= now()) expired`;
+export const RESOLUTION_VIEW_FROM = `balance_resolutions r
     join users u on u.id = r.user_id
     join leave_types t on t.id = r.leave_type_id
     join users p on p.id = r.proposed_by`;
+export const RESOLUTION_VIEW_SQL = `
+  select ${RESOLUTION_VIEW_COLUMNS}
+    from ${RESOLUTION_VIEW_FROM}`;
 
 export type ResolutionViewRow = {
   id: string;

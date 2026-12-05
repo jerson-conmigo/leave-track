@@ -1,4 +1,6 @@
+import { numbered } from "@/lib/data/mock/numbered";
 import { atomically, mockDb } from "@/lib/data/mock/store";
+import { toCursorTimestamp } from "@/lib/pagination/cursor";
 import type { SettingsStore } from "@/lib/settings/store";
 import { SETTING_DEFINITIONS, SETTING_KEYS, type SettingKey } from "@/lib/settings/types";
 
@@ -37,6 +39,28 @@ export const memorySettingsStore: SettingsStore = {
         });
       }
     });
+  },
+
+  async listChangesTable(request) {
+    // Stored in the order written, which is what `seq` is in SQL.
+    const rows = (await memorySettingsStore.listChanges(Number.MAX_SAFE_INTEGER))
+      .reverse()
+      .map((c, seq) => ({ c, seq }));
+    const label = (key: string) =>
+      SETTING_DEFINITIONS[key as SettingKey]?.label.toLowerCase() ?? key;
+    const newestFirst = (row: { seq: number }) => -row.seq;
+    const page = numbered(
+      rows,
+      request,
+      ({ c }) => ({ t: toCursorTimestamp(c.changedAt), i: c.id }),
+      {
+        when: (row) => row.seq,
+        setting: ({ c }) => label(c.key),
+        by: ({ c }) => c.changedByName?.toLowerCase() ?? "\uffff",
+      },
+      { setting: newestFirst, by: newestFirst },
+    );
+    return { ...page, items: page.items.map((row) => row.c) };
   },
 
   async listChanges(limit) {

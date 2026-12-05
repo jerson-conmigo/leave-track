@@ -1,3 +1,4 @@
+import type { SortOf, TableRequest } from "@/lib/pagination/offset";
 import { AppError } from "@/lib/api/errors";
 import type { CookieIO } from "@/lib/auth/cookie-io";
 import { type AuthProvider, NO_PROVIDER_SESSION } from "@/lib/auth/provider";
@@ -109,6 +110,16 @@ export async function listIdentityEvents(
 ): Promise<IdentityChangeEventView[]> {
   requireHr(session);
   return store.listEvents(IDENTITY_EVENTS_LIMIT);
+}
+
+/** TASK-073 (HR only): one numbered page of the history. */
+export async function listIdentityEventsTable(
+  session: Actor,
+  request: TableRequest<SortOf<"identityEvents">>,
+  { store }: IdentityChangeDeps,
+) {
+  requireHr(session);
+  return store.listEventsTable(request);
 }
 
 /** A person asks to change their email or their name (a name needs a reason). */

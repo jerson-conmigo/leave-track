@@ -6,7 +6,12 @@ import type { SettingsDeps } from "@/lib/settings/service";
 
 import { readSettings } from "@/lib/settings/service";
 
-export { getHrSettings, readSettings, updateSetting } from "@/lib/settings/service";
+export {
+  getHrSettings,
+  listSettingChanges,
+  readSettings,
+  updateSetting,
+} from "@/lib/settings/service";
 
 /** Postgres whenever DATABASE_URL is set (always, when deployed); memory otherwise. */
 export function getSettingsDeps(): SettingsDeps {

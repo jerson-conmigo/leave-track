@@ -2,6 +2,7 @@ import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import type { User } from "@/lib/data/types";
 import { logger } from "@/lib/logger";
+import type { SortOf, TableRequest } from "@/lib/pagination/offset";
 import type { UserAdminStore } from "@/lib/users/store";
 import type { UserAdminEvent, UserAdminView } from "@/lib/users/types";
 import { CreateUserSchema, DeactivateUserSchema, UpdateUserSchema } from "@/lib/users/validation";
@@ -54,6 +55,36 @@ export async function listUsersForAdmin(
     store.listEvents(USER_EVENTS_LIMIT),
   ]);
   return { users, events };
+}
+
+/**
+ * TASK-073 — the /users screen: one page of people (searched by name) and one of changes.
+ * `managers` is everyone who can be chosen as a manager, whatever page is shown.
+ */
+export async function listUsersForScreen(
+  session: Pick<Session, "role">,
+  { q }: { q?: string },
+  request: TableRequest<SortOf<"users">>,
+  eventRequest: TableRequest<SortOf<"userEvents">>,
+  { store }: UserAdminDeps,
+) {
+  requireHr(session);
+  const [users, events, everyone] = await Promise.all([
+    store.listUsersTable({ q }, request),
+    store.listEventsTable(eventRequest),
+    store.listUsers(),
+  ]);
+  return { users, events, managers: everyone.filter((u) => u.isActive && u.role !== "employee") };
+}
+
+/** TASK-073 (HR only): one numbered page of user changes, for /audit. */
+export async function listUserEvents(
+  session: Pick<Session, "role">,
+  request: TableRequest<SortOf<"userEvents">>,
+  { store }: UserAdminDeps,
+) {
+  requireHr(session);
+  return store.listEventsTable(request);
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { User } from "@/lib/data/types";
+import type { SortOf, TablePage, TableRequest } from "@/lib/pagination/offset";
 import type { NewUser, UserAdminEvent, UserAdminView } from "@/lib/users/types";
 
 /**
@@ -9,6 +10,12 @@ import type { NewUser, UserAdminEvent, UserAdminView } from "@/lib/users/types";
  */
 export interface UserAdminStore {
   listUsers(): Promise<UserAdminView[]>;
+  /** TASK-073: one numbered page; `q` matches part of the name, ignoring case. */
+  listUsersTable(
+    filter: { q?: string },
+    request: TableRequest<SortOf<"users">>,
+  ): Promise<TablePage<UserAdminView>>;
+  listEventsTable(request: TableRequest<SortOf<"userEvents">>): Promise<TablePage<UserAdminEvent>>;
   getUser(id: string): Promise<User | null>;
   create(input: NewUser & { actorId: string }): Promise<User>;
   update(input: {

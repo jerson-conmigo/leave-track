@@ -1,3 +1,4 @@
+import type { SortOf, TablePage, TableRequest } from "@/lib/pagination/offset";
 import type {
   IdentityChangeEventView,
   IdentityChangeKind,
@@ -47,5 +48,9 @@ export interface IdentityChangeStore {
     reason: string;
     actorId: string;
   }): Promise<void>;
+  /** TASK-073: one numbered page of the history. */
+  listEventsTable(
+    request: TableRequest<SortOf<"identityEvents">>,
+  ): Promise<TablePage<IdentityChangeEventView>>;
   listEvents(limit: number): Promise<IdentityChangeEventView[]>;
 }

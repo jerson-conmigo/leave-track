@@ -93,10 +93,11 @@ test("a name change: requested with a reason, approved by HR, recorded — rejec
 
   // AC7: every step on /audit.
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/audit");
+  await page.goto("/audit?history=identity");
   const events = page.getByRole("list", { name: "Identity changes" });
   await expect(events.getByRole("listitem")).toHaveCount(4); // requested, applied, requested, rejected
   await expect(events.getByRole("listitem").first()).toContainText("Rejected");
+  await page.getByRole("link", { name: "User changes" }).click();
   await expect(page.getByRole("list", { name: "User changes" })).toContainText(
     "Name: Ana Reyes → Ana Cruz",
   );

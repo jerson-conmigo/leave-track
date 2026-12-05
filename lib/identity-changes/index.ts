@@ -11,6 +11,7 @@ export {
   confirmEmailChangeLink,
   decideIdentityChange,
   listIdentityEvents,
+  listIdentityEventsTable,
   listIdentityQueue,
   listMyIdentityChanges,
   overrideName,

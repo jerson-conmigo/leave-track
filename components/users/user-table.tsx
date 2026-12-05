@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Loader2, UserPlus } from "lucide-react";
+import { CircleAlert, Loader2, UserPlus, Users } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,6 +11,9 @@ import {
 } from "@/app/(app)/users/actions";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { PhotoControl } from "@/components/profile/photo-control";
+import { EmptyState } from "@/components/leave/empty-state";
+import { SortableTable, type Column } from "@/components/table/sortable-table";
+import type { TableNav } from "@/components/table/table-nav";
 import { NameOverrideDialog } from "@/components/users/name-override-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -40,17 +43,22 @@ type Open =
   | { kind: "photo"; user: UserAdminView }; // TASK-045
 
 /**
- * TASK-043 (HR Admin) — every person, active first: role, manager, status and whether they can
+ * TASK-043 (HR Admin) — people, active first (TASK-073: one numbered page): role, manager, status and whether they can
  * sign in yet. Add, edit (role and manager — never your own role), deactivate (moving their
  * reports, D3) and reactivate. Nobody is deleted.
  */
 export function UserTable({
   users,
+  managers,
+  nav,
   sessionUserId,
   realSignIn,
   photos = {},
 }: {
   users: UserAdminView[];
+  /** Every active manager or HR Admin, whatever page is shown. */
+  managers: UserAdminView[];
+  nav: TableNav;
   sessionUserId: string;
   /** Real sign-in (Supabase): new people need an invite (D1). */
   realSignIn: boolean;
@@ -60,7 +68,6 @@ export function UserTable({
   const [open, setOpen] = useState<Open | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const managers = users.filter((u) => u.isActive && u.role !== "employee");
   const openWith = (e: React.MouseEvent<HTMLElement>, o: Open) => {
     setTrigger(e.currentTarget);
     setOpen(o);
@@ -74,6 +81,123 @@ export function UserTable({
     else toast.error(r.error.message);
   }
 
+  const reportsText = (u: UserAdminView) =>
+    u.activeReports > 0
+      ? `Manages ${u.activeReports} ${u.activeReports === 1 ? "person" : "people"}`
+      : null;
+
+  const identity = (u: UserAdminView) => (
+    <div className="flex min-w-0 items-start gap-3">
+      <UserAvatar
+        userId={u.id}
+        name={u.name}
+        photoVersion={photos[u.id] ?? null}
+        className="mt-0.5 size-10 shrink-0"
+      />
+      <div className="min-w-0">
+        <p className="font-medium">
+          {u.name}
+          {u.id === sessionUserId ? <span className="text-muted-foreground"> (you)</span> : null}
+        </p>
+        <p className="text-sm break-all text-muted-foreground">{u.email}</p>
+      </div>
+    </div>
+  );
+
+  const statusAndActions = (u: UserAdminView) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant={u.isActive ? "secondary" : "outline"}>
+        {u.isActive ? "Active" : "Deactivated"}
+      </Badge>
+      {!u.linked ? <Badge variant="outline">Invite pending</Badge> : null}
+      {u.isActive ? (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 md:min-h-8"
+            aria-label={`Edit ${u.name}`}
+            onClick={(e) => openWith(e, { kind: "edit", user: u })}
+          >
+            Edit
+          </Button>
+          {u.id !== sessionUserId ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11 md:min-h-8"
+              aria-label={`Change name: ${u.name}`}
+              onClick={(e) => openWith(e, { kind: "name", user: u })}
+            >
+              Change name
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 md:min-h-8"
+            aria-label={`Photo for ${u.name}`}
+            onClick={(e) => openWith(e, { kind: "photo", user: u })}
+          >
+            Photo
+          </Button>
+          {u.id !== sessionUserId ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11 md:min-h-8"
+              aria-label={`Deactivate ${u.name}`}
+              onClick={(e) => openWith(e, { kind: "deactivate", user: u })}
+            >
+              Deactivate
+            </Button>
+          ) : null}
+        </>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          className="min-h-11 md:min-h-8"
+          disabled={busy !== null}
+          aria-label={`Reactivate ${u.name}`}
+          onClick={() => reactivate(u)}
+        >
+          {busy === u.id ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          Reactivate
+        </Button>
+      )}
+    </div>
+  );
+
+  const columns: Column<UserAdminView>[] = [
+    { id: "name", header: "Name", className: "whitespace-normal align-top", cell: identity },
+    {
+      id: "role",
+      header: "Role",
+      className: "align-top",
+      cell: (u) => (
+        <>
+          {ROLE_LABEL[u.role]}
+          {reportsText(u) ? (
+            <span className="block text-xs text-muted-foreground">{reportsText(u)}</span>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      id: "manager",
+      header: "Manager",
+      className: "align-top",
+      cell: (u) => u.managerName ?? "none",
+    },
+    {
+      id: "status",
+      header: "Status and actions",
+      className: "whitespace-normal align-top",
+      cell: statusAndActions,
+    },
+  ];
+
   return (
     <>
       <div className="mb-4 flex justify-end">
@@ -82,100 +206,34 @@ export function UserTable({
           Add user
         </Button>
       </div>
-      <ul aria-label="Users" className="flex flex-col gap-3">
-        {users.map((u) => (
-          <li
-            key={u.id}
-            className="flex flex-col gap-2 rounded-lg border bg-card p-4 shadow-xs md:flex-row md:items-start md:justify-between"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <UserAvatar
-                userId={u.id}
-                name={u.name}
-                photoVersion={photos[u.id] ?? null}
-                className="mt-0.5 size-10 shrink-0"
-              />
-              <div className="min-w-0">
-                <p className="font-medium">
-                  {u.name}
-                  {u.id === sessionUserId ? (
-                    <span className="text-muted-foreground"> (you)</span>
-                  ) : null}
-                </p>
-                <p className="text-sm break-all text-muted-foreground">{u.email}</p>
+      {users.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No people found"
+          description="Change or clear the search to see more people."
+        />
+      ) : (
+        <>
+          <ul aria-label="Users" className="flex flex-col gap-3 md:hidden">
+            {users.map((u) => (
+              <li
+                key={u.id}
+                className="flex flex-col gap-2 rounded-lg border bg-card p-4 shadow-xs"
+              >
+                {identity(u)}
                 <p className="text-sm">
                   {ROLE_LABEL[u.role]} · Manager: {u.managerName ?? "none"}
-                  {u.activeReports > 0
-                    ? ` · Manages ${u.activeReports} ${u.activeReports === 1 ? "person" : "people"}`
-                    : ""}
+                  {reportsText(u) ? ` · ${reportsText(u)}` : ""}
                 </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={u.isActive ? "secondary" : "outline"}>
-                {u.isActive ? "Active" : "Deactivated"}
-              </Badge>
-              {!u.linked ? <Badge variant="outline">Invite pending</Badge> : null}
-              {u.isActive ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="min-h-11 md:min-h-8"
-                    aria-label={`Edit ${u.name}`}
-                    onClick={(e) => openWith(e, { kind: "edit", user: u })}
-                  >
-                    Edit
-                  </Button>
-                  {u.id !== sessionUserId ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 md:min-h-8"
-                      aria-label={`Change name: ${u.name}`}
-                      onClick={(e) => openWith(e, { kind: "name", user: u })}
-                    >
-                      Change name
-                    </Button>
-                  ) : null}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="min-h-11 md:min-h-8"
-                    aria-label={`Photo for ${u.name}`}
-                    onClick={(e) => openWith(e, { kind: "photo", user: u })}
-                  >
-                    Photo
-                  </Button>
-                  {u.id !== sessionUserId ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 md:min-h-8"
-                      aria-label={`Deactivate ${u.name}`}
-                      onClick={(e) => openWith(e, { kind: "deactivate", user: u })}
-                    >
-                      Deactivate
-                    </Button>
-                  ) : null}
-                </>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11 md:min-h-8"
-                  disabled={busy !== null}
-                  aria-label={`Reactivate ${u.name}`}
-                  onClick={() => reactivate(u)}
-                >
-                  {busy === u.id ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                  Reactivate
-                </Button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+                {statusAndActions(u)}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden rounded-lg border bg-card shadow-xs md:block">
+            <SortableTable label="Users" columns={columns} rows={users} nav={nav} />
+          </div>
+        </>
+      )}
 
       {open?.kind === "name" ? (
         <NameOverrideDialog

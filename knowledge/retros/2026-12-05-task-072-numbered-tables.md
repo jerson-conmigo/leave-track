@@ -15,4 +15,4 @@
 AC1–AC5 pass. Typecheck and lint (excluding `.claude/**`) clean. Unit: 2303 passed, 5 failed,
 1 expected fail, 1 skipped. E2E: 408 passed, 1 failed, 1 skipped. The failures are in cancel and
 notification tests and come from running on a Saturday. Benchmark figures are from the apply run.
-Open: independent validation and Product Owner sign-off (status stays Open).
+Signed off by the Product Owner 2026-12-05 and marked Done. No independent validation was run.

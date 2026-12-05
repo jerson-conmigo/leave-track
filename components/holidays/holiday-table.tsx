@@ -8,14 +8,8 @@ import { HolidayDialog } from "@/components/holidays/holiday-dialog";
 import { EmptyState } from "@/components/leave/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { SortableTable, type Column } from "@/components/table/sortable-table";
+import type { TableNav } from "@/components/table/table-nav";
 import type { HolidayView } from "@/lib/data/types";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { HOLIDAY_KIND_LABEL } from "@/lib/holidays/validation";
@@ -28,7 +22,15 @@ const addedBy = (h: HolidayView) =>
  * A holiday can be removed only before its date (`today` = UTC date, from the server); removed
  * holidays stay listed. Requests keep the day counts stored when they were submitted.
  */
-export function HolidayTable({ holidays, today }: { holidays: HolidayView[]; today: string }) {
+export function HolidayTable({
+  holidays,
+  today,
+  nav,
+}: {
+  holidays: HolidayView[];
+  today: string;
+  nav: TableNav;
+}) {
   const [adding, setAdding] = useState(false);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -57,6 +59,24 @@ export function HolidayTable({ holidays, today }: { holidays: HolidayView[]; tod
         Remove
       </Button>
     ) : null;
+
+  const columns: Column<HolidayView>[] = [
+    { id: "date", header: "Date", className: "font-medium", cell: (h) => formatDate(h.date) },
+    { id: "name", header: "Name", cell: (h) => h.name },
+    {
+      id: "kind",
+      header: "Kind",
+      className: "text-muted-foreground",
+      cell: (h) => HOLIDAY_KIND_LABEL[h.kind],
+    },
+    { id: "added", header: "Added", className: "text-sm text-muted-foreground", cell: addedBy },
+    {
+      id: "actions",
+      header: <span className="sr-only">Actions</span>,
+      className: "text-right",
+      cell: action,
+    },
+  ];
 
   return (
     <>
@@ -101,32 +121,7 @@ export function HolidayTable({ holidays, today }: { holidays: HolidayView[]; tod
             ))}
           </ul>
           <div className="hidden rounded-lg border bg-card shadow-xs md:block">
-            <Table aria-label="Holidays">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Kind</TableHead>
-                  <TableHead>Added</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {holidays.map((h) => (
-                  <TableRow key={h.id}>
-                    <TableCell className="font-medium">{formatDate(h.date)}</TableCell>
-                    <TableCell>{h.name}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {HOLIDAY_KIND_LABEL[h.kind]}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{addedBy(h)}</TableCell>
-                    <TableCell className="text-right">{action(h)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <SortableTable label="Holidays" columns={columns} rows={holidays} nav={nav} />
           </div>
         </>
       )}

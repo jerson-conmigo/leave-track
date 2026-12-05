@@ -7,14 +7,8 @@ import { LeaveTypeBadge } from "@/components/leave/leave-type-badge";
 import { PolicyDialog } from "@/components/policies/policy-dialog";
 import { PolicyHistory } from "@/components/policies/policy-history";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { SortableTable, type Column } from "@/components/table/sortable-table";
+import type { TableNav } from "@/components/table/table-nav";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import type { LeaveTypeName, PolicyCalendar, PolicyView } from "@/lib/data/types";
 import { formatDays, formatMonth } from "@/lib/format";
@@ -40,12 +34,17 @@ export function PolicyTable({
   employees,
   types,
   sessionUserId,
+  existingIds,
+  nav,
 }: {
   policies: PolicyView[];
   calendar: PolicyCalendar;
   employees: Option[];
   types: (Option & { name: LeaveTypeName })[];
   sessionUserId: string;
+  /** Every (user, type) with a policy, whatever page is shown. */
+  existingIds: string[];
+  nav: TableNav;
 }) {
   const [dialog, setDialog] = useState<
     { kind: "change" | "history"; row: PolicyView } | { kind: "add" } | null
@@ -54,7 +53,7 @@ export function PolicyTable({
   const firstOpenMonth = calendar.currentMonthAccrued
     ? addMonths(calendar.currentPeriod, 1)
     : calendar.currentPeriod;
-  const existing = new Set(policies.map((p) => p.id));
+  const existing = new Set(existingIds);
   const open = (next: NonNullable<typeof dialog>, el: HTMLElement) => {
     setTrigger(el);
     setDialog(next);
@@ -92,6 +91,30 @@ export function PolicyTable({
         </Button>
       </div>
     );
+
+  const columns: Column<PolicyView>[] = [
+    { id: "employee", header: "Employee", className: "font-medium", cell: (p) => p.userName },
+    {
+      id: "role",
+      header: "Role",
+      className: "text-muted-foreground",
+      cell: (p) => ROLE_LABEL[p.role],
+    },
+    { id: "type", header: "Leave type", cell: (p) => <LeaveTypeBadge type={p.leaveType} /> },
+    {
+      id: "rate",
+      header: "Current rate (days a month)",
+      className: "text-right tabular-nums",
+      cell: rateText,
+    },
+    {
+      id: "next",
+      header: "Next change",
+      className: "text-sm text-muted-foreground",
+      cell: (p) => scheduledText(p) ?? "—",
+    },
+    { id: "actions", header: <span className="sr-only">Actions</span>, cell: actions },
+  ];
 
   return (
     <>
@@ -139,36 +162,7 @@ export function PolicyTable({
           </ul>
 
           <div className="hidden rounded-lg border bg-card shadow-xs md:block">
-            <Table aria-label="Leave policies">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Employee</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Leave type</TableHead>
-                  <TableHead className="text-right">Current rate (days a month)</TableHead>
-                  <TableHead>Next change</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {policies.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-medium">{p.userName}</TableCell>
-                    <TableCell className="text-muted-foreground">{ROLE_LABEL[p.role]}</TableCell>
-                    <TableCell>
-                      <LeaveTypeBadge type={p.leaveType} />
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{rateText(p)}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {scheduledText(p) ?? "—"}
-                    </TableCell>
-                    <TableCell>{actions(p)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <SortableTable label="Leave policies" columns={columns} rows={policies} nav={nav} />
           </div>
         </>
       )}

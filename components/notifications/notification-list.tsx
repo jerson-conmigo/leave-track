@@ -16,6 +16,8 @@ const WRAP = "h-auto min-h-11 max-w-full whitespace-normal md:min-h-9";
 
 type Props = {
   notifications: Notification[];
+  /** All of the user's unread ones, not only those on this page. */
+  unread: number;
   /** Server action: mark these (or, with no ids, all) of the user's notifications read. */
   onMarkRead: (ids?: string[]) => Promise<ActionResult>;
 };
@@ -24,9 +26,8 @@ type Props = {
  * TASK-030 — the inbox. Unread items carry a visible "New" label (text, not only colour or weight);
  * each links to where it's acted on. Mutations are props (server actions), per the frontend rules.
  */
-export function NotificationList({ notifications, onMarkRead }: Props) {
+export function NotificationList({ notifications, unread, onMarkRead }: Props) {
   const [pending, startTransition] = useTransition();
-  const unread = notifications.filter((n) => n.readAt === null).length;
 
   const mark = (ids?: string[]) =>
     startTransition(async () => {

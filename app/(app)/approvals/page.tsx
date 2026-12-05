@@ -22,6 +22,13 @@ const SORT_OPTIONS = [
   { id: "start", label: "Dates" },
 ];
 
+const WORK_SORTS = [
+  { id: "requested", label: "Requested" },
+  { id: "employee", label: "Employee" },
+  { id: "worked", label: "Worked" },
+  { id: "status", label: "Status" },
+];
+
 export default async function ApprovalsPage({ searchParams }: PageProps<"/approvals">) {
   const session = await requireRole("manager", "hr_admin");
   // Scoped in SQL (can_decide) to the requests this user may decide — never filtered
@@ -30,23 +37,36 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
   const raw = await searchParams;
   const { filter, rangeError } = parseQueueParams(raw);
   const request = parseTableParams(raw, "queue");
+  // TASK-073: the second list keeps its own page, sorting and anchor (`w…`).
+  const wrequest = parseTableParams(raw, "work", "w");
   const [result, people, types, work] = await Promise.all([
     rangeError ? null : repository.listTeamRequestsTable(session.userId, filter, request),
     repository.listDecidablePeople(session.userId),
     repository.listLeaveTypes(),
     // TASK-038 Phase B: holiday / rest day work requests, same rule (can_decide in SQL).
-    repository.listTeamWorkRequests(session.userId, { status: "pending" }),
+    repository.listTeamWorkRequestsTable(session.userId, wrequest),
   ]);
   const filtered = Object.keys(filter).length > 0;
-  const params = {
+  const wview = tableParams(wrequest, "work", work.anchor, "w");
+  const filters = {
     person: filter.employeeId,
     type: filter.leaveTypeId,
     from: filter.from,
     to: filter.to,
-    ...tableParams(request, "queue", result?.anchor),
+  };
+  const view = tableParams(request, "queue", result?.anchor);
+  // Paging or sorting one list keeps the other's view.
+  const params = {
+    ...filters,
+    ...view,
+    ...wview,
+    wpage: work.page > 1 ? String(work.page) : undefined,
   };
   // Filtering keeps the size and sorting, and starts a new anchor on page 1.
-  const keep = tableParams(request, "queue", undefined);
+  const keep = {
+    ...tableParams(request, "queue", undefined),
+    ...tableParams(wrequest, "work", undefined, "w"),
+  };
   const nav: TableNav = {
     name: "Pending leave requests",
     path: "/approvals",
@@ -56,6 +76,23 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
     dir: request.dir,
     size: request.size,
     options: SORT_OPTIONS,
+  };
+
+  const wnav: TableNav = {
+    name: "Work requests to decide",
+    path: "/approvals",
+    hash: "#work-approvals",
+    prefix: "w",
+    params: {
+      ...filters,
+      ...view,
+      ...wview,
+      page: result && result.page > 1 ? String(result.page) : undefined,
+    },
+    sort: wrequest.sort,
+    dir: wrequest.dir,
+    size: wrequest.size,
+    options: WORK_SORTS,
   };
 
   return (
@@ -91,7 +128,10 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
         <h2 id="work-approvals" className="text-lg font-semibold">
           Weekend &amp; holiday work
         </h2>
-        <WorkRequestList requests={work} mode="approve" />
+        <TableNotices nav={wnav} request={wrequest} result={work} />
+        {work.total > 0 ? <SortControl nav={wnav} /> : null}
+        <WorkRequestList requests={work.items} mode="approve" nav={wnav} />
+        {work.total > 0 ? <TablePagination nav={wnav} result={work} /> : null}
       </section>
     </>
   );

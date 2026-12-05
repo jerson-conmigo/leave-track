@@ -138,14 +138,16 @@ test("numbered pages: size applied on choice, Go to page, sorting; a new request
     .getByRole("navigation", { name: "Pending leave requests pages" })
     .getByRole("link", { name: "Next" })
     .click();
-  await expect(page).toHaveURL(/\/approvals\?anchor=[^&]+&page=2$/);
+  await expect(page).toHaveURL(/\/approvals\?anchor=[^&]+&wanchor=[^&]+&page=2$/);
   await signInAs(context, "hr_admin", USERS.carla);
   await page.goto("/audit?action=submitted&rper=5");
   await page
     .getByRole("navigation", { name: "Event log pages" })
     .getByRole("link", { name: "Page 2" })
     .click();
-  await expect(page).toHaveURL(/action=submitted&anchor=[^&]+&rper=5&ranchor=[^&]+&page=2$/);
+  await expect(page).toHaveURL(
+    /action=submitted&anchor=[^&]+&rper=5&ranchor=[^&]+&hanchor=[^&]+&page=2$/,
+  );
 });
 
 test("the approvals person filter offers only the queue and can't reach outside it", async ({

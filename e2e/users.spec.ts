@@ -53,7 +53,7 @@ test("HR adds a person, deactivates a manager with their reports moved, and it's
   await expectTapTargets(page);
   expect(await seriousA11yViolations(page)).toEqual([]);
 
-  await page.goto("/audit");
+  await page.goto("/audit?history=users");
   const changes = page.getByRole("list", { name: "User changes" });
   await expect(changes).toContainText("Ben Ortiz");
   await expect(changes).toContainText("Deactivated");

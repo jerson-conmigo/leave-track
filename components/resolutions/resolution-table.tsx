@@ -1,14 +1,10 @@
+"use client";
+
 import { Scale } from "lucide-react";
 import { EmptyState } from "@/components/leave/empty-state";
 import { LeaveTypeBadge } from "@/components/leave/leave-type-badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { SortableTable, type Column } from "@/components/table/sortable-table";
+import type { TableNav } from "@/components/table/table-nav";
 import { formatDays, formatMonth, formatTimestampDate } from "@/lib/format";
 import type { ResolutionStatus, ResolutionView } from "@/lib/resolutions/types";
 
@@ -37,14 +33,35 @@ export function ResolutionTable({
   resolutions,
   label,
   empty,
+  nav,
 }: {
   resolutions: ResolutionView[];
   label: string;
   empty: string;
+  nav: TableNav;
 }) {
   if (resolutions.length === 0) {
     return <EmptyState icon={Scale} title={empty} description="Nothing to show in this tab yet." />;
   }
+  const columns: Column<ResolutionView>[] = [
+    { id: "employee", header: "Employee", className: "font-medium", cell: (r) => r.userName },
+    { id: "type", header: "Leave type", cell: (r) => <LeaveTypeBadge type={r.leaveType} /> },
+    { id: "plan", header: "Proposal", className: "whitespace-normal", cell: plan },
+    { id: "status", header: "Status", cell: (r) => STATUS_LABEL[r.status] },
+    {
+      id: "proposed",
+      header: "Proposed",
+      className: "tabular-nums",
+      cell: (r) => formatTimestampDate(r.proposedAt),
+    },
+    {
+      id: "respond",
+      header: "Respond by",
+      className: "tabular-nums",
+      cell: (r) => formatTimestampDate(r.respondBy),
+    },
+  ];
+
   return (
     <>
       <ul aria-label={label} className="flex flex-col gap-3 md:hidden">
@@ -63,30 +80,7 @@ export function ResolutionTable({
         ))}
       </ul>
       <div className="hidden rounded-lg border bg-card shadow-xs md:block">
-        <Table aria-label={label}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Employee</TableHead>
-              <TableHead>Leave type</TableHead>
-              <TableHead>Proposal</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Respond by</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {resolutions.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell className="font-medium">{r.userName}</TableCell>
-                <TableCell>
-                  <LeaveTypeBadge type={r.leaveType} />
-                </TableCell>
-                <TableCell className="whitespace-normal">{plan(r)}</TableCell>
-                <TableCell>{STATUS_LABEL[r.status]}</TableCell>
-                <TableCell className="tabular-nums">{formatTimestampDate(r.respondBy)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <SortableTable label={label} columns={columns} rows={resolutions} nav={nav} />
       </div>
     </>
   );

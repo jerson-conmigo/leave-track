@@ -1,6 +1,8 @@
 import { displayName } from "@/lib/data/names";
+import { numbered } from "@/lib/data/numbered";
 import type { Role, User } from "@/lib/data/types";
 import { type SqlClient, toIso } from "@/lib/db/sql";
+import type { SortOf } from "@/lib/pagination/offset";
 import type { UserAdminStore } from "@/lib/users/store";
 import type { UserAdminAction } from "@/lib/users/types";
 
@@ -30,28 +32,94 @@ const toUser = (r: Row): User => ({
   lastName: r.last_name,
 });
 
+type UserRow = Row & { manager_name: string | null; active_reports: number; linked: boolean };
+const USER_COLUMNS = `u.id, u.name, u.email, u.role::text role, u.manager_id, u.is_active,
+  u.first_name, u.last_name, m.name manager_name,
+  (select count(*)::int from users r where r.manager_id = u.id and r.is_active) active_reports,
+  u.auth_user_id is not null linked`;
+const USER_FROM = `users u left join users m on m.id = u.manager_id`;
+const userViewOf = (r: UserRow) => ({
+  ...toUser(r),
+  managerName: r.manager_name,
+  activeReports: r.active_reports,
+  linked: r.linked,
+});
+
+type EventRow = {
+  id: string;
+  user_id: string;
+  user_name: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  action: UserAdminAction;
+  old_value: unknown;
+  new_value: unknown;
+  reason: string | null;
+  occurred_at: unknown;
+};
+const EVENT_COLUMNS = `e.id, e.user_id, u.name user_name, e.actor_id, a.name actor_name, e.action,
+  e.old_value, e.new_value, e.reason, e.occurred_at`;
+const EVENT_FROM = `user_admin_events e
+  join users u on u.id = e.user_id
+  left join users a on a.id = e.actor_id`;
+const eventViewOf = (r: EventRow) => ({
+  id: r.id,
+  userId: r.user_id,
+  userName: r.user_name,
+  actorId: r.actor_id,
+  actorName: r.actor_name,
+  action: r.action,
+  oldValue: r.old_value,
+  newValue: r.new_value,
+  reason: r.reason,
+  occurredAt: toIso(r.occurred_at),
+});
+
+/** `%` and `_` in a searched name are ordinary characters. */
+const contains = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+
 /** UserAdminStore over Postgres (TASK-043). */
 export function createPostgresUserAdminStore(sql: SqlClient): UserAdminStore {
   return {
     async listUsers() {
-      const rows = await sql.query<
-        Row & { manager_name: string | null; active_reports: number; linked: boolean }
-      >(
-        `select u.id, u.name, u.email, u.role::text role, u.manager_id, u.is_active,
-                u.first_name, u.last_name, m.name manager_name,
-                (select count(*)::int from users r where r.manager_id = u.id and r.is_active)
-                  active_reports,
-                u.auth_user_id is not null linked
-           from users u
-           left join users m on m.id = u.manager_id
-          order by u.is_active desc, u.name`,
+      const rows = await sql.query<UserRow>(
+        `select ${USER_COLUMNS} from ${USER_FROM} order by u.is_active desc, u.name`,
       );
-      return rows.map((r) => ({
-        ...toUser(r),
-        managerName: r.manager_name,
-        activeReports: r.active_reports,
-        linked: r.linked,
-      }));
+      return rows.map(userViewOf);
+    },
+
+    async listUsersTable({ q }, request) {
+      const page = await numbered<UserRow, SortOf<"users">>(sql, request, {
+        select: USER_COLUMNS,
+        from: USER_FROM,
+        where: `($1::text is null or u.name ilike $1::text)`,
+        params: [q ? contains(q) : null],
+        ts: "u.created_at",
+        id: "u.id",
+        sorts: {
+          status: "(not u.is_active)",
+          name: "lower(u.name)",
+          role: "u.role::text",
+          manager: "lower(m.name)",
+        },
+        tie: { status: "lower(u.name)", role: "lower(u.name)", manager: "lower(u.name)" },
+      });
+      return { ...page, items: page.items.map(userViewOf) };
+    },
+
+    async listEventsTable(request) {
+      const page = await numbered<EventRow, SortOf<"userEvents">>(sql, request, {
+        select: EVENT_COLUMNS,
+        from: EVENT_FROM,
+        where: "true",
+        params: [],
+        ts: "e.occurred_at",
+        id: "e.id",
+        // `seq` is the order the changes were written in.
+        sorts: { when: "e.seq", person: "lower(u.name)", by: "lower(a.name)" },
+        tie: { person: "e.seq desc", by: "e.seq desc" },
+      });
+      return { ...page, items: page.items.map(eventViewOf) };
     },
 
     async getUser(id) {
@@ -120,39 +188,11 @@ export function createPostgresUserAdminStore(sql: SqlClient): UserAdminStore {
     },
 
     async listEvents(limit) {
-      const rows = await sql.query<{
-        id: string;
-        user_id: string;
-        user_name: string;
-        actor_id: string | null;
-        actor_name: string | null;
-        action: UserAdminAction;
-        old_value: unknown;
-        new_value: unknown;
-        reason: string | null;
-        occurred_at: unknown;
-      }>(
-        `select e.id, e.user_id, u.name user_name, e.actor_id, a.name actor_name, e.action,
-                e.old_value, e.new_value, e.reason, e.occurred_at
-           from user_admin_events e
-           join users u on u.id = e.user_id
-           left join users a on a.id = e.actor_id
-          order by e.seq desc
-          limit $1`,
+      const rows = await sql.query<EventRow>(
+        `select ${EVENT_COLUMNS} from ${EVENT_FROM} order by e.seq desc limit $1`,
         [limit],
       );
-      return rows.map((r) => ({
-        id: r.id,
-        userId: r.user_id,
-        userName: r.user_name,
-        actorId: r.actor_id,
-        actorName: r.actor_name,
-        action: r.action,
-        oldValue: r.old_value,
-        newValue: r.new_value,
-        reason: r.reason,
-        occurredAt: toIso(r.occurred_at),
-      }));
+      return rows.map(eventViewOf);
     },
   };
 }

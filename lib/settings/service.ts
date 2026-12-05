@@ -2,6 +2,7 @@ import { AppError } from "@/lib/api/errors";
 import { sessionPolicy } from "@/lib/auth/session-policy";
 import type { Session } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
+import type { SortOf, TableRequest } from "@/lib/pagination/offset";
 import type { SettingsStore } from "@/lib/settings/store";
 import {
   SETTING_DEFINITIONS,
@@ -64,6 +65,16 @@ export async function getHrSettings(
     boolean
   >;
   return { values, isSet, changes: await deps.store.listChanges(SETTING_CHANGES_LIMIT) };
+}
+
+/** TASK-073 (HR only): one numbered page of the settings history. */
+export async function listSettingChanges(
+  session: Pick<Session, "role">,
+  request: TableRequest<SortOf<"settingChanges">>,
+  { store }: SettingsDeps,
+) {
+  requireHr(session);
+  return store.listChangesTable(request);
 }
 
 /**
