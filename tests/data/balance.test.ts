@@ -7,9 +7,9 @@ const V = "10000000-0000-4000-8000-000000000001";
 const S = "10000000-0000-4000-8000-000000000002";
 const U = "10000000-0000-4000-8000-000000000003";
 const types: LeaveType[] = [
-  { id: V, name: "Vacation", tracksBalance: true },
-  { id: S, name: "Sick", tracksBalance: true },
-  { id: U, name: "Unpaid", tracksBalance: false },
+  { id: V, name: "Vacation", tracksBalance: true, maxBackdateDays: 0, accrues: true },
+  { id: S, name: "Sick", tracksBalance: true, maxBackdateDays: 30, accrues: true },
+  { id: U, name: "Unpaid", tracksBalance: false, maxBackdateDays: 0, accrues: true },
 ];
 const ACCRUAL = "2026-11-01T02:00:00.000Z";
 
@@ -24,7 +24,7 @@ const build = (over: Partial<Parameters<typeof buildBalanceSummaries>[0]> = {}) 
       { leaveTypeId: V, accrualPerMonth: 1.25 },
       { leaveTypeId: S, accrualPerMonth: 1 },
     ],
-    pendingRanges: [{ leaveTypeId: V, startDate: "2026-12-21", endDate: "2026-12-31" }],
+    pendingRanges: [{ leaveTypeId: V, startDate: "2026-12-21", endDate: "2026-12-31", days: 11 }],
     lastAccrualAt: ACCRUAL,
     ...over,
   });
@@ -48,7 +48,7 @@ describe("buildBalanceSummaries", () => {
 
   it("only counts pending ranges of the same type (US-08)", () => {
     const [vac, sick] = build({
-      pendingRanges: [{ leaveTypeId: S, startDate: "2027-01-04", endDate: "2027-01-05" }],
+      pendingRanges: [{ leaveTypeId: S, startDate: "2027-01-04", endDate: "2027-01-05", days: 2 }],
     });
     expect(vac?.pending).toBe(0);
     expect(sick).toMatchObject({ pending: 2, available: 3 });
@@ -56,7 +56,7 @@ describe("buildBalanceSummaries", () => {
 
   it("untracked types (Unpaid) have no confirmed/available/asOf, but still show pending days", () => {
     const [, , unpaid] = build({
-      pendingRanges: [{ leaveTypeId: U, startDate: "2026-11-30", endDate: "2026-11-30" }],
+      pendingRanges: [{ leaveTypeId: U, startDate: "2026-11-30", endDate: "2026-11-30", days: 1 }],
     });
     expect(unpaid).toMatchObject({
       confirmed: null,
@@ -79,9 +79,9 @@ describe("buildBalanceSummaries", () => {
 
 describe("availableForRequest (queue balance hint)", () => {
   const pending = [
-    { id: "r1", leaveTypeId: V, startDate: "2026-12-01", endDate: "2026-12-05" }, // 5 days — under review
-    { id: "r2", leaveTypeId: V, startDate: "2027-01-04", endDate: "2027-01-05" }, // 2 days
-    { id: "r3", leaveTypeId: S, startDate: "2027-01-06", endDate: "2027-01-06" }, // other type
+    { id: "r1", leaveTypeId: V, startDate: "2026-12-01", endDate: "2026-12-05", days: 5 }, // 5 days — under review
+    { id: "r2", leaveTypeId: V, startDate: "2027-01-04", endDate: "2027-01-05", days: 2 }, // 2 days
+    { id: "r3", leaveTypeId: S, startDate: "2027-01-06", endDate: "2027-01-06", days: 1 }, // other type
   ];
 
   it("excludes the request under review and other types", () => {

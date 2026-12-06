@@ -1,10 +1,11 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createPostgresAccrualStore } from "@/lib/accrual/postgres-store";
 import { runMonthlyAccrual } from "@/lib/accrual/run";
 import { LEAVE_TYPE_IDS, USER_IDS, users } from "@/lib/data/mock/fixtures";
 import type { SqlClient } from "@/lib/db/sql";
-import { createTestDb } from "../db/helpers";
+import { closeAfterEachTest, createTestDb } from "../db/helpers";
+import { setRateSql } from "../support/policies";
 
 /**
  * TASK-017 / US-07 — monthly accrual against real Postgres (PGlite) with the seed
@@ -16,13 +17,12 @@ const DEC = new Date("2026-12-02T02:00:00Z");
 
 let db: PGlite;
 let sql: SqlClient;
-const dbs: PGlite[] = [];
+const track = closeAfterEachTest(); // B30: each test's database closes after that test
 
 beforeEach(async () => {
   ({ db, sql } = await createTestDb());
-  dbs.push(db);
+  track(db);
 });
-afterAll(async () => Promise.all(dbs.map((d) => d.close())));
 
 const run = (now: Date, client: SqlClient = sql, trigger: "cron" | "manual" = "manual") =>
   runMonthlyAccrual({ store: createPostgresAccrualStore(client) }, { trigger, now });
@@ -56,7 +56,15 @@ describe("AC1 — one run increases each balance by exactly the policy's accrual
     const after = await balances();
 
     expect(result).toEqual({
-      accrued: [{ period: "2026-12-01", usersAccrued: 9, daysAccrued: 20.25 }],
+      accrued: [
+        {
+          period: "2026-12-01",
+          usersAccrued: 9,
+          daysAccrued: 20.25,
+          recoveriesApplied: 0,
+          daysRecovered: 0,
+        },
+      ],
       upToDate: false,
       catchUp: false,
     });
@@ -102,10 +110,7 @@ describe("AC1 — one run increases each balance by exactly the policy's accrual
   });
 
   it("skips zero-rate policies", async () => {
-    await db.query(
-      `update leave_policies set accrual_per_month = 0 where user_id = $1 and leave_type_id = $2`,
-      [USER_IDS.ana, Vacation],
-    );
+    await setRateSql(db, USER_IDS.ana, Vacation, 0);
     const before = await balances();
     await run(DEC);
     const after = await balances();
@@ -116,7 +121,8 @@ describe("AC1 — one run increases each balance by exactly the policy's accrual
   it("an untracked (Unpaid) policy cannot exist — the database refuses it (TASK-018), so there is nothing to accrue", async () => {
     await expect(
       db.query(
-        `insert into leave_policies (user_id, leave_type_id, accrual_per_month) values ($1, $2, 2)`,
+        `insert into leave_policy_versions (user_id, leave_type_id, accrual_per_month, effective_from)
+         values ($1, $2, 2, '2026-12-01')`,
         [USER_IDS.ana, Unpaid],
       ),
     ).rejects.toMatchObject({ code: "23514" });
@@ -183,15 +189,12 @@ describe("catch-up for missed cron runs", () => {
     expect(await runs()).toEqual(runsBefore);
   });
 
-  it("catch-up after a policy change uses the CURRENT rate for every missed month (documented)", async () => {
-    await db.query(
-      `update leave_policies set accrual_per_month = 2.00 where user_id = $1 and leave_type_id = $2`,
-      [USER_IDS.ana, Vacation],
-    );
+  it("TASK-039 AC2: catch-up resolves the rate IN EFFECT for each missed month (Dec old, Jan+Feb new)", async () => {
+    await setRateSql(db, USER_IDS.ana, Vacation, 2, "2027-01-01");
     const before = await balances();
     await run(new Date("2027-02-10T00:00:00Z"));
     expect((await balances())[`${USER_IDS.ana}:${Vacation}`]).toBe(
-      plus(before[`${USER_IDS.ana}:${Vacation}`]!, 600),
+      plus(before[`${USER_IDS.ana}:${Vacation}`]!, 125 + 200 + 200),
     );
     const snapshots = (
       await db.query<{ period: string; rate: string }>(
@@ -201,24 +204,18 @@ describe("catch-up for missed cron runs", () => {
         [USER_IDS.ana, Vacation],
       )
     ).rows;
-    expect(snapshots.map((s) => Number(s.rate))).toEqual([2, 2, 2]);
+    expect(snapshots.map((s) => Number(s.rate))).toEqual([1.25, 2, 2]); // the rate actually used
   });
 });
 
 describe("exact decimal arithmetic", () => {
   it("1.33/month over a 3-month catch-up adds exactly 3.99; 0.10 + 0.20 = 0.30", async () => {
-    await db.query(
-      `update leave_policies set accrual_per_month = 1.33 where user_id = $1 and leave_type_id = $2`,
-      [USER_IDS.ana, Vacation],
-    );
+    await setRateSql(db, USER_IDS.ana, Vacation, 1.33);
     await db.query(
       `update leave_balances set balance = 0.10 where user_id = $1 and leave_type_id = $2`,
       [USER_IDS.ana, Sick],
     );
-    await db.query(
-      `update leave_policies set accrual_per_month = 0.20 where user_id = $1 and leave_type_id = $2`,
-      [USER_IDS.ana, Sick],
-    );
+    await setRateSql(db, USER_IDS.ana, Sick, 0.2);
     const before = await balances();
     await run(DEC);
     expect((await balances())[`${USER_IDS.ana}:${Sick}`]).toBe("0.30");

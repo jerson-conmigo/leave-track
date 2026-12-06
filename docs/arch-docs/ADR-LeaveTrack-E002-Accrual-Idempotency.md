@@ -49,13 +49,17 @@ design:
 
 ## Policy changes vs catch-up
 
-There is no policy history (effective-dated rates are an ARCH open question for Sprint 2,
-backlog B24). Catch-up therefore applies the **current** rate to every missed month: if a
-rate changed during the gap, earlier missed months use the new rate. This is visible —
-each month's ledger row stores the `rates` it applied, and catch-up logs a warning naming
-the periods. **Correction procedure:** compare the snapshot with the rate that was in
-effect, and post a manual balance adjustment for the difference (until policy history
-exists, adjustments are an HR/ops action outside this job).
+**Superseded by TASK-039 (effective-dated policies).** `leave_policies` became the append-only
+`leave_policy_versions`; each claimed month — including every month of a catch-up — credits the
+rate in effect for THAT month (`public.policy_rates_at(period)`), and the run's `rates`
+snapshot records it. A version may not take effect in a month that has already been accrued:
+a trigger checks this under `pg_advisory_xact_lock(hashtext('accrual-month:' || month))`, the
+same lock the job takes before claiming a month, so a rate change and that month's accrual
+never interleave. An accrued month's rate therefore never changes.
+
+*Before TASK-039* catch-up applied the then-current rate to every missed month; the manual
+correction procedure (compare the `rates` snapshot with the rate in effect, post an adjustment)
+applies only to runs made before the migration.
 
 ## Consequences
 

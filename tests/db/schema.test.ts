@@ -10,7 +10,8 @@ import {
   users,
 } from "@/lib/data/mock/fixtures";
 import { AUDIT_ACTIONS, LEAVE_TYPE_NAMES, REQUEST_STATUSES, ROLES } from "@/lib/data/types";
-import { MIGRATION_FILES, MIGRATIONS, migratedDb, SEED } from "./helpers";
+import { MIGRATION_FILES, MIGRATIONS, migratedDb, SEED, seedFor } from "./helpers";
+import { future } from "../support/dates";
 
 /**
  * TASK-010 — schema contract, run against real Postgres 17 (PGlite, in-process).
@@ -25,7 +26,7 @@ import { MIGRATION_FILES, MIGRATIONS, migratedDb, SEED } from "./helpers";
 const ARCH_TABLES = [
   "users",
   "leave_types",
-  "leave_policies",
+  "leave_policy_versions", // TASK-039: leave_policies renamed and effective-dated
   "leave_balances",
   "leave_requests",
   "audit_log",
@@ -33,9 +34,32 @@ const ARCH_TABLES = [
 
 /** Columns per ARCH-LeaveTrack-v1.0 › Data Model (+ approved additions). */
 const EXPECTED_COLUMNS: Record<string, string[]> = {
-  users: ["id", "name", "email", "role", "manager_id", "created_at"],
-  leave_types: ["id", "name", "tracks_balance"],
-  leave_policies: ["id", "user_id", "leave_type_id", "accrual_per_month"],
+  users: [
+    "id",
+    "name",
+    "email",
+    "role",
+    "manager_id",
+    "created_at",
+    "auth_user_id",
+    "is_active",
+    "sessions_valid_after",
+    "first_name", // TASK-045
+    "last_name", // TASK-045
+  ],
+  leave_types: ["id", "name", "tracks_balance", "max_backdate_days", "accrues"], // TASK-027, TASK-038 B
+  leave_policy_versions: [
+    "id",
+    "user_id",
+    "leave_type_id",
+    "accrual_per_month",
+    // TASK-039
+    "effective_from",
+    "created_by",
+    "created_at",
+    "withdrawn_at",
+    "withdrawn_by",
+  ],
   leave_balances: ["id", "user_id", "leave_type_id", "balance", "updated_at"],
   leave_requests: [
     "id",
@@ -50,16 +74,36 @@ const EXPECTED_COLUMNS: Record<string, string[]> = {
     "decision_reason",
     "is_deleted",
     "created_at",
+    "cancelled_at", // TASK-028
+    "cancelled_by", // TASK-028
+    "days", // TASK-038: fixed at submission
+    "day_count_rule", // TASK-038
   ],
   audit_log: ["id", "leave_request_id", "actor_id", "action", "occurred_at"],
   accrual_runs: ["id", "period", "ran_at", "trigger", "users_accrued", "days_accrued", "rates"],
+  // TASK-029
+  balance_ledger: [
+    "id",
+    "user_id",
+    "leave_type_id",
+    "delta",
+    "balance_after",
+    "source",
+    "source_key",
+    "leave_request_id",
+    "actor_id",
+    "occurred_at",
+    "work_request_id", // TASK-059 (M2): generated from source_key for compensation rows
+  ],
 };
 
 /** [table, column, referenced table] — every FK the arch doc implies. */
 const EXPECTED_FKS: [string, string, string][] = [
   ["users", "manager_id", "users"],
-  ["leave_policies", "user_id", "users"],
-  ["leave_policies", "leave_type_id", "leave_types"],
+  ["leave_policy_versions", "user_id", "users"],
+  ["leave_policy_versions", "leave_type_id", "leave_types"],
+  ["leave_policy_versions", "created_by", "users"], // TASK-039
+  ["leave_policy_versions", "withdrawn_by", "users"], // TASK-039
   ["leave_balances", "user_id", "users"],
   ["leave_balances", "leave_type_id", "leave_types"],
   ["leave_requests", "user_id", "users"],
@@ -67,6 +111,53 @@ const EXPECTED_FKS: [string, string, string][] = [
   ["leave_requests", "decided_by", "users"],
   ["audit_log", "leave_request_id", "leave_requests"],
   ["audit_log", "actor_id", "users"],
+  // TASK-029: the balance ledger
+  ["balance_ledger", "user_id", "users"],
+  ["balance_ledger", "leave_type_id", "leave_types"],
+  ["balance_ledger", "leave_request_id", "leave_requests"],
+  ["balance_ledger", "actor_id", "users"],
+  ["balance_ledger", "work_request_id", "work_requests"], // TASK-059 (M2)
+  // TASK-060: HR exceptions / dispositions for leave ↔ work-request conflicts
+  ["work_conflict_exceptions", "user_id", "users"],
+  ["work_conflict_exceptions", "leave_request_id", "leave_requests"],
+  ["work_conflict_exceptions", "work_request_id", "work_requests"],
+  ["work_conflict_exceptions", "created_by", "users"],
+  ["app_setting_changes", "changed_by", "users"], // TASK-040
+  ["user_admin_events", "user_id", "users"], // TASK-043
+  ["user_admin_events", "actor_id", "users"], // TASK-043
+  ["identity_change_requests", "user_id", "users"], // TASK-045
+  ["identity_change_requests", "decided_by", "users"],
+  ["identity_change_events", "request_id", "identity_change_requests"],
+  ["identity_change_events", "actor_id", "users"],
+  ["user_photos", "user_id", "users"],
+  ["user_photos", "updated_by", "users"],
+  // TASK-038: the holiday calendar
+  ["holidays", "created_by", "users"],
+  ["holidays", "removed_by", "users"],
+  // TASK-038 Phase B: work requests, their history and payroll records
+  ["work_requests", "user_id", "users"],
+  ["work_requests", "holiday_id", "holidays"],
+  ["work_requests", "decided_by", "users"],
+  ["work_request_events", "work_request_id", "work_requests"],
+  ["work_request_events", "actor_id", "users"],
+  ["payroll_compensation_records", "work_request_id", "work_requests"],
+  ["payroll_compensation_records", "user_id", "users"],
+  ["payroll_compensation_records", "processed_by", "users"],
+  // TASK-030: notifications and the outbox
+  ["notifications", "recipient_id", "users"],
+  ["notification_outbox", "notification_id", "notifications"],
+  ["notification_outbox", "recipient_id", "users"],
+  ["leave_requests", "cancelled_by", "users"], // TASK-028
+  // TASK-031: resolution schema
+  ["app_settings", "updated_by", "users"],
+  ["balance_resolutions", "user_id", "users"],
+  ["balance_resolutions", "leave_type_id", "leave_types"],
+  ["balance_resolutions", "supersedes_id", "balance_resolutions"],
+  ["balance_resolutions", "proposed_by", "users"],
+  ["balance_resolutions", "decided_by", "users"], // TASK-033
+  ["balance_recoveries", "resolution_id", "balance_resolutions"],
+  ["balance_resolution_events", "resolution_id", "balance_resolutions"],
+  ["balance_resolution_events", "actor_id", "users"],
 ];
 
 const ANA = USER_IDS.ana;
@@ -83,7 +174,7 @@ async function counts() {
   const [r] = await rows<Record<string, number>>(`
     select (select count(*)::int from users) users,
            (select count(*)::int from leave_types) leave_types,
-           (select count(*)::int from leave_policies) leave_policies,
+           (select count(*)::int from leave_policy_versions) leave_policy_versions,
            (select count(*)::int from leave_balances) leave_balances,
            (select count(*)::int from leave_requests) leave_requests,
            (select count(*)::int from audit_log) audit_log,
@@ -105,11 +196,11 @@ async function attempt(sql: string, params: unknown[] = []) {
 }
 
 const insertRequest = (overrides: Record<string, string | null>) => {
-  const row: Record<string, string | null> = {
+  const row: Record<string, string | number | null> = {
     user_id: ANA,
     leave_type_id: VACATION,
-    start_date: "2027-02-01",
-    end_date: "2027-02-02",
+    start_date: future("2027-02-01"),
+    end_date: future("2027-02-02"),
     reason: "test",
     status: "pending",
     decided_by: null,
@@ -117,6 +208,14 @@ const insertRequest = (overrides: Record<string, string | null>) => {
     decision_reason: null,
     ...overrides,
   };
+  // TASK-038: a raw row is a calendar-counted one (days = the inclusive span), unless overridden.
+  if (!("days" in overrides)) {
+    row.days =
+      Math.round(
+        (Date.parse(String(row.end_date)) - Date.parse(String(row.start_date))) / 86_400_000,
+      ) + 1;
+    row.day_count_rule = "calendar";
+  }
   const cols = Object.keys(row);
   return attempt(
     `insert into leave_requests (${cols.join(",")}) values (${cols.map((_, i) => `$${i + 1}`).join(",")})`,
@@ -147,8 +246,8 @@ describe("AC1 — migration runs clean on an empty DB", () => {
   it("applies all migrations without error; only reference data is present", () => {
     expect(afterMigrations).toEqual({
       users: 0,
-      leave_types: 3,
-      leave_policies: 0,
+      leave_types: 4, // + CTO, reference data inserted by its migration (TASK-038 B)
+      leave_policy_versions: 0,
       leave_balances: 0,
       leave_requests: 0,
       audit_log: 0,
@@ -161,8 +260,8 @@ describe("AC1 — migration runs clean on an empty DB", () => {
     expect(await counts()).toEqual(afterSeed);
     expect(afterSeed).toEqual({
       users: 9,
-      leave_types: 3,
-      leave_policies: 18,
+      leave_types: 4, // + CTO, reference data inserted by its migration (TASK-038 B)
+      leave_policy_versions: 18,
       leave_balances: 18,
       leave_requests: 10,
       audit_log: 14,
@@ -172,11 +271,34 @@ describe("AC1 — migration runs clean on an empty DB", () => {
 });
 
 describe("AC2 — all 6 tables exist with FKs matching the arch doc", () => {
-  it("creates exactly the arch tables plus accrual_runs", async () => {
+  it("creates exactly the arch tables plus accrual_runs, rate_limits (TASK-025) and balance_ledger (TASK-029)", async () => {
     const tables = await rows<{ table_name: string }>(
       `select table_name from information_schema.tables where table_schema = 'public' order by 1`,
     );
-    expect(tables.map((t) => t.table_name).sort()).toEqual([...ARCH_TABLES, "accrual_runs"].sort());
+    expect(tables.map((t) => t.table_name).sort()).toEqual(
+      [
+        ...ARCH_TABLES,
+        "accrual_runs",
+        "rate_limits",
+        "balance_ledger",
+        "notifications", // TASK-030
+        "notification_outbox", // TASK-030
+        "app_settings", // TASK-031
+        "balance_resolutions", // TASK-031
+        "balance_recoveries", // TASK-031
+        "balance_resolution_events", // TASK-031
+        "holidays", // TASK-038
+        "work_requests", // TASK-038 Phase B
+        "work_request_events", // TASK-038 Phase B
+        "payroll_compensation_records", // TASK-038 Phase B
+        "work_conflict_exceptions", // TASK-060
+        "app_setting_changes", // TASK-040
+        "user_admin_events", // TASK-043
+        "identity_change_requests", // TASK-045
+        "identity_change_events", // TASK-045
+        "user_photos", // TASK-045
+      ].sort(),
+    );
   });
 
   it.each(Object.entries(EXPECTED_COLUMNS))("%s has the expected columns", async (table, cols) => {
@@ -293,7 +415,10 @@ describe("invariants enforced by the database", () => {
   });
 
   it("rejects an end date before the start date (US-01 AC2)", async () => {
-    const err = await insertRequest({ start_date: "2027-02-10", end_date: "2027-02-01" });
+    const err = await insertRequest({
+      start_date: future("2027-02-10"),
+      end_date: future("2027-02-01"),
+    });
     expect(err?.message).toMatch(/leave_requests_date_range/);
   });
 
@@ -479,7 +604,7 @@ describe("scoped visibility query shape (US-04)", () => {
 describe("US-08 database guard (generic on tracks_balance)", () => {
   const UNPAID = "10000000-0000-4000-8000-000000000003";
   const VACATION_ID = "10000000-0000-4000-8000-000000000001";
-  const STUDY = "10000000-0000-4000-8000-000000000004"; // a NEW untracked type
+  const STUDY = "10000000-0000-4000-8000-000000000009"; // a NEW untracked type (…04 is CTO)
 
   const expectGuard = (err: { code?: string; message: string } | null, constraint: string) => {
     expect(err?.code).toBe("23514");
@@ -493,7 +618,7 @@ describe("US-08 database guard (generic on tracks_balance)", () => {
     ],
     [
       "insert an Unpaid policy",
-      `insert into leave_policies (user_id, leave_type_id, accrual_per_month) values ($1, '${UNPAID}', 1)`,
+      `insert into leave_policy_versions (user_id, leave_type_id, accrual_per_month, effective_from) values ($1, '${UNPAID}', 1, '2026-12-01')`,
     ],
     [
       "move an existing balance onto Unpaid",
@@ -608,7 +733,7 @@ describe("US-08 migration pre-check refuses to run on bad existing data", () => 
     const GUARD = "20261129000000_untracked_types_guard.sql";
     const pre = await migratedDb({ upTo: GUARD });
     try {
-      await pre.exec(SEED);
+      await pre.exec(seedFor(GUARD));
       await pre.query(
         `insert into leave_balances (user_id, leave_type_id, balance) values ($1, $2, 3)`,
         [ANA, "10000000-0000-4000-8000-000000000003"],
@@ -623,6 +748,42 @@ describe("US-08 migration pre-check refuses to run on bad existing data", () => 
       expect(triggers.rows).toHaveLength(0); // nothing was changed
     } finally {
       await pre.close();
+    }
+  });
+});
+
+describe("TASK-046 — two-step verification events", () => {
+  it("audits mfa_enrolled / mfa_removed / mfa_reset (append-only) and notifies security.mfa_changed", async () => {
+    await db.exec("begin");
+    try {
+      for (const action of ["mfa_enrolled", "mfa_removed", "mfa_reset"]) {
+        await db.query(
+          `insert into user_admin_events (user_id, actor_id, action) values ($1, $1, $2)`,
+          [ANA, action],
+        );
+      }
+      await expect(
+        db.query(`insert into user_admin_events (user_id, action) values ($1, 'mfa_bogus')`, [ANA]),
+      ).rejects.toThrow(/user_admin_events_action_valid/);
+      await db.exec("rollback");
+      await db.exec("begin");
+      await db.query(
+        `insert into user_admin_events (user_id, actor_id, action) values ($1, $1, 'mfa_enrolled')`,
+        [ANA],
+      );
+      await db.query(
+        `insert into notifications (recipient_id, type, payload)
+         values ($1, 'security.mfa_changed', '{"change":"enrolled"}'::jsonb)`,
+        [ANA],
+      );
+      // The trail stays append-only: an MFA event can't be rewritten.
+      await expect(
+        db.query(
+          `update user_admin_events set action = 'mfa_removed' where action = 'mfa_enrolled'`,
+        ),
+      ).rejects.toThrow(/append-only/);
+    } finally {
+      await db.exec("rollback");
     }
   });
 });

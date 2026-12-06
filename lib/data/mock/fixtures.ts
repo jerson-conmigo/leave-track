@@ -2,11 +2,14 @@ import type {
   AccrualRun,
   AuditLogEntry,
   LeaveBalance,
-  LeavePolicy,
+  Holiday,
+  LeavePolicyVersion,
   LeaveRequest,
   LeaveType,
   User,
 } from "@/lib/data/types";
+import { POLICY_BASELINE_FROM } from "@/lib/policies/baseline";
+import { calendarDays } from "@/lib/format";
 
 /**
  * Day 0 mock data. IDs are IDENTICAL to supabase/seed.sql so swapping the mock
@@ -18,6 +21,7 @@ export const LEAVE_TYPE_IDS = {
   Vacation: "10000000-0000-4000-8000-000000000001",
   Sick: "10000000-0000-4000-8000-000000000002",
   Unpaid: "10000000-0000-4000-8000-000000000003",
+  CTO: "10000000-0000-4000-8000-000000000004", // TASK-038 Phase B (inserted by its migration)
 } as const;
 
 export const USER_IDS = {
@@ -47,74 +51,121 @@ export const accrualRuns: AccrualRun[] = [
 ];
 
 export const leaveTypes: LeaveType[] = [
-  { id: LEAVE_TYPE_IDS.Vacation, name: "Vacation", tracksBalance: true },
-  { id: LEAVE_TYPE_IDS.Sick, name: "Sick", tracksBalance: true },
-  { id: LEAVE_TYPE_IDS.Unpaid, name: "Unpaid", tracksBalance: false },
+  {
+    id: LEAVE_TYPE_IDS.Vacation,
+    name: "Vacation",
+    tracksBalance: true,
+    maxBackdateDays: 0,
+    accrues: true,
+  },
+  {
+    id: LEAVE_TYPE_IDS.Sick,
+    name: "Sick",
+    tracksBalance: true,
+    maxBackdateDays: 30,
+    accrues: true,
+  },
+  {
+    id: LEAVE_TYPE_IDS.Unpaid,
+    name: "Unpaid",
+    tracksBalance: false,
+    maxBackdateDays: 0,
+    accrues: true,
+  },
+  // TASK-038 Phase B: tracked, never accrued — credited by approved work requests only.
+  { id: LEAVE_TYPE_IDS.CTO, name: "CTO", tracksBalance: true, maxBackdateDays: 0, accrues: false },
 ];
 
 export const users: User[] = [
   {
     id: USER_IDS.carla,
     name: "Carla Diaz",
+    firstName: "Carla",
+    lastName: "Diaz",
     email: "carla.diaz@leavetrack.test",
     role: "hr_admin",
     managerId: null,
+    isActive: true,
   },
   {
     id: USER_IDS.ben,
     name: "Ben Ortiz",
+    firstName: "Ben",
+    lastName: "Ortiz",
     email: "ben.ortiz@leavetrack.test",
     role: "manager",
     managerId: USER_IDS.carla,
+    isActive: true,
   },
   {
     id: USER_IDS.maya,
     name: "Maya Chen",
+    firstName: "Maya",
+    lastName: "Chen",
     email: "maya.chen@leavetrack.test",
     role: "manager",
     managerId: USER_IDS.carla,
+    isActive: true,
   },
   {
     id: USER_IDS.ana,
     name: "Ana Reyes",
+    firstName: "Ana",
+    lastName: "Reyes",
     email: "ana.reyes@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
+    isActive: true,
   },
   {
     id: USER_IDS.jordan,
     name: "Jordan Lee",
+    firstName: "Jordan",
+    lastName: "Lee",
     email: "jordan.lee@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
+    isActive: true,
   },
   {
     id: USER_IDS.priya,
     name: "Priya Nair",
+    firstName: "Priya",
+    lastName: "Nair",
     email: "priya.nair@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.ben,
+    isActive: true,
   },
   {
     id: USER_IDS.sam,
     name: "Sam Okafor",
+    firstName: "Sam",
+    lastName: "Okafor",
     email: "sam.okafor@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
+    isActive: true,
   },
   {
     id: USER_IDS.lena,
     name: "Lena Fischer",
+    firstName: "Lena",
+    lastName: "Fischer",
     email: "lena.fischer@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
+    isActive: true,
   },
   {
     id: USER_IDS.diego,
     name: "Diego Alvarez",
+    firstName: "Diego",
+    lastName: "Alvarez",
     email: "diego.alvarez@leavetrack.test",
     role: "employee",
     managerId: USER_IDS.maya,
+    isActive: true,
   },
 ];
 
@@ -148,19 +199,21 @@ export const leaveBalances: LeaveBalance[] = BALANCE_ROWS.flatMap(([key, vacatio
   },
 ]);
 
-export const leavePolicies: LeavePolicy[] = BALANCE_ROWS.flatMap(([key], i) => [
-  {
-    id: `40000000-0000-4000-8000-${String(i * 2 + 1).padStart(12, "0")}`,
-    userId: USER_IDS[key],
-    leaveTypeId: LEAVE_TYPE_IDS.Vacation,
-    accrualPerMonth: 1.25,
-  },
-  {
-    id: `40000000-0000-4000-8000-${String(i * 2 + 2).padStart(12, "0")}`,
-    userId: USER_IDS[key],
-    leaveTypeId: LEAVE_TYPE_IDS.Sick,
-    accrualPerMonth: 1,
-  },
+/** TASK-039: the baseline policy version of each (user, type) — mirrors supabase/seed.sql. */
+const baseline = (id: number, userId: string, leaveTypeId: string, rate: number) => ({
+  id: `40000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+  userId,
+  leaveTypeId,
+  accrualPerMonth: rate,
+  effectiveFrom: POLICY_BASELINE_FROM,
+  createdBy: null,
+  createdAt: LAST_ACCRUAL_AT,
+  withdrawnAt: null,
+  withdrawnBy: null,
+});
+export const leavePolicyVersions: LeavePolicyVersion[] = BALANCE_ROWS.flatMap(([key], i) => [
+  baseline(i * 2 + 1, USER_IDS[key], LEAVE_TYPE_IDS.Vacation, 1.25),
+  baseline(i * 2 + 2, USER_IDS[key], LEAVE_TYPE_IDS.Sick, 1),
 ]);
 
 const req = (
@@ -185,6 +238,9 @@ const req = (
   decisionReason: decision?.reason ?? null,
   isDeleted: false,
   createdAt,
+  // TASK-038: seeded requests are historical — calendar count, as the migration backfills.
+  days: calendarDays(startDate, endDate),
+  dayCountRule: "calendar",
 });
 
 const { Vacation, Sick, Unpaid } = LEAVE_TYPE_IDS;
@@ -280,3 +336,22 @@ export const auditLog: AuditLogEntry[] = leaveRequests.flatMap((r, i) => {
   }
   return rows;
 });
+
+/**
+ * TASK-038 (P-A1): SAMPLE holidays for local development and tests ONLY — mirrors
+ * supabase/seed.sql. Real environments: HR enters the official proclamation's dates on /holidays.
+ */
+export const holidays: Holiday[] = [
+  ["80000000-0000-4000-8000-000000000001", "2026-12-25", "Christmas Day (sample)"],
+  ["80000000-0000-4000-8000-000000000002", "2026-12-30", "Rizal Day (sample)"],
+  ["80000000-0000-4000-8000-000000000003", "2027-01-01", "New Year's Day (sample)"],
+].map(([id, date, name]) => ({
+  id: id!,
+  date: date!,
+  name: name!,
+  kind: "regular" as const,
+  createdBy: null,
+  createdAt: LAST_ACCRUAL_AT,
+  removedAt: null,
+  removedBy: null,
+}));

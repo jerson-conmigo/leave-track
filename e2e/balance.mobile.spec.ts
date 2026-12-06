@@ -47,7 +47,7 @@ test.describe("balance page on mobile", () => {
         return { x: Math.round(b.left), w: Math.round(b.width) };
       }),
     );
-    expect(boxes).toHaveLength(3);
+    expect(boxes).toHaveLength(4); // Vacation, Sick, Unpaid, CTO (TASK-038 B)
     const content = await page.locator("main").evaluate((m) => {
       const cs = getComputedStyle(m);
       return m.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
@@ -61,11 +61,13 @@ test.describe("balance page on mobile", () => {
   test("each card shows its figures at mobile size; confirmed and pending stay separate", async ({
     page,
   }) => {
-    await expect(page.getByText(/As of the last monthly accrual on/)).toBeVisible();
+    await expect(
+      page.getByText(/Monthly leave last added on/).first() /* header + each card (TASK-062) */,
+    ).toBeVisible();
     const vacation = cards(page).filter({ hasText: "Vacation" });
     await expect(vacation).toContainText("days available");
-    await expect(vacation).toContainText("Confirmed");
-    await expect(vacation).toContainText("Pending");
+    await expect(vacation).toContainText("Balance");
+    await expect(vacation).toContainText("Waiting for approval");
     const unpaid = cards(page).filter({ hasText: "Unpaid" });
     await expect(unpaid).toContainText("Not tracked");
   });
@@ -103,4 +105,60 @@ test.describe("balance page on mobile", () => {
   test("no serious/critical accessibility violations", async ({ page }) => {
     expect(await seriousA11yViolations(page)).toEqual([]);
   });
+});
+
+/**
+ * TASK-036 AC3 — every new resolution state at 375 / 320 / landscape: the deficit note and
+ * banner, the open proposal with its countdown, and the accepted recovery schedule (also at
+ * 200% text). Driven through the real API (approve → propose → accept).
+ */
+test("resolution states: no overflow, 44px targets, no serious axe (TASK-036)", async ({
+  context,
+  page,
+}) => {
+  const SAM = "00000000-0000-4000-8000-000000000104";
+  const check = async (path: string) => {
+    await page.goto(path);
+    await expectNoHorizontalOverflow(page);
+    await expectTapTargets(page);
+    expect(await seriousA11yViolations(page), path).toEqual([]);
+  };
+  await signInAs(context, "manager", "00000000-0000-4000-8000-000000000012"); // Maya
+  const approve = await page.request.post(
+    "/api/leave-requests/20000000-0000-4000-8000-000000000007/decision",
+    { data: { decision: "approve" } },
+  );
+  expect(approve.status()).toBe(200);
+
+  await signInAs(context, "employee", SAM);
+  for (const path of ["/dashboard", "/balance", "/requests"]) await check(path);
+
+  await signInAs(context, "hr_admin", USERS.carla);
+  const d = new Date();
+  const res = await page.request.post("/api/resolutions", {
+    data: {
+      userId: SAM,
+      leaveTypeId: "10000000-0000-4000-8000-000000000001",
+      unpaidDays: 0.25,
+      recoveryDays: 1,
+      recoveryStartPeriod: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))
+        .toISOString()
+        .slice(0, 10),
+      recoveryMonths: 1,
+    },
+  });
+  expect(res.status()).toBe(201);
+  const { data } = (await res.json()) as { data: { resolution: { id: string } } };
+
+  await signInAs(context, "employee", SAM);
+  for (const path of ["/dashboard", "/balance"]) await check(path);
+  const accept = await page.request.post(`/api/resolutions/${data.resolution.id}/accept`);
+  expect(accept.status()).toBe(200);
+  await check("/balance");
+  await expect(page.getByRole("list", { name: "Recovery schedule" })).toBeVisible();
+  await enlargeText(page);
+  await expectNoHorizontalOverflow(page);
+
+  await signInAs(context, "hr_admin", USERS.carla);
+  await check("/audit");
 });

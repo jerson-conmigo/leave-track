@@ -1,5 +1,7 @@
 "use client";
 
+import { SortableTable, type Column } from "@/components/table/sortable-table";
+import type { TableNav } from "@/components/table/table-nav";
 import { Check, ClipboardCheck, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,23 +10,20 @@ import { EmptyState } from "@/components/leave/empty-state";
 import { LeaveTypeBadge } from "@/components/leave/leave-type-badge";
 import { StatusBadge } from "@/components/leave/status-badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { mockSubmit } from "@/lib/data/mock/actions";
 import type { ActionResult, RequestStatus, TeamRequestView } from "@/lib/data/types";
-import { formatDate, formatDateRange, formatDays } from "@/lib/format";
+import { formatDateRange, formatDays, formatTimestampDate } from "@/lib/format";
 
 type ApprovalQueueProps = {
-  /** Already scoped server-side to the manager's direct reports (BR-02). */
+  /** Already scoped server-side to the requests this user may decide (BR-02, TASK-026). */
   requests: TeamRequestView[];
   /** Day 0 default persists nothing; Day 1 passes the TASK-014 server action. */
   onDecide?: (requestId: string, decision: Decision, reason?: string) => Promise<ActionResult>;
+  /** TASK-050: what an empty list means here (e.g. filtered, or past the last page). */
+  emptyTitle?: string;
+  emptyDescription?: string;
+  /** TASK-072: sortable headers. */
+  nav?: TableNav;
 };
 
 function BalanceHint({ r }: { r: TeamRequestView }) {
@@ -46,7 +45,13 @@ function BalanceHint({ r }: { r: TeamRequestView }) {
   );
 }
 
-export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueueProps) {
+export function ApprovalQueue({
+  requests,
+  onDecide = mockSubmit,
+  emptyTitle = "You're all caught up",
+  emptyDescription = "There are no pending leave requests waiting for your decision.",
+  nav,
+}: ApprovalQueueProps) {
   const [decided, setDecided] = useState<Record<string, RequestStatus>>({});
   const [active, setActive] = useState<{ request: TeamRequestView; decision: Decision } | null>(
     null,
@@ -57,13 +62,7 @@ export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueue
   const [returnFocusTo, setReturnFocusTo] = useState<HTMLElement | null>(null);
 
   if (requests.length === 0) {
-    return (
-      <EmptyState
-        icon={ClipboardCheck}
-        title="You're all caught up"
-        description="There are no pending leave requests from your direct reports."
-      />
-    );
+    return <EmptyState icon={ClipboardCheck} title={emptyTitle} description={emptyDescription} />;
   }
 
   const open = (request: TeamRequestView, decision: Decision) => {
@@ -118,15 +117,60 @@ export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueue
     );
   };
 
+  const columns: Column<TeamRequestView>[] = [
+    {
+      id: "employee",
+      header: "Employee",
+      cell: (r) => <p className="font-medium">{r.employee.name}</p>,
+    },
+    { id: "type", header: "Type", cell: (r) => <LeaveTypeBadge type={r.leaveType} /> },
+    {
+      id: "start",
+      header: "Dates",
+      cell: (r) => (
+        <>
+          <p className="font-medium">{formatDateRange(r.startDate, r.endDate)}</p>
+          <p className="text-xs text-muted-foreground">{formatDays(r.days)}</p>
+        </>
+      ),
+    },
+    {
+      id: "balance",
+      header: "Balance",
+      className: "text-sm",
+      cell: (r) => <BalanceHint r={r} />,
+    },
+    {
+      id: "reason",
+      header: "Reason",
+      className: "max-w-56 truncate",
+      cell: (r) => <span title={r.reason}>{r.reason}</span>,
+    },
+    {
+      id: "created",
+      header: "Requested",
+      className: "text-sm text-muted-foreground",
+      cell: (r) => formatTimestampDate(r.createdAt),
+    },
+    {
+      id: "decision",
+      header: "Decision",
+      className: "text-right",
+      cell: (r) => <div className="flex justify-end">{actions(r, "sm")}</div>,
+    },
+  ];
+
   return (
     <>
-      <ul aria-label="Pending requests from your team" className="flex flex-col gap-3 md:hidden">
+      <ul aria-label="Pending requests awaiting you" className="flex flex-col gap-3 md:hidden">
         {requests.map((r) => (
           <li key={r.id} className="rounded-lg border bg-card p-4 shadow-xs">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-medium">{r.employee.name}</p>
-                <p className="text-xs text-muted-foreground">Requested {formatDate(r.createdAt)}</p>
+                <p className="text-xs text-muted-foreground">
+                  Requested {formatTimestampDate(r.createdAt)}
+                </p>
               </div>
               <LeaveTypeBadge type={r.leaveType} />
             </div>
@@ -143,44 +187,12 @@ export function ApprovalQueue({ requests, onDecide = mockSubmit }: ApprovalQueue
       </ul>
 
       <div className="hidden rounded-lg border bg-card shadow-xs md:block">
-        <Table aria-label="Pending requests from your team">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Employee</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Dates</TableHead>
-              <TableHead>Balance</TableHead>
-              <TableHead>Reason</TableHead>
-              <TableHead className="text-right">Decision</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {requests.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell>
-                  <p className="font-medium">{r.employee.name}</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(r.createdAt)}</p>
-                </TableCell>
-                <TableCell>
-                  <LeaveTypeBadge type={r.leaveType} />
-                </TableCell>
-                <TableCell>
-                  <p className="font-medium">{formatDateRange(r.startDate, r.endDate)}</p>
-                  <p className="text-xs text-muted-foreground">{formatDays(r.days)}</p>
-                </TableCell>
-                <TableCell className="text-sm">
-                  <BalanceHint r={r} />
-                </TableCell>
-                <TableCell className="max-w-56 truncate" title={r.reason}>
-                  {r.reason}
-                </TableCell>
-                <TableCell>
-                  <div className="flex justify-end">{actions(r, "sm")}</div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <SortableTable
+          label="Pending requests awaiting you"
+          columns={columns}
+          rows={requests}
+          nav={nav}
+        />
       </div>
 
       <DecisionDialog

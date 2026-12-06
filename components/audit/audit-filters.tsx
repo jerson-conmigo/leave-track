@@ -1,69 +1,67 @@
-import { Filter } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import type { AuditFilter, User } from "@/lib/data/types";
+import { FilterDate, FilterForm, FilterSelect } from "@/components/filters/filter-form";
+import { AUDIT_ACTIONS, type AuditEventFilter, type LeaveType, type User } from "@/lib/data/types";
 
-export const ALL_EMPLOYEES = "all";
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type AuditFiltersProps = {
-  employees: Pick<User, "id" | "name">[];
-  value: AuditFilter;
-};
+/** The date filters match UTC days while times show in PHT (TASK-065 owns any change). */
+export const AUDIT_DATE_NOTE =
+  "Dates match UTC days, while times are shown in PHT (UTC+8): an event between 12:00 AM and 8:00 AM PHT counts as the day before. Action applies to the event log only.";
 
 /**
- * URL-driven filters: a plain GET form, so the report is shareable/bookmarkable
- * and works without client JS. The page reads `searchParams`.
+ * TASK-050 (US-23) — URL-driven filters for the audit report. Employee, leave type and dates apply
+ * to both the event log and the resolution events.
  */
-export function AuditFilters({ employees, value }: AuditFiltersProps) {
+export function AuditFilters({
+  employees,
+  types,
+  value,
+  keep,
+}: {
+  employees: Pick<User, "id" | "name">[];
+  types: Pick<LeaveType, "id" | "name">[];
+  value: AuditEventFilter;
+  keep?: Record<string, string | undefined>;
+}) {
   return (
-    <form
-      method="get"
+    <FilterForm
       action="/audit"
-      aria-label="Filter audit report"
-      className="grid gap-4 rounded-lg border bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end"
+      keep={keep}
+      label="Filter audit report"
+      fields={{
+        employee: value.employeeId ?? "",
+        type: value.leaveTypeId ?? "",
+        action: value.action ?? "",
+        from: value.from ?? "",
+        to: value.to ?? "",
+      }}
+      note={AUDIT_DATE_NOTE}
     >
-      <div className="grid gap-2 sm:col-span-2 lg:col-span-1">
-        <Label htmlFor="audit-employee">Employee</Label>
-        <Select name="employee" defaultValue={value.employeeId ?? ALL_EMPLOYEES}>
-          <SelectTrigger id="audit-employee" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_EMPLOYEES}>All employees</SelectItem>
-            {employees.map((e) => (
-              <SelectItem key={e.id} value={e.id}>
-                {e.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="audit-from">From</Label>
-        <Input id="audit-from" name="from" type="date" defaultValue={value.from} />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="audit-to">To</Label>
-        <Input id="audit-to" name="to" type="date" defaultValue={value.to} min={value.from} />
-      </div>
-      <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
-        <Button type="submit" className="flex-1 lg:flex-none">
-          <Filter aria-hidden />
-          Apply
-        </Button>
-        <Button variant="outline" asChild className="flex-1 lg:flex-none">
-          <Link href="/audit">Reset</Link>
-        </Button>
-      </div>
-    </form>
+      <FilterSelect
+        id="audit-employee"
+        name="employee"
+        label="Employee"
+        value={value.employeeId}
+        allLabel="All employees"
+        options={employees.map((e) => ({ value: e.id, label: e.name }))}
+      />
+      <FilterSelect
+        id="audit-type"
+        name="type"
+        label="Leave type"
+        value={value.leaveTypeId}
+        allLabel="All types"
+        options={types.map((t) => ({ value: t.id, label: t.name }))}
+      />
+      <FilterSelect
+        id="audit-action"
+        name="action"
+        label="Action"
+        value={value.action}
+        allLabel="All actions"
+        options={AUDIT_ACTIONS.map((a) => ({ value: a, label: capital(a) }))}
+      />
+      <FilterDate id="audit-from" name="from" label="From" value={value.from} />
+      <FilterDate id="audit-to" name="to" label="To" value={value.to} />
+    </FilterForm>
   );
 }

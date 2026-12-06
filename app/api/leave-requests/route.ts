@@ -1,12 +1,13 @@
 import type { NextRequest } from "next/server";
-import { z } from "zod";
 import { AppError } from "@/lib/api/errors";
+import { listMine, listQueue, parseListPaging } from "@/lib/api/leave-request-list";
 import { ok } from "@/lib/api/response";
 import { withErrorHandler } from "@/lib/api/with-error-handler";
 import { getSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import type { MyLeaveContext, TeamQueue } from "@/lib/data/types";
 import { getSubmitDeps, submitLeaveRequest } from "@/lib/leave-requests";
+import { ListQuerySchema } from "@/lib/validation/api";
 
 /**
  * POST /api/leave-requests — submit a leave request (US-01, TASK-011).
@@ -31,12 +32,6 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   return ok(result, { status: 201 });
 });
 
-const ListQuerySchema = z.object({
-  scope: z.enum(["mine", "team"], { error: "Unsupported scope." }),
-  // Only meaningful for scope=team: the queue shows pending requests by default.
-  status: z.enum(["pending", "all"], { error: "Unsupported status." }).default("pending"),
-});
-
 const NO_STORE = { headers: { "Cache-Control": "private, no-store" } };
 
 /**
@@ -46,13 +41,17 @@ const NO_STORE = { headers: { "Cache-Control": "private, no-store" } };
  *   (confirmed, pending shown separately, as of the last accrual run) and their
  *   own requests.  200 { success: true, data: { balances, requests } }
  *
- * scope=team (US-04, BR-02): a MANAGER's queue of their direct reports' requests,
- *   scoped in SQL by users.manager_id = <session user>. `status=pending` (default)
+ * scope=team (US-04, US-15, BR-02, BR-10): the approvals queue of a MANAGER or HR ADMIN —
+ *   the requests they may decide, scoped in SQL by public.can_decide(<session user>, …). `status=pending` (default)
  *   or `all`. The role check lives here because proxy.ts's route→role matrix only
  *   covers pages.  200 { success: true, data: { requests } } · 403 FORBIDDEN
  *
+ * TASK-050 (opt-in): `requestStatus` (mine), `person` (team), `type`, `from`, `to`, `limit`,
+ * `cursor`. With `limit` or `cursor` the answer is one page plus `nextCursor`. `scope=team&
+ * status=all` ignores them. Without them the answer is unchanged.
+ *
  * The subject is ALWAYS the session user — `userId` / `managerId` query params
- * are ignored. 400 VALIDATION_ERROR (bad scope/status) · 401 UNAUTHENTICATED
+ * are ignored. 400 VALIDATION_ERROR (bad scope/status/filter/cursor) · 401 UNAUTHENTICATED
  */
 export const GET = withErrorHandler(async (req: NextRequest) => {
   const session = await getSession();
@@ -64,14 +63,31 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   }
 
   if (query.data.scope === "team") {
-    if (session.role !== "manager") {
-      throw new AppError("FORBIDDEN", "Only managers can view a team queue.");
+    // TASK-026: managers and HR Admins have a queue; its contents are scoped in SQL (can_decide).
+    if (session.role !== "manager" && session.role !== "hr_admin") {
+      throw new AppError("FORBIDDEN", "Only managers and HR Admins can view an approvals queue.");
+    }
+    const paging =
+      query.data.status === "pending" ? parseListPaging(req.nextUrl.searchParams) : null;
+    if (paging) {
+      const data: TeamQueue = await listQueue(session.userId, paging);
+      return ok(data, NO_STORE);
     }
     const requests = await repository.listTeamRequests(
       session.userId,
       query.data.status === "pending" ? { status: "pending" } : undefined,
     );
     const data: TeamQueue = { requests };
+    return ok(data, NO_STORE);
+  }
+
+  const paging = parseListPaging(req.nextUrl.searchParams);
+  if (paging) {
+    const [balances, list] = await Promise.all([
+      repository.getBalances(session.userId),
+      listMine(session.userId, paging),
+    ]);
+    const data: MyLeaveContext = { balances, ...list };
     return ok(data, NO_STORE);
   }
 

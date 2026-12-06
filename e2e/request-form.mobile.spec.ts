@@ -3,6 +3,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   expectNotUnderHeader,
+  expectSelectsNotClipped,
   expectTapTargets,
   expectVisibleFocus,
   focusedLabel,
@@ -11,6 +12,7 @@ import {
   tabUntil,
   test,
   USERS,
+  future,
 } from "./helpers";
 
 /**
@@ -44,14 +46,14 @@ test.describe("submit-request form on mobile", () => {
 
     await field.type(page).tap();
     await page.getByRole("option", { name: /Vacation/ }).tap();
-    await field.start(page).fill("2027-04-05");
-    await field.end(page).fill("2027-04-09"); // 5 days vs 0.25 available → alert
+    await field.start(page).fill(future("2027-04-05"));
+    await field.end(page).fill(future("2027-04-09")); // 5 days vs 0.25 available → alert
     await expect(page.getByText("This is more than your Vacation balance")).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await field.reason(page).fill("Family trip");
     await field.submit(page).tap();
-    await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent to your manager");
+    await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent for approval");
     await expectNoHorizontalOverflow(page);
   });
 
@@ -66,15 +68,15 @@ test.describe("submit-request form on mobile", () => {
     await page.getByRole("option", { name: /Sick/ }).tap();
     await expect(field.type(page)).toContainText("Sick");
 
-    await field.start(page).fill("2027-03-01");
-    await field.end(page).fill("2027-03-02");
+    await field.start(page).fill(future("2027-03-01"));
+    await field.end(page).fill(future("2027-03-02"));
     await field.reason(page).tap();
     await field.reason(page).fill("Recovering from a cold");
     await field.submit(page).scrollIntoViewIfNeeded();
     await field.submit(page).tap();
 
     const toast = page.locator("[data-sonner-toast]");
-    await expect(toast).toContainText("Request sent to your manager");
+    await expect(toast).toContainText("Request sent for approval");
     const t = (await toast.boundingBox())!;
     expect(t.x).toBeGreaterThanOrEqual(0);
     expect(t.x + t.width).toBeLessThanOrEqual(vw + 1);
@@ -105,6 +107,13 @@ test.describe("submit-request form on mobile", () => {
   test("200% text: still no horizontal overflow (WCAG 1.4.4 / 1.4.10)", async ({ page }) => {
     await enlargeText(page);
     await expectNoHorizontalOverflow(page);
+  });
+
+  test("200% text: the leave-type field wraps — nothing clipped, still a 44px target (TASK-055)", async ({
+    page,
+  }) => {
+    await enlargeText(page);
+    await expectSelectsNotClipped(page);
   });
 
   test("keyboard only: logical order, operable select, submit with Enter", async ({ page }) => {
@@ -142,19 +151,22 @@ test.describe("submit-request form on mobile", () => {
 
     await page.keyboard.press("Tab");
     await expect(field.start(page)).toBeFocused();
-    await page.keyboard.type("03012027"); // mm dd yyyy segments (en-US)
+    // TASK-027: dates relative to today; typed as mm dd yyyy segments (en-US).
+    const [start, end] = [future("2027-03-01"), future("2027-03-02")];
+    const typed = (iso: string) => `${iso.slice(5, 7)}${iso.slice(8, 10)}${iso.slice(0, 4)}`;
+    await page.keyboard.type(typed(start));
     // Chromium makes each date segment (mm/dd/yyyy) its own Tab stop, so tab until the
     // next field instead of assuming one press (bounded, so a trap would still fail).
     await tabUntil(page, field.end(page), 5);
-    await page.keyboard.type("03022027");
-    await expect(field.start(page)).toHaveValue("2027-03-01");
-    await expect(field.end(page)).toHaveValue("2027-03-02");
+    await page.keyboard.type(typed(end));
+    await expect(field.start(page)).toHaveValue(start);
+    await expect(field.end(page)).toHaveValue(end);
 
     await tabUntil(page, field.reason(page), 5);
     await page.keyboard.type("Keyboard-only request");
     await field.submit(page).focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent to your manager");
+    await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent for approval");
   });
 
   test("visible focus indicator on every form control, the menu button and the user menu", async ({
@@ -178,6 +190,8 @@ test.describe("submit-request form on mobile", () => {
   });
 
   test("no serious/critical accessibility violations (empty and with errors)", async ({ page }) => {
+    // TASK-076: scan the form once it is ready, not while its controls are being released.
+    await expect(field.submit(page)).toBeEnabled();
     expect(await seriousA11yViolations(page)).toEqual([]);
     await field.submit(page).tap();
     await expect(page.locator('[data-slot="form-message"]').first()).toBeVisible();
@@ -196,14 +210,16 @@ test("Unpaid: no balance warning even for a long range, and it submits (US-08 AC
   await expect(unpaid).toContainText("not tracked");
   await unpaid.tap();
   await expect(page.getByRole("listbox")).toBeHidden();
-  await page.locator('input[name="startDate"]').fill("2027-05-01");
-  await page.locator('input[name="endDate"]').fill("2027-07-31");
-  await expect(page.getByText("92 days requested")).toBeVisible();
+  await page.locator('input[name="startDate"]').fill(future("2027-05-01"));
+  await page.locator('input[name="endDate"]').fill(future("2027-07-29"));
+  // TASK-038: 90 calendar days (the maximum) preview as WORKING days.
+  await expect(page.getByText(/^\d+ days requested \(working days/)).toBeVisible();
+  await expect(page.getByText(/^90 days requested/)).toHaveCount(0);
   // The over-balance alert must NOT appear for an untracked type.
   await expect(page.getByText(/more than your .* balance/)).toHaveCount(0);
   await page.locator('textarea[name="reason"]').fill("Sabbatical");
   await page.getByRole("button", { name: "Submit request" }).tap();
-  await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent to your manager");
+  await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent for approval");
 });
 
 test("sign-in through the real login form works by touch on mobile", async ({ page }) => {
@@ -213,4 +229,87 @@ test("sign-in through the real login form works by touch on mobile", async ({ pa
   await page.getByRole("button", { name: "Sign in" }).tap();
   await expect(page).toHaveURL(/\/requests\/new$/);
   await expectNoHorizontalOverflow(page);
+});
+
+test("TASK-038: the working-day preview and the Holidays page pass at every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/requests/new");
+  await expect(page.locator('input[name="startDate"]')).toBeEnabled(); // TASK-076: ready
+  await page.locator('input[name="startDate"]').fill(future("2027-03-01")); // Monday
+  await page.locator('input[name="endDate"]').fill(future("2027-03-14")); // Sunday
+  await expect(page.getByText("10 days requested (working days")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.locator('input[name="endDate"]').fill(future("2027-03-01"));
+  await page.locator('input[name="startDate"]').fill(future("2027-03-06")); // Saturday
+  await page.locator('input[name="endDate"]').fill(future("2027-03-07"));
+  await expect(page.getByText("These dates have no working days")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  await signInAs(context, "hr_admin", USERS.carla);
+  await page.goto("/holidays");
+  await expect(page.getByText("Christmas Day (sample)").first()).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+});
+
+test("TASK-038 B: the holiday / rest day work page passes at every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/work-requests");
+  await expect(page.getByRole("heading", { name: "Weekend & holiday work" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+});
+
+test("TASK-060: the leave calendar — a range across a weekend, at every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/requests/new");
+  await expect(page.locator('input[name="startDate"]')).toBeEnabled(); // TASK-076: ready
+  const monday = future("2027-03-01");
+  // TASK-068: only the start is typed, so the calendar tap is the END (a tap on a complete range
+  // would start a new selection).
+  await page.locator('input[name="startDate"]').fill(monday);
+  // Sunday of that week, picked on the calendar (muted, still selectable).
+  const d = new Date(`${monday}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 6);
+  const month = d.toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
+  const sunday = page.getByRole("button", {
+    name: new RegExp(`^(Today, )?Sunday ${d.getUTCDate()} ${month} ${d.getUTCFullYear()}, `),
+  });
+  await expect(sunday).toBeEnabled();
+  await sunday.tap();
+  await expect(page.getByText("5 days requested (working days")).toBeVisible();
+  await expect(page.getByText(/\(7 calendar days\)/)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
+});
+
+test("TASK-061: holiday names and the balance after the request fit every viewport", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "employee", USERS.ana);
+  await page.goto("/requests/new");
+  await page.locator('main button[role="combobox"]').tap();
+  await page.getByRole("option", { name: /^Sick/ }).tap();
+  await page.locator('input[name="startDate"]').fill("2026-12-21"); // Mon, with the sample holidays
+  await page.locator('input[name="endDate"]').fill("2026-12-31"); // Christmas and Rizal Day
+  await expect(
+    page.getByRole("list", { name: "Holidays in your range (not counted)" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await expect(page.getByText(/Available after this request:/)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectTapTargets(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
 });

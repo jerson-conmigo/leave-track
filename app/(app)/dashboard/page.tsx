@@ -4,10 +4,13 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { BalanceCard } from "@/components/leave/balance-card";
 import { RequestList } from "@/components/leave/request-list";
+import { ResolutionBanner } from "@/components/resolutions/resolution-banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
+import { formatTimeLeft } from "@/lib/format";
+import { cancelLeaveRequestAction } from "@/app/(app)/requests/actions";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -43,13 +46,17 @@ function StatCard(props: {
 
 export default async function DashboardPage() {
   const session = await requireSession();
-  const [balances, requests, team, stats] = await Promise.all([
+  const [canRequest, balances, requests, team, stats, resolution, overdrawn] = await Promise.all([
+    // TASK-045 (AC6): nobody can approve this person → no leave widgets or New request.
+    repository.canBeApproved(session.userId),
     repository.getBalances(session.userId),
     repository.listMyRequests(session.userId),
     session.role === "manager"
       ? repository.listTeamRequests(session.userId, { status: "pending" })
       : null,
     session.role === "hr_admin" ? repository.getOrgStats() : null,
+    repository.getMyResolution(session.userId), // TASK-036: own rows only
+    repository.listOverdrawnRequestIds(session.userId),
   ]);
   const firstName = session.name.split(" ")[0];
 
@@ -57,16 +64,30 @@ export default async function DashboardPage() {
     <>
       <PageHeader
         title={`Hi, ${firstName}`}
-        description="Here's your leave at a glance."
+        description={
+          canRequest
+            ? "Here's your leave at a glance."
+            : "Nobody can approve your leave requests yet, so your leave pages are hidden. Contact HR to set up who approves them."
+        }
         action={
-          <Button asChild className="w-full sm:w-auto">
-            <Link href="/requests/new">
-              <CalendarPlus aria-hidden />
-              New request
-            </Link>
-          </Button>
+          canRequest ? (
+            <Button asChild className="w-full sm:w-auto">
+              <Link href="/requests/new">
+                <CalendarPlus aria-hidden />
+                New request
+              </Link>
+            </Button>
+          ) : undefined
         }
       />
+
+      {canRequest ? (
+        <ResolutionBanner
+          resolution={resolution}
+          balances={balances}
+          timeLeft={resolution ? formatTimeLeft(resolution.respondBy) : null}
+        />
+      ) : null}
 
       {team || stats ? (
         <section
@@ -110,39 +131,48 @@ export default async function DashboardPage() {
         </section>
       ) : null}
 
-      <section aria-labelledby="balances-heading" className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="balances-heading" className="text-lg font-semibold">
-            Your balance
-          </h2>
-          <Link
-            href="/balance"
-            className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline md:min-h-0"
-          >
-            Details
-          </Link>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {balances.map((b) => (
-            <BalanceCard key={b.leaveType.id} balance={b} variant="compact" />
-          ))}
-        </div>
-      </section>
+      {canRequest ? (
+        <>
+          <section aria-labelledby="balances-heading" className="mb-8">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 id="balances-heading" className="text-lg font-semibold">
+                Your balance
+              </h2>
+              <Link
+                href="/balance"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline md:min-h-0"
+              >
+                Details
+              </Link>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {balances.map((b) => (
+                <BalanceCard key={b.leaveType.id} balance={b} variant="compact" />
+              ))}
+            </div>
+          </section>
 
-      <section aria-labelledby="recent-heading">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="recent-heading" className="text-lg font-semibold">
-            Recent requests
-          </h2>
-          <Link
-            href="/requests"
-            className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline md:min-h-0"
-          >
-            View all
-          </Link>
-        </div>
-        <RequestList requests={requests.slice(0, 3)} label="Recent leave requests" />
-      </section>
+          <section aria-labelledby="recent-heading">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 id="recent-heading" className="text-lg font-semibold">
+                Recent requests
+              </h2>
+              <Link
+                href="/requests"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline md:min-h-0"
+              >
+                View all
+              </Link>
+            </div>
+            <RequestList
+              requests={requests.slice(0, 3)}
+              label="Recent leave requests"
+              onCancel={cancelLeaveRequestAction}
+              overdrawnIds={new Set(overdrawn)}
+            />
+          </section>
+        </>
+      ) : null}
     </>
   );
 }
