@@ -1,7 +1,6 @@
 import type { CookieIO } from "@/lib/auth/cookie-io";
 import type { AssuranceLevel, AuthProvider } from "@/lib/auth/provider";
 import { clearProviderCookies, createSupabaseServerClient } from "@/lib/auth/supabase/client";
-import { logger } from "@/lib/logger";
 
 /**
  * The Supabase Auth half of the auth port (TASK-024, ADR-LeaveTrack-E004). Every
@@ -48,13 +47,22 @@ const WRONG_CODE = new Set([
   "mfa_challenge_expired",
 ]);
 
+/**
+ * This module is reached from proxy.ts, which Netlify bundles into an edge handler that
+ * cannot load externalized packages — so it must not import `@/lib/logger` (pino). One
+ * JSON line in the same shape (level 40 = warn), error codes only.
+ */
 const warn = (error: { code?: string; status?: number } | null | unknown, msg: string) =>
-  logger.warn(
-    {
+  // eslint-disable-next-line no-console -- pino cannot be imported here (see above)
+  console.warn(
+    JSON.stringify({
+      level: 40,
+      time: new Date().toISOString(),
+      app: "leave-track",
       code: (error as { code?: string })?.code,
       status: (error as { status?: number })?.status,
-    },
-    msg,
+      msg,
+    }),
   );
 
 export const supabaseAccount: SupabaseAccount = {
