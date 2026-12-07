@@ -768,9 +768,9 @@
     "semantic_hash": ""
   },
   "lib/db/postgres.ts": {
-    "mtime": 1795524541.1358395,
-    "seen": 1795524544.140127,
-    "ast_hash": "2df451394ee443dd207fb01194c5469d",
+    "mtime": 1796614310.0855124,
+    "seen": 1796614317.9608479,
+    "ast_hash": "86c55a19ab6c15d2dd27f5eeb0909481",
     "semantic_hash": ""
   },
   "lib/db/sql.ts": {
@@ -1752,15 +1752,15 @@
     "semantic_hash": ""
   },
   "tests/support/dates.ts": {
-    "mtime": 1796561806.0864449,
-    "seen": 1796561879.3304782,
-    "ast_hash": "9218599d366387d84e7bdbe9dedfc4c5",
+    "mtime": 1796616962.1187742,
+    "seen": 1796616969.98109,
+    "ast_hash": "fa01f6fe8155053c520c97bac44f8a6a",
     "semantic_hash": ""
   },
   "tests/leave-requests/request-integrity.test.ts": {
-    "mtime": 1796561806.0707457,
-    "seen": 1796561879.3304021,
-    "ast_hash": "a31145174fe3632b03f5884440996279",
+    "mtime": 1796616940.53246,
+    "seen": 1796616948.29884,
+    "ast_hash": "9ceb916f0fb82b5a9a7293fde010efec",
     "semantic_hash": ""
   },
   "e2e/request-integrity.spec.ts": {
@@ -1884,9 +1884,9 @@
     "semantic_hash": ""
   },
   "tests/leave-requests/cancel.test.ts": {
-    "mtime": 1796561806.068761,
-    "seen": 1796561879.3303812,
-    "ast_hash": "41d0457e43716adc631996686176ed7d",
+    "mtime": 1796616955.2739253,
+    "seen": 1796616962.0421681,
+    "ast_hash": "f63044559ff1fd1b3185ab8bff5238b4",
     "semantic_hash": ""
   },
   "e2e/cancel-request.spec.ts": {
@@ -3756,9 +3756,9 @@
     "semantic_hash": ""
   },
   "knowledge/patterns/time-and-timestamps.md": {
-    "mtime": 1796561805.9672196,
-    "seen": 1796561879.330903,
-    "ast_hash": "da0e23a2146f8d87c6c0086c54e531be",
+    "mtime": 1796617348.750679,
+    "seen": 1796617356.893164,
+    "ast_hash": "acb19c8b7a105a05b7cb0d78202953f1",
     "semantic_hash": ""
   },
   "knowledge/retros/2026-12-02-task-049-calendar.md": {
@@ -4101,6 +4101,12 @@
     "mtime": 1796561805.8593302,
     "seen": 1796561879.330867,
     "ast_hash": "033d76e8efedef97dba09466a799f047",
+    "semantic_hash": ""
+  },
+  "knowledge/retros/task-081-weekend-tests.md": {
+    "mtime": 1796617368.0857034,
+    "seen": 1796617376.5108218,
+    "ast_hash": "b3a6be5d7dbcdf6c1975a612ea7bf173",
     "semantic_hash": ""
   }
 }

@@ -22,3 +22,20 @@
   person already follows Philippine Time, so between 00:00 and 08:00 PHT the two disagree by a day.
 - **Text built on the server for other channels** (notification emails, TASK-058) must use the same
   formatters, not `toLocale*`.
+
+## Test dates must work on every weekday (learned in TASK-081)
+
+- **`daysFromToday(n)` has a different weekday every day the suite runs.** Leave counts business days
+  (TASK-038), so a request whose dates are only Saturday and Sunday is refused ("These dates have no
+  working days"). A test that books a single day or a short range straight from `daysFromToday` passes
+  Monday to Friday and fails every weekend; TASK-081 found four such cases.
+- **Fix the test, keep the intent.** Anchor far-future dates on a Monday (`mondayOffset(70) - 70` shift),
+  or move one weekend day to the next weekday (`weekday()` in `cancel.test.ts`). Leave dates near today
+  alone: they test the past-start and backdate boundaries relative to today. A test that expects a
+  day count (`before - 2`) needs a range with a fixed count, such as Monday to Tuesday.
+- **Prove it with a fake clock, not by waiting for a Saturday.** Run the file with only `Date` faked
+  (`vi.useFakeTimers({ toFake: ["Date"], now, shouldAdvanceTime: true })` in a throwaway setup file)
+  for each of the seven weekdays and count failures that say "no working days". Before the fix:
+  Saturday and Sunday fail; after: none. Do not read the other failures of such a run as weekday bugs:
+  PGlite stamps rows with its own clock, so a faked JavaScript clock reorders audit rows
+  (`['cancelled','submitted']`), which is a limit of the check, not of the tests.

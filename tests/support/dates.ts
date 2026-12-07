@@ -13,7 +13,12 @@ import { holidays } from "@/lib/data/mock/fixtures";
 export const REFERENCE_ANCHOR = "2027-01-01";
 const DAY_MS = 86_400_000;
 
-/** Today (UTC) plus `days`, as YYYY-MM-DD. */
+/**
+ * Today (UTC) plus `days`, as YYYY-MM-DD. The weekday of the result depends on the day the suite
+ * runs, and a request needs a working day (TASK-038): never book a single day or a short range
+ * straight from this — go through `mondayOffset` (or move a weekend to Monday) first, or the
+ * test fails every Saturday and Sunday (TASK-081).
+ */
 export function daysFromToday(days: number, now: Date = new Date()): string {
   const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
   return new Date(today + days * DAY_MS).toISOString().slice(0, 10);

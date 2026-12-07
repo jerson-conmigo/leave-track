@@ -22,7 +22,7 @@ import {
   OVERLAP_MESSAGE,
 } from "@/lib/validation/leave-request";
 import { asHistorical, closeAfterEachTest, createTestDb } from "../db/helpers";
-import { daysFromToday } from "../support/dates";
+import { daysFromToday, mondayOffset } from "../support/dates";
 
 /**
  * TASK-027 (US-16 AC1–AC2, BR-13, ARCH D10) — request integrity on BOTH stores with one case
@@ -33,7 +33,12 @@ import { daysFromToday } from "../support/dates";
  */
 const { Vacation, Sick, Unpaid } = LEAVE_TYPE_IDS;
 const { ana, jordan, ben } = USER_IDS;
-const d = daysFromToday;
+// TASK-081: leave counts business days, so a range that is only Saturday and Sunday is refused.
+// Far-future dates (60+ days out) are shifted so d(70) is always a Monday — every range below
+// then spans a working day whatever weekday the suite runs on. Dates near today (the backdate
+// and "today" cases) are not shifted: they test the boundary relative to today.
+const FAR_SHIFT = mondayOffset(70) - 70;
+const d = (days: number) => daysFromToday(days >= 60 ? days + FAR_SHIFT : days);
 
 type Backend = {
   submitStore: SubmitStore;
