@@ -1,7 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import { leaveTypeMeta } from "@/components/leave/leave-type-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { BalanceSummary } from "@/lib/data/types";
 import { formatDayNumber, formatDays, formatTimestampDate } from "@/lib/format";
 import { leaveTypeLabel } from "@/lib/leave-types/labels";
@@ -123,25 +122,6 @@ export function BalanceCard({ balance, variant = "full" }: BalanceCardProps) {
             ) : null}
           </>
         )}
-      </CardContent>
-    </Card>
-  );
-}
-
-export function BalanceCardSkeleton() {
-  return (
-    <Card className="gap-4 py-5" aria-hidden>
-      <CardHeader className="px-5">
-        <div className="flex items-center gap-3">
-          <Skeleton className="size-9 rounded-lg" />
-          <div className="space-y-1.5">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-3 w-24" />
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="px-5">
-        <Skeleton className="h-8 w-36" />
       </CardContent>
     </Card>
   );

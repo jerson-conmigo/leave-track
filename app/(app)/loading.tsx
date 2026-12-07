@@ -1,18 +1,17 @@
-import { BalanceCardSkeleton } from "@/components/leave/balance-card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { BalanceTilesSkeleton } from "@/components/skeletons/cards";
+import {
+  BlockSkeleton,
+  PageHeaderSkeleton,
+  PageLoading,
+} from "@/components/skeletons/page-loading";
 
+/** The fallback for any signed-in page that has no loading layout of its own (TASK-069). */
 export default function Loading() {
   return (
-    <div role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">Loading…</span>
-      <Skeleton className="mb-2 h-8 w-48" />
-      <Skeleton className="mb-6 h-4 w-72 max-w-full" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <BalanceCardSkeleton />
-        <BalanceCardSkeleton />
-        <BalanceCardSkeleton />
-      </div>
-      <Skeleton className="mt-8 h-48 w-full rounded-lg" />
-    </div>
+    <PageLoading name="app">
+      <PageHeaderSkeleton />
+      <BalanceTilesSkeleton />
+      <BlockSkeleton className="mt-8 h-48" />
+    </PageLoading>
   );
 }
