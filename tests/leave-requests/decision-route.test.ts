@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LEAVE_TYPE_IDS, USER_IDS } from "@/lib/data/mock/fixtures";
-import { mockDb } from "@/lib/data/mock/store";
+import { mockDb, resetMockDb } from "@/lib/data/mock/store";
 
 /**
  * TASK-014 — POST /api/leave-requests/:id/decision: HTTP contract and envelope.
@@ -33,6 +33,9 @@ const post = (id: string, body: unknown) =>
   );
 
 beforeEach(() => {
+  // TASK-079: the in-memory store is shared by every test in this file. Start each one from the
+  // seed so no test depends on a decision an earlier one made (the order is shuffled in checks).
+  resetMockDb();
   getSession.mockReset();
   getSession.mockResolvedValue(BEN);
 });
@@ -58,6 +61,7 @@ describe("POST /api/leave-requests/:id/decision", () => {
   });
 
   it("409 when deciding the same request again", async () => {
+    expect((await post(req(4), { decision: "approve" })).status).toBe(200);
     const res = await post(req(4), { decision: "reject", reason: "Too late now" });
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("CONFLICT");

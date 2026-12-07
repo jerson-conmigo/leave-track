@@ -780,8 +780,8 @@
     "semantic_hash": ""
   },
   "tests/db/helpers.ts": {
-    "mtime": 1796561806.059227,
-    "seen": 1796561879.3303318,
+    "mtime": 1796635636.2384152,
+    "seen": 1796635646.419745,
     "ast_hash": "de21e36ceeb21fd2694149f06af6d859",
     "semantic_hash": ""
   },
@@ -804,8 +804,8 @@
     "semantic_hash": ""
   },
   "lib/leave-requests/memory-store.ts": {
-    "mtime": 1796561805.9982471,
-    "seen": 1796561879.3300512,
+    "mtime": 1796635696.2066956,
+    "seen": 1796635703.707396,
     "ast_hash": "cf9c85843bd94bd415b381a24285407b",
     "semantic_hash": ""
   },
@@ -942,9 +942,9 @@
     "semantic_hash": ""
   },
   "tests/leave-requests/decision-route.test.ts": {
-    "mtime": 1796561806.0696335,
-    "seen": 1796561879.3304,
-    "ast_hash": "9ed5c21668328e8f445b50b65ecd299a",
+    "mtime": 1796632113.5889866,
+    "seen": 1796632125.369238,
+    "ast_hash": "4ee3265f855dad3fa0f5559e178ec277",
     "semantic_hash": ""
   },
   "tests/db/sql-conventions.test.ts": {
@@ -1464,9 +1464,9 @@
     "semantic_hash": ""
   },
   "tests/db/pglite-lifecycle.test.ts": {
-    "mtime": 1796561806.059572,
-    "seen": 1796561879.3303318,
-    "ast_hash": "67e3a7d2f9667664703ee834d4de6b5c",
+    "mtime": 1796632231.52109,
+    "seen": 1796632239.8646421,
+    "ast_hash": "50357f2681f4e765059a200ee4df7c58",
     "semantic_hash": ""
   },
   "e2e-supabase/identities.ts": {
@@ -4263,6 +4263,18 @@
     "mtime": 1796630045.0935178,
     "seen": 1796630117.857721,
     "ast_hash": "4525989dc90a417f269b6ff572b658e1",
+    "semantic_hash": ""
+  },
+  "knowledge/patterns/test-independence.md": {
+    "mtime": 1796632263.9392219,
+    "seen": 1796632272.827852,
+    "ast_hash": "2a3359d3eedd85ddfcb3a378eab3d818",
+    "semantic_hash": ""
+  },
+  "knowledge/retros/task-079-order-dependent-tests.md": {
+    "mtime": 1796635714.0943975,
+    "seen": 1796635722.168391,
+    "ast_hash": "9eadbfea64ce286becf29bc99ca41ee3",
     "semantic_hash": ""
   }
 }
