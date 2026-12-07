@@ -3,6 +3,7 @@ import { listHref } from "@/components/filters/list-pager";
 import {
   SoftClear,
   SoftForm,
+  SoftDate,
   SoftInput,
   SoftSelect,
   SoftSubmit,
@@ -144,7 +145,7 @@ export function FilterDate({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <SoftInput id={id} name={name} type="date" defaultValue={value ?? ""} />
+      <SoftDate id={id} name={name} defaultValue={value ?? ""} />
     </div>
   );
 }

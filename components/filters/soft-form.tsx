@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createContext, useContext, useLayoutEffect, useTransition } from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ReadyFieldset } from "@/components/ui/ready-fieldset";
@@ -88,6 +89,14 @@ export function SoftInput({
 }: Omit<React.ComponentProps<"input">, "name"> & { name: string }) {
   const { register } = useFormContext<Record<string, string>>();
   return <Input {...props} {...register(name)} />;
+}
+
+export function SoftDate({
+  name,
+  ...props
+}: Omit<React.ComponentProps<"input">, "name" | "type"> & { name: string }) {
+  const { register } = useFormContext<Record<string, string>>();
+  return <DateField {...props} {...register(name)} />;
 }
 
 /**
