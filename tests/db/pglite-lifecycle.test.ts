@@ -11,7 +11,11 @@ import { closeAfterEachTest, closeAll, createTestDb, migratedDb } from "./helper
  * Real PGlite throughout; the structural part keeps the pattern from coming back.
  */
 
-describe("closeAfterEachTest — real PGlite", () => {
+// TASK-079: these four tests are a deliberate CHAIN — the 2nd and 4th check what the tracker's
+// afterEach hook did to the databases the test BEFORE them opened ("closed before the next test
+// starts"). That only means something in this order, so the suite opts out of shuffling; the
+// rest of the file and the whole project still run shuffled.
+describe("closeAfterEachTest — real PGlite", { shuffle: false }, () => {
   const track = closeAfterEachTest();
   let fromPassingTest: PGlite | undefined;
   let fromFailingTest: PGlite | undefined;
