@@ -29,6 +29,12 @@ export function getSql(): SqlClient | null {
   if (!env.DATABASE_URL) return null;
   globalForDb.__leaveTrackSql ??= postgres(env.DATABASE_URL, {
     prepare: false, // transaction-mode poolers can't hold prepared statements
+    // One in-flight query per connection. postgres.js otherwise pipelines concurrent queries
+    // down one connection, and Supavisor in transaction mode (port 6543) stalls on that: with
+    // Promise.all the extra queries hang until the 2-minute statement timeout (the dashboard
+    // never finishes loading; Netlify requests hit their 30 s cap). Reproduced against the
+    // hosted pooler: 7 parallel queries all complete with this, most hang without it.
+    max_pipeline: 1,
     max: env.DATABASE_POOL_MAX,
     idle_timeout: 20,
     connect_timeout: 10,
