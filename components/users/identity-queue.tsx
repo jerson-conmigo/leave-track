@@ -52,7 +52,7 @@ export function IdentityQueue({
   }
 
   return (
-    <section aria-labelledby="identity-queue" className="mb-10 flex flex-col gap-3">
+    <section aria-labelledby="identity-queue" className="flex flex-col gap-3">
       <h2 id="identity-queue" className="text-lg font-semibold">
         Name and email change requests
       </h2>

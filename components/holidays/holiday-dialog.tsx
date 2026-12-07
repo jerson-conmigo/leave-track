@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -92,9 +93,8 @@ export function HolidayDialog({
         <div className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor={ids.date}>Date</Label>
-            <Input
+            <DateField
               id={ids.date}
-              type="date"
               value={date}
               disabled={pending}
               onChange={(e) => setDate(e.target.value)}

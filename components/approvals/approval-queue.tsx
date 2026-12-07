@@ -162,31 +162,33 @@ export function ApprovalQueue({
 
   return (
     <>
-      <ul aria-label="Pending requests awaiting you" className="flex flex-col gap-3 md:hidden">
+      <ul aria-label="Pending requests awaiting you" className="flex flex-col gap-3 xl:hidden">
         {requests.map((r) => (
-          <li key={r.id} className="rounded-lg border bg-card p-4 shadow-xs">
-            <div className="flex items-start justify-between gap-3">
+          <li key={r.id} className="min-w-0 rounded-lg border bg-card p-4 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate font-medium">{r.employee.name}</p>
+                <p className="font-medium break-words">{r.employee.name}</p>
                 <p className="text-xs text-muted-foreground">
                   Requested {formatTimestampDate(r.createdAt)}
                 </p>
               </div>
               <LeaveTypeBadge type={r.leaveType} />
             </div>
-            <p className="mt-3 text-sm font-medium">
+            <p className="mt-3 text-sm font-medium break-words">
               {formatDateRange(r.startDate, r.endDate)} · {formatDays(r.days)}
             </p>
             <p className="mt-1 text-sm">
               <BalanceHint r={r} />
             </p>
             <p className="mt-2 text-sm break-words text-muted-foreground">{r.reason}</p>
-            <div className="mt-4 [&_button]:flex-1 [&>div]:flex">{actions(r, "default")}</div>
+            <div className="mt-4 [&_button]:flex-1 [&>div]:flex [&>div]:flex-wrap">
+              {actions(r, "default")}
+            </div>
           </li>
         ))}
       </ul>
 
-      <div className="hidden rounded-lg border bg-card shadow-xs md:block">
+      <div className="hidden rounded-lg border bg-card shadow-xs xl:block">
         <SortableTable
           label="Pending requests awaiting you"
           columns={columns}

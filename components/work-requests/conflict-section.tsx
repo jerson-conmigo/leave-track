@@ -15,8 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatDateRange } from "@/lib/format";
 import type { ConflictDisposition, OpenConflict } from "@/lib/work-requests/types";
@@ -227,12 +228,11 @@ function ConflictDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor={ids.employee}>Employee</Label>
-              <select
+              <NativeSelect
                 id={ids.employee}
                 value={userId}
                 disabled={pending}
                 onChange={(e) => setUserId(e.target.value)}
-                className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-9 md:text-sm"
               >
                 <option value="">Choose…</option>
                 {employees.map((u) => (
@@ -240,13 +240,12 @@ function ConflictDialog({
                     {u.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="grid gap-2">
               <Label htmlFor={ids.date}>Date</Label>
-              <Input
+              <DateField
                 id={ids.date}
-                type="date"
                 value={workDate}
                 disabled={pending}
                 onChange={(e) => setWorkDate(e.target.value)}

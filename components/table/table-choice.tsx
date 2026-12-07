@@ -39,7 +39,7 @@ function Choice({
   const [shown, setShown] = useOptimistic(value);
   return (
     <ReadyFieldset>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
           <span className="sr-only">, {list}</span>

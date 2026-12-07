@@ -44,7 +44,7 @@ function OverdrawnNote() {
   );
 }
 
-/** An employee's own requests: stacked cards below md, a table from md up. */
+/** An employee's own requests: stacked cards below xl, a table from xl up (TASK-074: 7 columns overflow sooner at 200% text). */
 export function RequestList({
   requests,
   onCancel,
@@ -135,17 +135,19 @@ export function RequestList({
 
   return (
     <>
-      <ul aria-label={label} className="flex flex-col gap-3 md:hidden">
+      <ul aria-label={label} className="flex flex-col gap-3 xl:hidden">
         {requests.map((r) => (
-          <li key={r.id} className="rounded-lg border bg-card p-4 shadow-xs">
-            <div className="flex items-start justify-between gap-3">
+          <li key={r.id} className="min-w-0 rounded-lg border bg-card p-4 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <LeaveTypeBadge type={r.leaveType} />
               <StatusBadge status={r.status} withdrawn={r.decidedAt === null} />
             </div>
-            <p className="mt-3 font-medium">{formatDateRange(r.startDate, r.endDate)}</p>
+            <p className="mt-3 font-medium break-words">
+              {formatDateRange(r.startDate, r.endDate)}
+            </p>
             <p className="text-sm text-muted-foreground">{formatDays(r.days)}</p>
             <p className="mt-2 text-sm break-words">{r.reason}</p>
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-3 text-xs break-words text-muted-foreground">
               Requested {formatTimestampDate(r.createdAt)}
               {r.decidedByName && r.decidedAt
                 ? ` · ${r.status === "approved" ? "Approved" : "Rejected"} by ${r.decidedByName}`
@@ -162,7 +164,7 @@ export function RequestList({
         ))}
       </ul>
 
-      <div className="hidden rounded-lg border bg-card shadow-xs md:block">
+      <div className="hidden rounded-lg border bg-card shadow-xs xl:block">
         <SortableTable label={label} columns={columns} rows={requests} nav={nav} />
       </div>
     </>

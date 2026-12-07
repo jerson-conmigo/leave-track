@@ -6,6 +6,8 @@ import Link from "next/link";
 import { createContext, useContext, useLayoutEffect, useTransition } from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ReadyFieldset } from "@/components/ui/ready-fieldset";
 
 /**
@@ -77,7 +79,7 @@ export function SoftSelect({
   ...props
 }: Omit<React.ComponentProps<"select">, "name"> & { name: string }) {
   const { register } = useFormContext<Record<string, string>>();
-  return <select defaultValue={defaultValue} {...props} {...register(name)} />;
+  return <NativeSelect defaultValue={defaultValue} {...props} {...register(name)} />;
 }
 
 export function SoftInput({
@@ -85,7 +87,7 @@ export function SoftInput({
   ...props
 }: Omit<React.ComponentProps<"input">, "name"> & { name: string }) {
   const { register } = useFormContext<Record<string, string>>();
-  return <input {...props} {...register(name)} />;
+  return <Input {...props} {...register(name)} />;
 }
 
 /**
