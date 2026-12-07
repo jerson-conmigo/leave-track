@@ -366,7 +366,9 @@ describe.each<[string, () => Promise<Backend>]>([
 
   it("withdraw racing an approval: one consistent outcome (never both a refund and a debit lost)", async () => {
     const before = await b.balance(ana, Vacation);
-    const { request } = await submit(ana, Vacation, 70, 71);
+    // TASK-081: Monday–Tuesday, so the range is always exactly 2 working days (`before - 2`).
+    const monday = mondayOffset(70);
+    const { request } = await submit(ana, Vacation, monday, monday + 1);
     await Promise.allSettled([cancel(request.id), approve(request.id)]);
     const status = await b.status(request.id);
     expect(["approved", "cancelled"]).toContain(status);
@@ -386,7 +388,13 @@ describe("postgres only — database backstops", () => {
     const notifierLocal = notifier;
     const { request } = await submitLeaveRequest(
       { userId: ana },
-      { leaveTypeId: Vacation, startDate: d(70), endDate: d(70), reason: "Family visit" },
+      {
+        leaveTypeId: Vacation,
+        // TASK-081: a single day must be a working day, so move a weekend to Monday.
+        startDate: weekday(d(70)),
+        endDate: weekday(d(70)),
+        reason: "Family visit",
+      },
       { store: createPostgresSubmitStore(sql), notifier: notifierLocal },
     );
     await cancelLeaveRequest({ userId: ana }, request.id, {
