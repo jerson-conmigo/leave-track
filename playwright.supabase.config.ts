@@ -69,6 +69,8 @@ export default defineConfig({
       DEV_LOGIN_ACCOUNTS: "true",
       NEXT_PUBLIC_SUPABASE_URL: local.API_URL ?? "",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: local.ANON_KEY ?? "",
+      // TASK-064: the HR reset of a lost authenticator (the local stack's key, never a hosted one).
+      SUPABASE_SERVICE_ROLE_KEY: local.SERVICE_ROLE_KEY ?? "",
       NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`,
       DATABASE_URL: local.DB_URL ?? "",
       DATABASE_POOL_MAX: "2",

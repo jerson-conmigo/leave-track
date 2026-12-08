@@ -77,7 +77,11 @@ describe("security conventions", () => {
     const readers = files
       .filter((f) => /process\.env\.SUPABASE_SERVICE_ROLE_KEY/.test(readFileSync(f, "utf8")))
       .map(rel);
-    expect(readers.sort()).toEqual(["scripts/invite-user.mjs", "scripts/mfa-reset.mjs"]);
+    expect(readers.sort()).toEqual([
+      "lib/mfa/admin-factors.ts", // TASK-064 — the one server-only reader inside the app
+      "scripts/invite-user.mjs",
+      "scripts/mfa-reset.mjs",
+    ]);
     // Any mention at all, reviewed: lib/env.ts declares it optional (never hands it to a
     // client); scripts/local-env.mjs WRITES the local stack's key into .env.local (TASK-054).
     const mentions = files
@@ -85,6 +89,7 @@ describe("security conventions", () => {
       .map(rel);
     expect(mentions.sort()).toEqual([
       "lib/env.ts",
+      "lib/mfa/admin-factors.ts",
       "scripts/invite-user.mjs",
       "scripts/local-env.mjs",
       "scripts/mfa-reset.mjs",
@@ -92,6 +97,20 @@ describe("security conventions", () => {
     expect(readFileSync(path.join(root, "lib/env.ts"), "utf8")).not.toMatch(
       /createClient|createServerClient/,
     );
+  });
+
+  it("the service-role module is server-only, exports no client and has one importer (TASK-064)", () => {
+    const code = readFileSync(path.join(root, "lib/mfa/admin-factors.ts"), "utf8");
+    expect(code).toMatch(/^import "server-only";/m);
+    const exported = [...code.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map(
+      (m) => m[1],
+    );
+    expect(exported.sort()).toEqual(["NOT_CONFIGURED_MESSAGE", "deleteFactor", "listFactors"]);
+    const importers = ["app", "lib", "components"]
+      .flatMap((d) => files(path.join(root, d)))
+      .filter((f) => /@\/lib\/mfa\/admin-factors/.test(readFileSync(f, "utf8")))
+      .map((f) => path.relative(root, f));
+    expect(importers).toEqual(["lib/mfa/index.ts"]);
   });
 
   it("session signatures are compared with timingSafeEqual after a length check, never ===", () => {

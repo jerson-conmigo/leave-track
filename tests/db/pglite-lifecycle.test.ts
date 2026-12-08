@@ -169,6 +169,7 @@ describe("structure: every test file that creates databases is reviewed and clos
     "tests/leave-calendar/privacy.test.ts", // TASK-049
     "tests/users/users.test.ts", // TASK-043
     "tests/profile/profile.test.ts", // TASK-044
+    "tests/mfa-reset-admin.test.ts", // TASK-064
     "tests/identity-changes/identity-changes.test.ts", // TASK-045
     "tests/photos/photos.test.ts", // TASK-045
     "tests/resolutions/propose.test.ts",

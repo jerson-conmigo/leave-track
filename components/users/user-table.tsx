@@ -14,6 +14,7 @@ import { PhotoControl } from "@/components/profile/photo-control";
 import { EmptyState } from "@/components/leave/empty-state";
 import { SortableTable, type Column } from "@/components/table/sortable-table";
 import type { TableNav } from "@/components/table/table-nav";
+import { MfaResetDialog } from "@/components/users/mfa-reset-dialog";
 import { NameOverrideDialog } from "@/components/users/name-override-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +39,8 @@ type Open =
   | { kind: "edit"; user: UserAdminView }
   | { kind: "deactivate"; user: UserAdminView }
   | { kind: "name"; user: UserAdminView } // TASK-045
-  | { kind: "photo"; user: UserAdminView }; // TASK-045
+  | { kind: "photo"; user: UserAdminView } // TASK-045
+  | { kind: "mfa"; user: UserAdminView }; // TASK-064
 
 /**
  * TASK-043 (HR Admin) — people, active first (TASK-073: one numbered page): role, manager, status and whether they can
@@ -139,6 +141,17 @@ export function UserTable({
           >
             Photo
           </Button>
+          {realSignIn && u.linked && u.id !== sessionUserId ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11 md:min-h-8"
+              aria-label={`Reset two-step verification: ${u.name}`}
+              onClick={(e) => openWith(e, { kind: "mfa", user: u })}
+            >
+              Reset two-step
+            </Button>
+          ) : null}
           {u.id !== sessionUserId ? (
             <Button
               size="sm"
@@ -233,7 +246,9 @@ export function UserTable({
         </>
       )}
 
-      {open?.kind === "name" ? (
+      {open?.kind === "mfa" ? (
+        <MfaResetDialog user={open.user} onClose={() => setOpen(null)} returnFocusTo={trigger} />
+      ) : open?.kind === "name" ? (
         <NameOverrideDialog
           user={open.user}
           onClose={() => setOpen(null)}
@@ -308,7 +323,7 @@ function UserDialog({
   onClose,
   returnFocusTo,
 }: {
-  open: Exclude<Open, { kind: "name" } | { kind: "photo" }>;
+  open: Exclude<Open, { kind: "name" } | { kind: "photo" } | { kind: "mfa" }>;
   managers: UserAdminView[];
   sessionUserId: string;
   realSignIn: boolean;

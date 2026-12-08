@@ -1,5 +1,5 @@
 import { atomically, mockDb } from "@/lib/data/mock/store";
-import { MFA_AUDIT_ACTION, type MfaAuditStore } from "@/lib/mfa/store";
+import { MFA_AUDIT_ACTION, type MfaAuditStore, type MfaTargetStore } from "@/lib/mfa/store";
 import { writeNotificationToMemory } from "@/lib/notifications/memory";
 
 /** MfaAuditStore over the in-memory mock DB (TASK-046) — mirrors the Postgres store. */
@@ -7,6 +7,10 @@ export const memoryMfaAuditStore: MfaAuditStore = {
   async record({ userId, actorId, change }) {
     const now = new Date().toISOString();
     atomically(() => {
+      if (change === "reset") {
+        const user = mockDb.users.find((u) => u.id === userId);
+        if (user) user.sessionsValidAfter = now;
+      }
       mockDb.userAdminEvents.push({
         id: crypto.randomUUID(),
         userId,
@@ -25,5 +29,17 @@ export const memoryMfaAuditStore: MfaAuditStore = {
         now,
       );
     });
+  },
+};
+
+/** MfaTargetStore over the in-memory mock DB (TASK-064). */
+export const memoryMfaTargetStore: MfaTargetStore = {
+  async findTarget(userId) {
+    const user = mockDb.users.find((u) => u.id === userId);
+    if (!user) return null;
+    return {
+      id: user.id,
+      authUserId: mockDb.authLinks.find((l) => l.userId === userId)?.authUserId ?? null,
+    };
   },
 };

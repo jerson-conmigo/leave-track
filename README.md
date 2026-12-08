@@ -103,25 +103,25 @@ and signing out revokes the Supabase session. To invite someone locally:
 
 ## Scripts
 
-| Command                                      | What it does                                                     |
-| -------------------------------------------- | ---------------------------------------------------------------- |
-| `npm run dev`                                | Start the dev server                                             |
-| `npm run build`                              | Production build (the CI/merge gate)                             |
-| `npm start`                                  | Serve the production build                                       |
-| `npm run lint`                               | ESLint (includes `no-console`)                                   |
-| `npm run format`                             | Prettier write (`format:check` to verify)                        |
-| `npm run typecheck`                          | Generate route types and run `tsc --noEmit`                      |
-| `npm test`                                   | vitest unit tests                                                |
-| `npm run test:coverage`                      | Unit tests + V8 coverage and thresholds (CI)                     |
-| `npm run test:e2e`                           | Playwright mobile e2e (builds + runs the app)                    |
-| `npm run test:e2e:install`                   | Download Playwright Chromium (CI / no Chrome)                    |
-| `npm run test:e2e:supabase`                  | Real sign-in e2e against local Supabase (Docker)                 |
-| `npm run user:invite -- <email>`             | Invite a user (local stack; `--remote` for hosted)               |
-| `npm run user:mfa-reset -- <email>`          | Reset a lost authenticator (local stack; `--remote` for hosted)  |
-| `npm run db:push:hosted -- --hosted`         | Push migrations to the **hosted** project (CI does this on main) |
-| `npm run db:reset`                           | Same as `db:reset:local` (destructive, needs `-- --yes`)         |
-| `npm run local:*`, `env:local`, `db:*:local` | Local Supabase workflow — see above                              |
-| `npm run task:status -- TASK-010 Done`       | Set a dev task's status in `docs/dev-tasks/*.csv`                |
+| Command                                      | What it does                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`                                | Start the dev server                                                   |
+| `npm run build`                              | Production build (the CI/merge gate)                                   |
+| `npm start`                                  | Serve the production build                                             |
+| `npm run lint`                               | ESLint (includes `no-console`)                                         |
+| `npm run format`                             | Prettier write (`format:check` to verify)                              |
+| `npm run typecheck`                          | Generate route types and run `tsc --noEmit`                            |
+| `npm test`                                   | vitest unit tests                                                      |
+| `npm run test:coverage`                      | Unit tests + V8 coverage and thresholds (CI)                           |
+| `npm run test:e2e`                           | Playwright mobile e2e (builds + runs the app)                          |
+| `npm run test:e2e:install`                   | Download Playwright Chromium (CI / no Chrome)                          |
+| `npm run test:e2e:supabase`                  | Real sign-in e2e against local Supabase (Docker)                       |
+| `npm run user:invite -- <email>`             | Invite a user (local stack; `--remote` for hosted)                     |
+| `npm run user:mfa-reset -- <email>`          | Reset a lost authenticator, break-glass (local; `--remote` for hosted) |
+| `npm run db:push:hosted -- --hosted`         | Push migrations to the **hosted** project (CI does this on main)       |
+| `npm run db:reset`                           | Same as `db:reset:local` (destructive, needs `-- --yes`)               |
+| `npm run local:*`, `env:local`, `db:*:local` | Local Supabase workflow — see above                                    |
+| `npm run task:status -- TASK-010 Done`       | Set a dev task's status in `docs/dev-tasks/*.csv`                      |
 
 ## Environment
 

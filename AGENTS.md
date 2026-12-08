@@ -222,7 +222,9 @@ TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
   and `getSession()` re-checks it with the Auth server (signed-out sessions are rejected);
   every provider failure fails closed. The mock picker refuses to run unless
   `AUTH_PROVIDER=mock`. `SUPABASE_SERVICE_ROLE_KEY` is read from the environment only by the
-  operator scripts (`user:invite`, `user:mfa-reset`). **Local-only exception (TASK-054):**
+  operator scripts (`user:invite`, `user:mfa-reset`) and by `lib/mfa/admin-factors.ts` — server-only,
+  two exports (`listFactors`, `deleteFactor`), never the client — for an HR Admin's reset of a
+  lost authenticator (TASK-064, ADR-E020; pinned by `tests/security-conventions.test.ts`). **Local-only exception (TASK-054):**
   `npm run db:seed:auth` creates sign-ins for seeded people on the LOCAL stack (credentials from
   `supabase status`, never `.env.local`), linking by id only while unlinked; it has no remote mode.
 - Analytics (TASK-048, ADR-LeaveTrack-E015): `/analytics` is read-only and every figure comes from

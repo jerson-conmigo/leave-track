@@ -82,7 +82,11 @@ describe("session boundary", () => {
       using(
         /@supabase\/|createServerClient|createSupabaseServerClient|PROVIDER_COOKIE_PREFIX|["'`]sb-/,
       ),
-    ).toEqual(["lib/auth/supabase/adapter.ts", "lib/auth/supabase/client.ts"]);
+    ).toEqual([
+      "lib/auth/supabase/adapter.ts",
+      "lib/auth/supabase/client.ts",
+      "lib/mfa/admin-factors.ts", // TASK-064: the admin API (service-role), two functions, no client out
+    ]);
   });
 
   it("the users row is found by auth_user_id, never by email, at sign-in (TASK-024)", () => {

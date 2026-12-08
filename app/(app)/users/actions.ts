@@ -8,6 +8,7 @@ import type { ActionResult } from "@/lib/data/types";
 import { toAppError } from "@/lib/db/errors";
 import { decideIdentityChange, getIdentityChangeDeps, overrideName } from "@/lib/identity-changes";
 import { logger } from "@/lib/logger";
+import { getMfaResetDeps, resetAuthenticator } from "@/lib/mfa";
 import {
   createUser,
   deactivateUser,
@@ -70,4 +71,10 @@ export async function overrideNameAction(userId: string, input: unknown): Promis
   return run("override name", async (s) =>
     overrideName(s, userId, input, getIdentityChangeDeps(), await repository.getUserById(userId)),
   );
+}
+
+// ── TASK-064 — HR resets a lost authenticator ────────────────────────────────
+
+export async function resetAuthenticatorAction(userId: string): Promise<ActionResult> {
+  return run("reset authenticator", (s) => resetAuthenticator(s, userId, getMfaResetDeps()));
 }

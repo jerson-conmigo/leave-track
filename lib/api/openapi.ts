@@ -776,6 +776,39 @@ export function buildOpenApiDocument() {
           },
         },
       },
+      // ── TASK-064 — HR resets a lost authenticator ──
+      "/api/users/{id}/mfa-reset": {
+        post: {
+          tags: ["Users"],
+          operationId: "resetUserMfa",
+          summary: "Reset someone's lost two-step verification",
+          description:
+            "HR Admins only (TASK-064), never yourself (another HR Admin does that). Removes every " +
+            "authenticator app of the person, signs them out everywhere, records `mfa_reset` with " +
+            "the HR Admin as actor and notifies them. Needs the provider's admin key on the server.",
+          security: COOKIE,
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              description: "User id",
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            ...success(200, "Reset.", {
+              type: "object",
+              properties: { removed: { type: "integer", description: "Apps removed." } },
+              required: ["removed"],
+            }),
+            ...errors([400, 401, 403, 404, 409, 500], {
+              403: "FORBIDDEN — not an HR Admin, or yourself.",
+              409: "CONFLICT — no sign-in yet, or the reset isn't set up on this server.",
+            }),
+          },
+        },
+      },
       // ── TASK-045 — identity changes and profile photos ──
       "/api/users/{id}/name": {
         patch: {

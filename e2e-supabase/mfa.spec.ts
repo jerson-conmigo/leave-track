@@ -197,6 +197,71 @@ test("optional for employees: turn it on from Profile, sign in with a code, turn
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
+test("TASK-064: an HR Admin resets a colleague's lost authenticator from the Users page", async ({
+  page,
+}) => {
+  const hrEmail = testEmail("mfa-reset-hr", RUN);
+  const empEmail = testEmail("mfa-reset-emp", RUN);
+  const { userId: hrId } = await createLinkedUser(sql, admin, {
+    email: hrEmail,
+    name: "E2E Reset HR",
+    role: "hr_admin",
+    password: PASSWORD,
+  });
+  const { userId: empId } = await createLinkedUser(sql, admin, {
+    email: empEmail,
+    name: "E2E Reset Employee",
+    role: "employee",
+    password: PASSWORD,
+  });
+  await setTwoStepSwitch(empId, true);
+
+  // The employee turns two-step on, then "loses" the app (the secret is never used again).
+  await signIn(page, empEmail);
+  await page.goto("/profile");
+  await setUpAuthenticator(page, /Set up authenticator app/, "Verify and turn on");
+  await expect(page.getByText(/^On — /)).toBeVisible();
+  await signOut(page);
+  await signIn(page, empEmail);
+  await expect(page).toHaveURL(/\/login\/mfa$/); // a code is asked for: they cannot get in
+
+  // The HR Admin signs in (their own authenticator) and resets it from the app.
+  await page.goto("/login");
+  await signIn(page, hrEmail);
+  await page.getByRole("button", { name: /Set up authenticator app/ }).click();
+  const hrSecret = (await page.locator("code").first().innerText()).replace(/\s+/g, "");
+  await page.getByLabel("Code from the app").fill(totp(hrSecret));
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await page.goto("/users?q=E2E Reset");
+  // AC4: no reset control on your own row.
+  await expect(
+    page.getByRole("button", { name: "Reset two-step verification: E2E Reset HR" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Reset two-step verification: E2E Reset Employee" })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Reset two-step verification" })
+    .click();
+  await expect(page.getByText("Two-step verification reset for E2E Reset Employee")).toBeVisible();
+
+  // AC2: audited with the HR Admin as actor, the person notified.
+  const [row] = await sql<{ actor_id: string }[]>`
+    select actor_id from user_admin_events where user_id = ${empId} and action = 'mfa_reset'`;
+  expect(row?.actor_id).toBe(hrId);
+  const [alert] = await sql<{ type: string }[]>`
+    select type from notifications where recipient_id = ${empId} order by created_at desc limit 1`;
+  expect(alert?.type).toBe("security.mfa_changed");
+
+  // They sign in with the password alone again.
+  await signOut(page);
+  await signIn(page, empEmail);
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
 test("a password reset for someone with an authenticator needs a code from it", async ({
   page,
 }) => {

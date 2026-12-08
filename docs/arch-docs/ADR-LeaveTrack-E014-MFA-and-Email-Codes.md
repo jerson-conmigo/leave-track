@@ -71,7 +71,7 @@ two-step verification" removes every app; audited per app). Turning it off asks 
 one of the apps: it proves the person is there, and it tells the server which app THIS session
 verified with — removing that one downgrades the session (probed on GoTrue), after which the
 provider refuses to remove any other, so it is removed last. HR Admins are never affected by the
-switch. An HR-side reset of a lost authenticator (no operator CLI) is TASK-064.
+switch. An HR-side reset of a lost authenticator, without the operator CLI, is TASK-064 (ADR-E020).
 
 The switch is a policy gate in the app, not a security boundary: a determined user holding their
 own session and the public anon key could add a factor straight at the provider. That factor is

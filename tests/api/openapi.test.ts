@@ -156,6 +156,7 @@ describe("coverage: exactly the real routes", () => {
         "PATCH /api/users/{id}", // TASK-043
         "POST /api/users/{id}/deactivate", // TASK-043
         "POST /api/users/{id}/reactivate", // TASK-043
+        "POST /api/users/{id}/mfa-reset", // TASK-064
         "GET /api/settings", // TASK-040
         "PUT /api/settings/{key}", // TASK-040
         "GET /api/work-requests/conflicts", // TASK-060
@@ -219,6 +220,7 @@ describe("security per operation, as the routes enforce it", () => {
     "patch /api/users/{id}": [{ cookieAuth: [] }], // TASK-043
     "post /api/users/{id}/deactivate": [{ cookieAuth: [] }], // TASK-043
     "post /api/users/{id}/reactivate": [{ cookieAuth: [] }], // TASK-043
+    "post /api/users/{id}/mfa-reset": [{ cookieAuth: [] }], // TASK-064
     "get /api/settings": [{ cookieAuth: [] }], // TASK-040
     "put /api/settings/{key}": [{ cookieAuth: [] }], // TASK-040
     "get /api/work-requests/conflicts": [{ cookieAuth: [] }], // TASK-060

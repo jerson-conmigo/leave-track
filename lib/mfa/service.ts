@@ -21,7 +21,7 @@ import {
 } from "@/lib/auth/sign-in-throttle";
 import type { Role, User } from "@/lib/data/types";
 import { logger } from "@/lib/logger";
-import type { MfaAuditStore } from "@/lib/mfa/store";
+import type { MfaAuditStore, MfaTargetStore } from "@/lib/mfa/store";
 import type { RateLimitStore } from "@/lib/rate-limit/store";
 
 /**
@@ -348,5 +348,57 @@ export async function turnOffTwoStep(
     ...factors.filter((f) => f.id === usedId),
   ];
   for (const f of ordered) await removeAuthenticator(me, f.id, deps);
+  return { removed: factors.length };
+}
+
+// ── HR: reset someone's lost authenticator (TASK-064) ────────────────────────
+
+export type MfaResetDeps = {
+  /** NOT the HR Admin's own session: the provider here is only asked whether sign-in is real. */
+  providerName: AuthProvider["name"];
+  targets: MfaTargetStore;
+  audit: MfaAuditStore;
+  /** The provider's admin API (lib/mfa/admin-factors.ts) — the only use of the service-role key. */
+  listFactors: (authUserId: string) => Promise<{ id: string }[]>;
+  deleteFactor: (authUserId: string, factorId: string) => Promise<void>;
+};
+
+export const RESET_NOT_LINKED_MESSAGE =
+  "That person hasn't signed in yet (invite pending), so there is nothing to reset.";
+
+/**
+ * An HR Admin removes every authenticator app of ANOTHER person who lost them all. Never your own
+ * (another HR Admin must do it; the operator CLI is the break-glass path), never by anyone else.
+ * Order: delete the apps first and stop on a provider failure; only then audit (actor = the HR
+ * Admin), notify and sign the person out everywhere — one transaction in the store.
+ */
+export async function resetAuthenticator(
+  me: { userId: string; role: Role },
+  targetUserId: unknown,
+  deps: MfaResetDeps,
+): Promise<{ removed: number }> {
+  if (me.role !== "hr_admin") {
+    throw new AppError("FORBIDDEN", "Only HR Admins can reset two-step verification.");
+  }
+  const id = z.uuid().safeParse(targetUserId);
+  if (!id.success) throw new AppError("NOT_FOUND", "That user doesn't exist.");
+  if (id.data === me.userId) {
+    throw new AppError(
+      "FORBIDDEN",
+      "You can't reset your own two-step verification. Ask another HR Admin.",
+    );
+  }
+  if (deps.providerName !== "supabase") throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
+  const target = await deps.targets.findTarget(id.data);
+  if (!target) throw new AppError("NOT_FOUND", "That user doesn't exist.");
+  if (!target.authUserId) throw new AppError("CONFLICT", RESET_NOT_LINKED_MESSAGE);
+
+  const factors = await deps.listFactors(target.authUserId);
+  for (const f of factors) await deps.deleteFactor(target.authUserId, f.id);
+  await deps.audit.record({ userId: target.id, actorId: me.userId, change: "reset" });
+  logger.info(
+    { event: "auth.mfa_reset", userId: target.id, actorId: me.userId, removed: factors.length },
+    "authenticator apps reset by an HR Admin",
+  );
   return { removed: factors.length };
 }
