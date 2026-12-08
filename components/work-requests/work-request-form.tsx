@@ -8,6 +8,7 @@ import { ReadyFieldset } from "@/components/ui/ready-fieldset";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,9 +81,8 @@ export function WorkRequestForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor={ids.date}>Date you worked</Label>
-            <Input
+            <DateField
               id={ids.date}
-              type="date"
               value={workDate}
               disabled={pending}
               aria-describedby={ids.cls}

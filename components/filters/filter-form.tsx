@@ -3,6 +3,7 @@ import { listHref } from "@/components/filters/list-pager";
 import {
   SoftClear,
   SoftForm,
+  SoftDate,
   SoftInput,
   SoftSelect,
   SoftSubmit,
@@ -14,9 +15,6 @@ import { Button } from "@/components/ui/button";
  * carries no cursor field, so applying a filter always returns to the newest page.
  * TASK-070: it updates the page without a reload (SoftForm).
  */
-const CONTROL =
-  "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-9 md:text-sm";
-
 export function FilterForm({
   action,
   label,
@@ -90,7 +88,7 @@ export function FilterSelect({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <SoftSelect id={id} name={name} defaultValue={value ?? ""} className={CONTROL}>
+      <SoftSelect id={id} name={name} defaultValue={value ?? ""}>
         <option value="">{allLabel}</option>
         {unknown ? <option value={value}>Not in this list</option> : null}
         {options.map((o) => (
@@ -126,7 +124,6 @@ export function FilterText({
         maxLength={100}
         autoComplete="off"
         defaultValue={value ?? ""}
-        className={CONTROL}
       />
     </div>
   );
@@ -148,7 +145,7 @@ export function FilterDate({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <SoftInput id={id} name={name} type="date" defaultValue={value ?? ""} className={CONTROL} />
+      <SoftDate id={id} name={name} defaultValue={value ?? ""} />
     </div>
   );
 }

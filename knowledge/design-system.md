@@ -113,6 +113,23 @@ dropdown-menu · avatar · separator · skeleton · alert · sonner.
 Local changes: 44px mobile heights on button/input/select; `sonner` fixed to light theme (no
 `next-themes`).
 
+### Shared controls (TASK-074)
+
+One look for every form control: `controlClass` (exported from `components/ui/input.tsx`) — 44px
+tall on phones, 36px from `md`, `border-input`, 3px ring focus. `Input`, the Radix `SelectTrigger`
+and `NativeSelect` all use it; never copy the class string into a feature component.
+
+- **Dropdown:** the shadcn `Select` (Radix) for react-hook-form dialogs. `NativeSelect`
+  (`components/ui/native-select.tsx`) — same look, native element — for soft-GET filters
+  (`SoftSelect`, works without JavaScript) and `useState` pickers (Users, work-request conflicts).
+- **Date field:** `DateField` (`components/ui/date-field.tsx`), a date `Input`; the leave range
+  uses `DateRangeField` (TASK-071).
+- **Empty state:** compact (`py-6`, 40px icon) — it sits inside pages, not on its own screen.
+- **Sidebar:** `--sidebar` / `--sidebar-foreground` tokens (light and dark), a step apart from the
+  page (`--background`) and the top bar (`--card`).
+- **Lists at 200% text:** My requests and Approvals show cards below `xl`, the table from `xl`
+  (seven columns need the room); card text uses `break-words`, rows `flex-wrap`.
+
 ### Feature components
 
 | Component        | Path                                       | Key props                                  | States covered                                                           |

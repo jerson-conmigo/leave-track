@@ -19,7 +19,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import {
   Select,
   SelectContent,
@@ -219,8 +219,7 @@ export function RequestForm({
                   <FormItem>
                     <FormLabel>Start date</FormLabel>
                     <FormControl>
-                      <Input
-                        type="date"
+                      <DateField
                         min={earliestStart}
                         disabled={isSubmitting}
                         {...field}
@@ -238,8 +237,7 @@ export function RequestForm({
                   <FormItem>
                     <FormLabel>End date</FormLabel>
                     <FormControl>
-                      <Input
-                        type="date"
+                      <DateField
                         min={startDate || undefined}
                         max={latestEnd}
                         disabled={isSubmitting}

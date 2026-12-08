@@ -48,6 +48,21 @@ for (const width of [375, 320]) {
       await expectSelectsNotClipped(page);
     });
 
+    // TASK-074 (AC2): My requests and Approvals reflow at 200% text.
+    for (const [role, id, path] of [
+      ["employee", USERS.ana, "/requests"],
+      ["manager", USERS.ben, "/approvals"],
+    ] as [Role, string, string][]) {
+      test(`${role} ${path} at 200% text: no horizontal overflow`, async ({ context, page }) => {
+        await signInAs(context, role, id);
+        await page.goto(path);
+        // Measure the real page, not the loading skeleton that streams in first.
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await enlargeText(page);
+        await expectNoHorizontalOverflow(page);
+      });
+    }
+
     for (const [role, id, paths] of PAGES) {
       for (const path of paths) {
         test(`${role} ${path}: no overflow, tap targets, visible focus on tab stops`, async ({

@@ -80,42 +80,45 @@ export default async function UsersPage({ searchParams }: PageProps<"/users">) {
         title="Users"
         description="Add people, change their role, manager, name or photo, decide name and email change requests, and deactivate people who leave — nobody is ever deleted. Every change is recorded."
       />
-      <IdentityQueue requests={queue} sessionUserId={session.userId} />
-      <div className="flex flex-col gap-4">
-        <FilterForm
-          action="/users"
-          label="Search users"
-          fields={{ q: q ?? "" }}
-          keep={{
-            ...tableParams(request, "users", undefined),
-            ...tableParams(urequest, "userEvents", undefined, "u"),
-          }}
-        >
-          <FilterText id="q" name="q" label="Name" value={q} />
-        </FilterForm>
-        <TableNotices nav={nav} request={request} result={users} />
-        {users.total > 0 ? <SortControl nav={nav} /> : null}
-        <UserTable
-          users={users.items}
-          managers={managers}
-          nav={nav}
-          sessionUserId={session.userId}
-          realSignIn={getAuthProvider().name !== "mock"}
-          photos={Object.fromEntries(photos)}
+      <div className="flex flex-col gap-6">
+        <IdentityQueue requests={queue} sessionUserId={session.userId} />
+        <section aria-label="Users" className="flex flex-col gap-4">
+          <FilterForm
+            action="/users"
+            label="Search users"
+            fields={{ q: q ?? "" }}
+            keep={{
+              ...tableParams(request, "users", undefined),
+              ...tableParams(urequest, "userEvents", undefined, "u"),
+            }}
+          >
+            <FilterText id="q" name="q" label="Name" value={q} />
+          </FilterForm>
+          <TableNotices nav={nav} request={request} result={users} />
+          {users.total > 0 ? <SortControl nav={nav} /> : null}
+          <UserTable
+            users={users.items}
+            managers={managers}
+            nav={nav}
+            sessionUserId={session.userId}
+            realSignIn={getAuthProvider().name !== "mock"}
+            photos={Object.fromEntries(photos)}
+          />
+          {users.total > 0 ? <TablePagination nav={nav} result={users} /> : null}
+        </section>
+        <UserEvents
+          events={events.items}
+          className=""
+          nav={unav}
+          before={
+            <>
+              <TableNotices nav={unav} request={urequest} result={events} />
+              {events.total > 0 ? <SortControl nav={unav} /> : null}
+            </>
+          }
+          after={events.total > 0 ? <TablePagination nav={unav} result={events} /> : null}
         />
-        {users.total > 0 ? <TablePagination nav={nav} result={users} /> : null}
       </div>
-      <UserEvents
-        events={events.items}
-        nav={unav}
-        before={
-          <>
-            <TableNotices nav={unav} request={urequest} result={events} />
-            {events.total > 0 ? <SortControl nav={unav} /> : null}
-          </>
-        }
-        after={events.total > 0 ? <TablePagination nav={unav} result={events} /> : null}
-      />
     </>
   );
 }

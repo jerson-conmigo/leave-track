@@ -75,6 +75,11 @@ const PAIRS: [string, string, number][] = [
   ["role-hr-admin", "card", 4.5],
   ["role-hr-admin-subtle-foreground", "role-hr-admin-subtle", 4.5], // menu / hover highlight
   ["brand-foreground", "brand", 4.5],
+  // TASK-074: the sidebar surface
+  ["sidebar-foreground", "sidebar", 4.5],
+  ["muted-foreground", "sidebar", 4.5],
+  ["primary-foreground", "primary", 4.5], // active nav item
+  ["accent-foreground", "accent", 4.5], // hovered nav item
 ];
 
 describe.each([

@@ -28,12 +28,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import { ROLES, type Role } from "@/lib/data/types";
 import type { UserAdminView } from "@/lib/users/types";
-
-const SELECT =
-  "h-11 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-9 md:text-sm";
 
 type Open =
   | { kind: "add" }
@@ -407,9 +405,8 @@ function UserDialog({
                 Move their {open.user.activeReports}{" "}
                 {open.user.activeReports === 1 ? "report" : "reports"} to
               </Label>
-              <select
+              <NativeSelect
                 id={ids.move}
-                className={SELECT}
                 value={moveTo}
                 disabled={pending}
                 onChange={(e) => setMoveTo(e.target.value)}
@@ -420,7 +417,7 @@ function UserDialog({
                     {m.name} ({ROLE_LABEL[m.role]})
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               <p className="text-xs text-muted-foreground">
                 Their pending requests go to this person for approval.
               </p>
@@ -466,9 +463,8 @@ function UserDialog({
             ) : null}
             <div className="grid gap-2">
               <Label htmlFor={ids.role}>Role</Label>
-              <select
+              <NativeSelect
                 id={ids.role}
-                className={SELECT}
                 value={role}
                 disabled={pending || ownRole}
                 aria-describedby={ownRole ? `${ids.role}-own` : undefined}
@@ -479,7 +475,7 @@ function UserDialog({
                     {ROLE_LABEL[r]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               {ownRole ? (
                 <p id={`${ids.role}-own`} className="text-xs text-muted-foreground">
                   You can&apos;t change your own role.
@@ -488,9 +484,8 @@ function UserDialog({
             </div>
             <div className="grid gap-2">
               <Label htmlFor={ids.manager}>Manager</Label>
-              <select
+              <NativeSelect
                 id={ids.manager}
-                className={SELECT}
                 value={managerId}
                 disabled={pending}
                 onChange={(e) => setManagerId(e.target.value)}
@@ -501,7 +496,7 @@ function UserDialog({
                     {m.name} ({ROLE_LABEL[m.role]})
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
         )}

@@ -42,7 +42,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <aside className="hidden border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:p-4">
+      <aside className="hidden border-r bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:p-4">
         <Brand className="px-2 pt-1" />
         <SidebarNav role={session.role} canRequest={canRequest} />
       </aside>

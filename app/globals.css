@@ -35,6 +35,9 @@
   --card-foreground: hsl(222 47% 11%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(222 47% 11%);
+  /* TASK-074: the sidebar sits a step apart from the page and the top bar. */
+  --sidebar: hsl(210 25% 94%);
+  --sidebar-foreground: hsl(222 47% 11%);
 
   /* Brand — deep teal (white text on primary ≈ 5.6:1, WCAG AA) */
   --primary: hsl(174 72% 26%);
@@ -104,6 +107,8 @@
   --card-foreground: hsl(210 20% 96%);
   --popover: hsl(222 28% 13%);
   --popover-foreground: hsl(210 20% 96%);
+  --sidebar: hsl(222 30% 7%);
+  --sidebar-foreground: hsl(210 20% 96%);
   --primary: hsl(174 60% 42%);
   --primary-foreground: hsl(222 47% 8%);
   --secondary: hsl(222 20% 20%);
@@ -158,6 +163,8 @@
     --card-foreground: hsl(210 20% 96%);
     --popover: hsl(222 28% 13%);
     --popover-foreground: hsl(210 20% 96%);
+    --sidebar: hsl(222 30% 7%);
+    --sidebar-foreground: hsl(210 20% 96%);
     --primary: hsl(174 60% 42%);
     --primary-foreground: hsl(222 47% 8%);
     --secondary: hsl(222 20% 20%);
@@ -250,6 +257,8 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
