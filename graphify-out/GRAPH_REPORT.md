@@ -1,23 +1,23 @@
 # Graph Report - leave-track  (2026-12-08)
 
 ## Corpus Check
-- 764 files · ~404,710 words
+- 737 files · ~380,409 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 6, .csv 2, .toml 2)
 
 ## Summary
-- 4300 nodes · 15081 edges · 202 communities (161 shown, 41 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 406 edges (avg confidence: 0.89)
+- 4099 nodes · 13874 edges · 216 communities (158 shown, 58 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 367 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e44bf4d0`
+- Built from commit: `2a90c1f8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Business Requirements Document — LeaveTrack v1.0
-- identity-changes/memory-store.ts
+- analytics/types.ts
 - ADR-LeaveTrack-E001 — Auth & Session Strategy
 - Product Requirements Document — LeaveTrack v1.0
 - package.json
@@ -35,7 +35,7 @@
 - Review Checklist
 - Review Checklist
 - Review Checklist
-- lib/format.ts
+- mock/store.ts
 - Review Checklist
 - Review Checklist
 - Review Checklist
@@ -44,7 +44,7 @@
 - charts.test.ts
 - Steps
 - Steps
-- analytics/types.ts
+- profile/actions.ts
 - .prettierrc.json
 - pr-verifier.md
 - Steps
@@ -52,165 +52,161 @@
 - nexus
 - extends
 - postcss.config.mjs
-- profile/actions.ts
-- day-kind.ts
-- leave-calendar/service.ts
-- postgres-repository.ts
-- resetMockDb
-- Prove the test can fail (from TASK-010)
-- offset.ts
-- leave-calendar/types.ts
-- resolution-visibility.test.ts
-- local-only.mjs
-- notifications.test.ts
+- users/page.tsx
 - identity-changes/service.ts
-- openapi.test.ts
-- profile/service.ts
+- getSql
+- time.ts
+- roles.ts
+- Prove the test can fail (from TASK-010)
+- users/service.ts
+- leave-calendar/types.ts
+- action-limits.test.ts
+- local-only.mjs
+- policies/actions.ts
+- repository.ts
+- request-form.tsx
+- identity-changes/memory-store.ts
 - Database
 - implement-api-route.md
 - implement-ui-component.md
 - write-migration.md
-- createTestDb
+- getAuthProvider
+- provider.ts
+- vitest
 - contract.test.ts
-- session.test.ts
-- list-filters.ts
-- work-requests.test.ts
-- request-form.tsx
-- work-requests/actions.ts
-- resolution-card.tsx
+- isWeekend
 - login/actions.ts
+- work-requests/service.ts
+- holidays/service.ts
+- mfa-settings.tsx
+- toAppError
 - vercel.json
 - Revision v1.1 — EPIC 2 (2026-11-26)
-- LeaveRepository
-- users/actions.ts
-- @playwright/test
-- Retro — TASK-046 MFA and one-time codes (2026-12-01)
-- decide.test.ts
-- getSession
-- invite-user.mjs
-- Steps
-- /scaffold
-- ADR-LeaveTrack-E005 — Approval Routing: direct manager, HR for managers, HR peer for HR
-- roles.ts
-- cn
-- action-limits.test.ts
-- mock/store.ts
-- mfa.spec.ts
+- postgres-repository.ts
 - conflict-exceptions.test.ts
-- analytics/service.ts
+- test
+- Retro — TASK-046 MFA and one-time codes (2026-12-01)
+- repositories.ts
+- data/types.ts
+- profile.test.ts
+- Steps
+- AppError
+- ADR-LeaveTrack-E005 — Approval Routing: direct manager, HR for managers, HR peer for HR
+- leave-request.ts
+- photos.test.ts
+- Retro — Day 0 scaffold (2026-11-24)
+- pagination/components.test.ts
+- offset.ts
+- notifications.test.ts
 - LeaveTrack UI — Design System
-- leave-calendar/memory-store.ts
-- next
+- theme.ts
+- leave-calendar.spec.ts
 - openapi.ts
 - /dev-tasks-planner
-- signInAs
-- Button
+- decide.test.ts
+- fullcalendar-view.tsx
 - auth.spec.ts
-- work-requests/memory-store.ts
-- pagination/components.test.ts
-- analytics/page.tsx
-- theme.ts
-- repositories.ts
-- propose-dialog.tsx
-- getSettingsDeps
+- expected
+- profile/index.ts
+- work-request-list.tsx
+- @playwright/test
+- policy-dialog.tsx
+- seriousA11yViolations
+- openapi.test.ts
 - page.ts
 - e2e/helpers.ts
-- ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions
+- next.config.ts
 - Project Instructions
 - { carla, ben, maya, ana, jordan, priya, sam, lena, diego }
-- profile/page.tsx
+- e2e-supabase-harness.test.ts
 - { Vacation, Sick }
-- profile.test.ts
-- analytics.mobile.spec.ts
-- env.ts
-- WorkRequestStore
+- reference-lists.test.ts
+- Retro — TASK-068 date picker, TASK-076 forms before ready (Done; Product Owner sign-off 2026-12-04)
+- repository-paging.test.ts
+- audit/page.tsx
 - ADR-LeaveTrack-E011 — HR Settings
-- heartbeat-route.test.ts
-- calendar.test.ts
+- set-task-status.mjs
+- support.ts
 - ADR-LeaveTrack-E009 — Holiday / Rest Day Work Requests (CTO and cash)
-- resolutions/validation.ts
+- LeaveRepository
 - Retro — TASK-048 Analytics and balance graphs (2026-12-02)
-- api.test.ts
+- holidays/route.test.ts
 - LeaveTrack UI glossary
 - date-picker.mobile.spec.ts
-- Backlog (deferred, owner = Day 1 team)
+- invite-user.mjs
 - Postgres guards and backfills (learned in TASK-059)
-- e2e-supabase-harness.test.ts
-- AppError
-- repository.ts
-- settings/service.ts
+- ADR-LeaveTrack-E010 — Leave and Work-Request Conflicts
+- work-requests.test.ts
+- settings/route.test.ts
+- cn
 - loading-states.mobile.spec.ts
-- tokens.test.ts
-- ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port
+- ADR-LeaveTrack-E008 — Business-day counting and the holiday calendar
+- Button
+- session-renewal.test.ts
+- AuthProvider
 - Steps
-- getSql
-- set-task-status.mjs
-- display-conventions.test.ts
-- nudges-memory.ts
+- identity-changes/postgres-store.ts
+- ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions
 - Retro — TASK-075 CI coverage threshold (Done; signed off 2026-12-04)
 - ADR-LeaveTrack-E012 — User Administration
-- login/page.tsx
+- date-range-field.tsx
 - Retro — TASK-063 HR switch for two-step verification (2026-12-02)
-- audit/page.tsx
-- seriousA11yViolations
-- zod
-- Retro — TASK-050 Search, filtering and keyset pagination (Done; signed off 2026-12-04)
-- Security rules
+- users/actions.ts
+- analytics/page.tsx
 - notifications/types.ts
-- notifications/memory.ts
-- leave-calendar.spec.ts
-- schedule.ts
-- balance-writers.test.ts
-- ADR-LeaveTrack-E020 — HR resets a lost authenticator from the app
-- atomically
-- work-requests/service.ts
-- AGENTS.md — LeaveTrack
+- Retro — TASK-050 Search, filtering and keyset pagination (Done; signed off 2026-12-04)
+- env.ts
+- signInAs
+- buildOpenApiDocument
+- Retro — TASK-070 navigation without full reloads (awaiting validation)
+- react
+- leave-calendar/service.ts
+- ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox
+- profile/page.tsx
+- calendar/page.tsx
 - TASK-041 — nonce-based CSP and submit / decision rate limits
 - ADR-LeaveTrack-E017 — Filtering and Keyset Pagination
-- Retro — TASK-070 navigation without full reloads (awaiting validation)
-- api/errors.ts
 - lucide-react
-- vitest
-- photos.test.ts
+- ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port
 - 2026-12-05-task-071-date-range-redesign.md
-- provider.ts
-- Retro — TASK-068 date picker, TASK-076 forms before ready (Done; Product Owner sign-off 2026-12-04)
+- Backlog
+- mfa/index.ts
 - forms-before-ready.md
-- data/types.ts
-- Coding Standards — LeaveTrack
+- leave-calendar/memory-store.ts
+- periods.ts
+- analytics/service.ts
 - idle-session.spec.ts
 - Retro — TASK-077 unusual years on the leave request page (awaiting validation)
-- TASK-079 retro — order-dependent unit tests
-- resolutions/page.tsx
-- coverage-summary.mjs
-- users/postgres-store.ts
-- buildOpenApiDocument
-- session.ts
-- repo-hygiene.test.ts
+- Coding Standards — LeaveTrack
+- work-requests/validation.ts
+- AGENTS.md — LeaveTrack
+- ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering
+- login-redirect.test.ts
 - TASK-073 — remaining tables (apply, 2026-12-05)
 - ADR-LeaveTrack-E018 — Numbered Table Pages and Server-side Sorting
-- Recharts in this app (learned in TASK-048)
-- reset/route.ts
-- local-scripts.test.ts
-- PageHeader
-- AuthProvider
 - no-name-logic.test.ts
+- local-scripts.test.ts
+- Accessible date calendar (learned in TASK-060)
+- tokens.test.ts
+- ref_node_path
+- instrumentation.ts
+- describe
 
 ## God Nodes (most connected - your core abstractions)
-1. `AppError` - 187 edges
-2. `vitest` - 154 edges
-3. `cn()` - 150 edges
-4. `next` - 129 edges
-5. `getSession` - 113 edges
-6. `Button()` - 110 edges
-7. `ok()` - 88 edges
-8. `lucide-react` - 84 edges
-9. `resetMockDb()` - 81 edges
-10. `createTestDb()` - 80 edges
+1. `AppError` - 163 edges
+2. `cn()` - 149 edges
+3. `vitest` - 149 edges
+4. `next` - 120 edges
+5. `Button()` - 102 edges
+6. `getSession` - 100 edges
+7. `ok()` - 76 edges
+8. `lucide-react` - 75 edges
+9. `react` - 73 edges
+10. `resetMockDb()` - 70 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Recharts in this app (learned in TASK-048)` --references--> `ChartFrame()`  [INFERRED]
-  knowledge/patterns/recharts-in-nextjs.md → components/analytics/chart-parts.tsx
+- `Decision` --references--> `POST()`  [INFERRED]
+  docs/arch-docs/ADR-LeaveTrack-E002-Accrual-Idempotency.md → app/api/test/reset/route.ts
 - `Backlog (existing behaviour, not fixed in TASK-050)` --references--> `Badge()`  [INFERRED]
   knowledge/retros/2026-12-03-task-050-filtering.md → components/ui/badge.tsx
 - `Measure layout only after it settles (from TASK-055)` --references--> `FormControl()`  [INFERRED]
@@ -223,15 +219,15 @@
 ## Import Cycles
 - None detected.
 
-## Communities (202 total, 41 thin omitted)
+## Communities (216 total, 58 thin omitted)
 
 ### Community 0 - "Business Requirements Document — LeaveTrack v1.0"
 Cohesion: 0.09
 Nodes (21): Additional Functional Requirements, Additional Risks, Additional Stakeholder Concerns, Additional Success Criteria, Assumptions, Business Context, Business Requirements Document — LeaveTrack v1.0, Constraints (+13 more)
 
-### Community 1 - "identity-changes/memory-store.ts"
-Cohesion: 0.11
-Nodes (21): byId(), changeUser(), dbError(), find(), move(), nameOf(), OPEN, view() (+13 more)
+### Community 1 - "analytics/types.ts"
+Cohesion: 0.15
+Nodes (15): AnalyticsStore, ANALYTICS_SCOPES, AnalyticsLeaveType, AnalyticsMember, AnalyticsRaw, AnalyticsScope, ParamsSchema, parseAnalyticsParams() (+7 more)
 
 ### Community 2 - "ADR-LeaveTrack-E001 — Auth & Session Strategy"
 Cohesion: 0.33
@@ -258,8 +254,8 @@ Cohesion: 0.09
 Nodes (23): devDependencies, @axe-core/playwright, @commitlint/cli, @commitlint/config-conventional, @electric-sql/pglite, eslint, eslint-config-next, husky (+15 more)
 
 ### Community 8 - "dependencies"
-Cohesion: 0.08
-Nodes (25): dependencies, class-variance-authority, clsx, geist, @hookform/resolvers, lucide-react, next, pino (+17 more)
+Cohesion: 0.07
+Nodes (30): dependencies, class-variance-authority, clsx, @fullcalendar/core, @fullcalendar/daygrid, @fullcalendar/interaction, @fullcalendar/list, @fullcalendar/react (+22 more)
 
 ### Community 9 - "scripts"
 Cohesion: 0.07
@@ -301,9 +297,9 @@ Nodes (8): Alerting, Error Tracking, Logging, Metrics, Required Output Format (f
 Cohesion: 0.22
 Nodes (8): Application Code, Caching, Database & I/O, Frontend / API (if applicable), Infrastructure, Required Output Format (follow this every run), Review Checklist, Step 1: Discover Repo Performance Context (MANDATORY — do this before anything else)
 
-### Community 19 - "lib/format.ts"
-Cohesion: 0.05
-Nodes (102): removeHolidayAction(), ApprovalQueue(), ApprovalQueueProps, BalanceHint(), ActionBadge(), AuditTable(), COLUMNS, ACTION_LABEL (+94 more)
+### Community 19 - "mock/store.ts"
+Cohesion: 0.06
+Nodes (46): memoryAccrualStore, currentPeriod(), MAX_CATCH_UP_MONTHS, runMonthlyAccrual(), AccrualOutcome, AccrualStore, AccrualTrigger, AccruedPeriod (+38 more)
 
 ### Community 20 - "Review Checklist"
 Cohesion: 0.22
@@ -326,7 +322,7 @@ Cohesion: 0.25
 Nodes (7): 1 — Implement exactly what the plan says, 2 — The knowledge graph stays current automatically, 3 — Stay in scope, 4 — When done, /apply, Prerequisite, Steps
 
 ### Community 25 - "charts.test.ts"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (31): BalanceChart(), Row, shapedDot(), ChartLegend(), AXIS_TICK, ChartFrame(), GRID_STROKE, TooltipCard() (+23 more)
 
 ### Community 26 - "Steps"
@@ -337,9 +333,9 @@ Nodes (7): 1 — Orient with your knowledge graph (if one exists), 2 — Load co
 Cohesion: 0.25
 Nodes (7): 1 — Blast radius check, 2 — Write the implementation blueprint, 3 — State constraints, 4 — Stop and wait, /plan, Prerequisite, Steps
 
-### Community 28 - "analytics/types.ts"
-Cohesion: 0.11
-Nodes (19): memoryAnalyticsStore, year(), AnalyticsStore, ANALYTICS_SCOPES, AnalyticsLeaveType, AnalyticsMember, AnalyticsRaw, AnalyticsScope (+11 more)
+### Community 28 - "profile/actions.ts"
+Cohesion: 0.09
+Nodes (38): cancelIdentityChangeAction(), confirmAuthenticatorAction(), mfaDeps(), removeAuthenticatorAction(), run(), sendEmailConfirmationAction(), startAuthenticatorAction(), turnOffTwoStepAction() (+30 more)
 
 ### Community 29 - ".prettierrc.json"
 Cohesion: 0.25
@@ -361,281 +357,285 @@ Nodes (5): 1 — Resolve the target, 2 — Delegate to the pr-verifier agent, 3 
 Cohesion: 0.50
 Nodes (3): uvx, nexus, nexus-mcp
 
-### Community 36 - "profile/actions.ts"
-Cohesion: 0.08
-Nodes (45): confirmAuthenticatorAction(), mfaDeps(), removeAuthenticatorAction(), startAuthenticatorAction(), turnOffTwoStepAction(), requiresTotp(), totpSatisfied(), ProviderState (+37 more)
+### Community 36 - "users/page.tsx"
+Cohesion: 0.14
+Nodes (41): ApprovalsPage(), AuditPage(), loadHistory(), HolidaysPage(), metadata, SORT_OPTIONS, metadata, NotificationsPage() (+33 more)
 
-### Community 37 - "day-kind.ts"
-Cohesion: 0.16
-Nodes (19): businessDates(), businessDays(), isWeekend(), utc(), ChargeableLeave, HolidayHistory, leaveChargedDates(), leaveChargesDate() (+11 more)
-
-### Community 38 - "leave-calendar/service.ts"
-Cohesion: 0.13
-Nodes (28): addMonths(), DATE_RE, daysInMonth(), isoOf(), longDateLabel(), mondayIndex(), MONTH_NAMES, monthDates() (+20 more)
-
-### Community 39 - "postgres-repository.ts"
-Cohesion: 0.06
-Nodes (54): AuditRow, auditViewOf(), listWorkRequests(), queueViewer(), workRequestsTable(), HolidayRow, holidayViewOf(), notificationOf() (+46 more)
-
-### Community 40 - "resetMockDb"
+### Community 37 - "identity-changes/service.ts"
 Cohesion: 0.09
-Nodes (21): Tests must not depend on each other (learned in TASK-079), resetMockDb(), memory(), actions, add(), DAY, futureHoliday(), HR (+13 more)
+Nodes (36): memoryIdentityChangeStore, createPostgresIdentityChangeStore(), Actor, cancelIdentityChange(), confirmEmailChangeLink(), ConfirmLinkDeps, decideIdentityChange(), DEMO_EMAIL_MESSAGE (+28 more)
+
+### Community 38 - "getSql"
+Cohesion: 0.10
+Nodes (25): GET, handler(), POST, GET, handler, POST, POST, markNotificationsReadAction() (+17 more)
+
+### Community 39 - "time.ts"
+Cohesion: 0.18
+Nodes (21): Security rules, Decision, Backlog, Lessons, TASK-065 — business-rule clocks on Philippine Time (2026-12-08), What shipped, daysBefore(), auditRows() (+13 more)
+
+### Community 40 - "roles.ts"
+Cohesion: 0.09
+Nodes (29): APPLY — Generate the Complete Boilerplate, Ecosystem reference, EVALUATE — Understand the Architecture and Design, PLAN — Boilerplate + UI Shell + Project Rules, Prerequisites, /scaffold, VALIDATE — Validate Infrastructure + Design Fidelity, Next.js 16 (+21 more)
 
 ### Community 41 - "Prove the test can fail (from TASK-010)"
 Cohesion: 0.07
-Nodes (27): "Authorize before any database access" — prove it with a repository spy (from TASK-015), Browser e2e recipe (from TASK-016), Changing tooling versions: diff the resolved config, measure before thresholding (from TASK-021), Check auth changes with a REAL sign-in, and suspect a stale `next dev` (found in TASK-043), Cross-cutting invariants: matrix + writer registry (from TASK-018), Defense in depth for "exactly once" writes (from TASK-014), e2e: switching users must unload the old pages first (found in TASK-061), Fail-closed configuration: test build time and runtime separately (from TASK-019) (+19 more)
+Nodes (28): DialogTrigger(), "Authorize before any database access" — prove it with a repository spy (from TASK-015), Browser e2e recipe (from TASK-016), Changing tooling versions: diff the resolved config, measure before thresholding (from TASK-021), Check auth changes with a REAL sign-in, and suspect a stale `next dev` (found in TASK-043), Cross-cutting invariants: matrix + writer registry (from TASK-018), Defense in depth for "exactly once" writes (from TASK-014), e2e: switching users must unload the old pages first (found in TASK-061) (+20 more)
 
-### Community 42 - "offset.ts"
-Cohesion: 0.15
-Nodes (12): metadata, SORT_OPTIONS, WORK_SORTS, Change, nextSort(), DEFAULT_DIR, isAnchor(), ParsedTable (+4 more)
+### Community 42 - "users/service.ts"
+Cohesion: 0.10
+Nodes (28): User, EventRow, eventViewOf(), Row, toUser(), Tx, UserRow, userViewOf() (+20 more)
 
 ### Community 43 - "leave-calendar/types.ts"
-Cohesion: 0.17
-Nodes (24): CalendarPage(), DESCRIPTION, metadata, CalendarNav(), DayDetail(), dayNote(), LeaveEntry(), DayCell() (+16 more)
+Cohesion: 0.18
+Nodes (16): DayDetail(), dayNote(), CalendarEvent, CalendarHolidayNote, calendarHref(), hrefFor(), CalendarDay, CalendarEntry (+8 more)
 
-### Community 44 - "resolution-visibility.test.ts"
-Cohesion: 0.04
-Nodes (59): applyRecoveries(), writeResolutionProposedMemory(), writeResolutionProposed(), asActor(), clampAmounts(), fromCents(), recoverySchedule(), toCents() (+51 more)
+### Community 44 - "action-limits.test.ts"
+Cohesion: 0.14
+Nodes (17): ACTION_LIMITS, actionKey(), ActionKind, RATE_LIMITED_MESSAGE, createMemoryRateLimitStore(), globalForRateLimit, memoryRateLimitStore, createPostgresRateLimitStore() (+9 more)
 
 ### Community 45 - "local-only.mjs"
-Cohesion: 0.14
-Nodes (22): listAllAuthUsers(), main(), planSeed(), pushArgs(), assertLocal(), exitWith(), LocalOnlyError, parseEnvOutput() (+14 more)
+Cohesion: 0.13
+Nodes (25): postgres, listAllAuthUsers(), LOCAL_DEV_PASSWORD, main(), planSeed(), pushArgs(), assertLocal(), exitWith() (+17 more)
 
-### Community 46 - "notifications.test.ts"
-Cohesion: 0.04
-Nodes (97): Test maintenance — weekday-dependent leave dates (2026-12-03), TASK-081 retro — date-dependent tests failed on weekends, daysBefore(), LEAVE_TYPE_IDS, DayCountRule, LeaveRequest, toRequestView(), CancelDeps (+89 more)
+### Community 46 - "policies/actions.ts"
+Cohesion: 0.12
+Nodes (24): POST, POST, expired, fail(), Failure, policyHistoryAction(), schedulePolicyAction(), withdrawPolicyAction() (+16 more)
 
-### Community 48 - "identity-changes/service.ts"
-Cohesion: 0.09
-Nodes (31): memoryIdentityChangeStore, Actor, cancelIdentityChange(), confirmEmailChangeLink(), ConfirmLinkDeps, decideIdentityChange(), DEMO_EMAIL_MESSAGE, EmailConfirmationDeps (+23 more)
-
-### Community 50 - "openapi.test.ts"
+### Community 48 - "repository.ts"
 Cohesion: 0.08
-Nodes (26): BalanceSummarySchema, ErrorCodeSchema, LeaveRequestViewSchema, ResolutionViewSchema, TeamRequestViewSchema, SessionTiming, AccrualResult, CancelLeaveRequestResult (+18 more)
+Nodes (43): availableForRequest(), buildBalanceSummaries(), PendingRange, reservedDays(), addDays(), fromHundredths(), sumDays(), toHundredths() (+35 more)
 
-### Community 52 - "profile/service.ts"
-Cohesion: 0.15
-Nodes (13): forgotPasswordAction(), ForgotPasswordState, UNAVAILABLE_MESSAGE, getProfileStore(), memoryProfileStore, createPostgresProfileStore(), ChangePasswordDeps, WritableJar (+5 more)
+### Community 50 - "request-form.tsx"
+Cohesion: 0.10
+Nodes (27): EMPTY, RequestForm(), handleSubmit(), RequestFormProps, shiftLocalDate(), FormControl(), FormDescription(), FormField() (+19 more)
+
+### Community 52 - "identity-changes/memory-store.ts"
+Cohesion: 0.13
+Nodes (20): numbered(), Value, requestPosition(), workRequestsTable(), displayName(), byId(), changeUser(), dbError() (+12 more)
 
 ### Community 53 - "Database"
 Cohesion: 0.06
 Nodes (31): Accrual job (TASK-017), API documentation (TASK-057), Approvals (TASK-026), Balance history (TASK-029), Database, Day 1 hand-off notes, Environment, Holiday / rest day work (TASK-038 Phase B) (+23 more)
 
-### Community 57 - "createTestDb"
-Cohesion: 0.09
-Nodes (52): createPostgresRepository(), toNumber(), createPostgresHolidayStore(), createPostgresCancelStore(), createPostgresDecideStore(), decideInTransaction(), createPostgresSubmitStore(), InsufficientBalance (+44 more)
+### Community 57 - "getAuthProvider"
+Cohesion: 0.13
+Nodes (27): ConfirmQuery, GET, SetPasswordPage(), forgotPasswordAction(), ForgotPasswordState, dynamic, ForgotPasswordPage(), metadata (+19 more)
 
-### Community 58 - "contract.test.ts"
-Cohesion: 0.12
-Nodes (18): AccrualResultSchema, CancelLeaveRequestResultSchema, DecideLeaveRequestResultSchema, EmployeeAuditHistorySchema, HealthSchema, MarkReadResultSchema, ProposeResolutionResultSchema, ResolutionExpiryResultSchema (+10 more)
+### Community 58 - "provider.ts"
+Cohesion: 0.07
+Nodes (26): dynamic, metadata, CookieJar, CookieToSet, SESSION_MAX_AGE_SECONDS, AssuranceLevel, ChangePasswordResult, EmailChangeConfirmation (+18 more)
 
-### Community 59 - "session.test.ts"
-Cohesion: 0.21
-Nodes (11): MAX_TOKEN_LENGTH, newSessionId(), sign(), signSessionToken(), VerifyResult, signIn(), jar, now() (+3 more)
-
-### Community 60 - "list-filters.ts"
-Cohesion: 0.18
-Nodes (18): AUDIT_ACTIONS, MyRequestFilter, QueueFilter, action, compact(), cursor, date, first() (+10 more)
-
-### Community 62 - "work-requests.test.ts"
+### Community 59 - "vitest"
 Cohesion: 0.04
-Nodes (89): applyRecoveries(), memoryAccrualStore, currentPeriod(), monthsToAccrue(), nextPeriod(), createPostgresAccrualStore(), AccrualDeps, MAX_CATCH_UP_MONTHS (+81 more)
+Nodes (78): B30 — PGlite lifecycle and CI memory (2026-11-26), Test maintenance — weekday-dependent leave dates (2026-12-03), TASK-081 retro — date-dependent tests failed on weekends, accrualRuns, auditLog, BALANCE_ROWS, baseline(), holidays (+70 more)
 
-### Community 63 - "request-form.tsx"
-Cohesion: 0.09
-Nodes (33): DateRangeField(), KEY, leaveTypeMeta, EMPTY, RequestForm(), RequestFormProps, shiftLocalDate(), Calendar() (+25 more)
+### Community 60 - "contract.test.ts"
+Cohesion: 0.12
+Nodes (17): CancelLeaveRequestResultSchema, DecideLeaveRequestResultSchema, EmployeeAuditHistorySchema, ErrorEnvelopeSchema, HealthSchema, MarkReadResultSchema, MyLeaveContextSchema, SubmitLeaveRequestResultSchema (+9 more)
 
-### Community 64 - "work-requests/actions.ts"
-Cohesion: 0.14
-Nodes (26): POST, POST, GET, POST, POST, GET, POST, cancelWorkRequestAction() (+18 more)
+### Community 62 - "isWeekend"
+Cohesion: 0.26
+Nodes (11): businessDates(), businessDays(), isWeekend(), utc(), ChargeableLeave, HolidayHistory, leaveChargedDates(), leaveChargesDate() (+3 more)
 
-### Community 66 - "resolution-card.tsx"
+### Community 63 - "login/actions.ts"
+Cohesion: 0.10
+Nodes (47): changePasswordAction(), checkAuthenticatorCode(), setPasswordAction(), SetPasswordState, EmailCodeState, emailThrottle(), finishFirstFactor(), loginAction() (+39 more)
+
+### Community 64 - "work-requests/service.ts"
+Cohesion: 0.15
+Nodes (26): POST, GET, POST, cancelWorkRequestAction(), decideWorkRequestAction(), processPayrollAction(), recordConflictExceptionAction(), run() (+18 more)
+
+### Community 65 - "holidays/service.ts"
+Cohesion: 0.33
+Nodes (10): addHolidayAction(), removeHolidayAction(), run(), confirm(), remove(), getHolidayDeps(), addHoliday(), HolidayDeps (+2 more)
+
+### Community 66 - "mfa-settings.tsx"
 Cohesion: 0.16
-Nodes (36): CancelRequestButton(), MfaSettings(), RemoveButton(), TurnOffButton(), AcceptButton(), proposalText(), ACTIVITY_EVENTS, IdleSessionGuard() (+28 more)
+Nodes (34): CancelRequestButton(), MfaSettings(), RemoveButton(), TurnOffButton(), ACTIVITY_EVENTS, IdleSessionGuard(), IdleSessionGuardProps, AlertDialog() (+26 more)
 
-### Community 67 - "login/actions.ts"
-Cohesion: 0.11
-Nodes (57): changePasswordAction(), sendEmailConfirmationAction(), checkAuthenticatorCode(), setPasswordAction(), SetPasswordState, SetPasswordPage(), EmailCodeState, emailThrottle() (+49 more)
+### Community 67 - "toAppError"
+Cohesion: 0.07
+Nodes (41): decideLeaveRequestAction(), cancelLeaveRequestAction(), submitLeaveRequestAction(), updateSettingAction(), ADR-LeaveTrack-E019 — Nonce-based CSP and Rate Limits for Submit and Decisions, Decision: limits on submit and decisions, Decision: nonce-based Content-Security-Policy, API additions (planned) (+33 more)
 
 ### Community 69 - "Revision v1.1 — EPIC 2 (2026-11-26)"
 Cohesion: 0.12
 Nodes (15): API Design (selected), Architecture Document — LeaveTrack v1.0, Considered and not adopted, Data Model, Data model additions (planned), Deployment changes, Deployment Topology, EPIC 2 decisions (adopted 2026-11-26) (+7 more)
 
-### Community 70 - "LeaveRepository"
+### Community 70 - "postgres-repository.ts"
+Cohesion: 0.04
+Nodes (60): classifyWorkDate(), HOLIDAY, WORK_CLASSIFICATIONS, WorkClassification, AuditRow, auditViewOf(), listWorkRequests(), queueViewer() (+52 more)
+
+### Community 71 - "conflict-exceptions.test.ts"
 Cohesion: 0.06
-Nodes (18): LeaveRepository, AuditHistoryFilter, EmployeeAuditHistory, HolidayView, OrgStats, TeamRequestView, User, SortOf (+10 more)
+Nodes (39): resetMockDb(), Holiday, calendarDays(), memoryHolidayStore, Row, HolidayStore, AddHolidayInput, actions (+31 more)
 
-### Community 71 - "users/actions.ts"
-Cohesion: 0.08
-Nodes (40): POST, POST, PATCH, GET, POST, createUserAction(), deactivateUserAction(), decideIdentityChangeAction() (+32 more)
+### Community 72 - "test"
+Cohesion: 0.14
+Nodes (4): OPERATIONS, expectLockedThenReady(), holdScripts(), test
 
-### Community 72 - "@playwright/test"
-Cohesion: 0.24
-Nodes (3): E2E_CRON_SECRET, mobile, @playwright/test
-
-### Community 75 - "decide.test.ts"
+### Community 75 - "repositories.ts"
 Cohesion: 0.12
-Nodes (15): ANA, audit(), balance(), BEN, CARLA, decide(), MAYA, R (+7 more)
+Nodes (24): selectRepository(), AUDIT_ACTIONS, AuditEventFilter, AuditHistoryFilter, BalanceSummary, EmployeeAuditHistory, MyRequestFilter, QueueFilter (+16 more)
 
-### Community 76 - "getSession"
+### Community 76 - "data/types.ts"
+Cohesion: 0.06
+Nodes (35): delay(), mockSubmit(), ratesNow(), AccrualRun, AuditAction, AuditEvent, AuditLogEntry, AuditRequestRecord (+27 more)
+
+### Community 77 - "profile.test.ts"
 Cohesion: 0.10
-Nodes (36): POST, POST, POST, decideLeaveRequestAction(), addHolidayAction(), run(), markNotificationsReadAction(), run() (+28 more)
-
-### Community 77 - "invite-user.mjs"
-Cohesion: 0.16
-Nodes (14): postgres, @supabase/supabase-js, Email, inviteUser(), main(), MESSAGES, hostOf(), isLocalUrl() (+6 more)
+Nodes (21): LEGACY_SESSION_COOKIES, SESSION_COOKIE, sessionCookieOptions(), mockAuthProvider, renewSessionToken(), DEACTIVATED_MESSAGE, NOT_LINKED_MESSAGE, renewSession() (+13 more)
 
 ### Community 79 - "Steps"
 Cohesion: 0.22
 Nodes (8): 0 — Run code review first, 1 — Gather context, 2 — Draft the PR, 3 — Push and open the PR, 4 — Output, /create-pr, Steps, When to use
 
-### Community 80 - "/scaffold"
-Cohesion: 0.25
-Nodes (7): APPLY — Generate the Complete Boilerplate, Ecosystem reference, EVALUATE — Understand the Architecture and Design, PLAN — Boilerplate + UI Shell + Project Rules, Prerequisites, /scaffold, VALIDATE — Validate Infrastructure + Design Fidelity
+### Community 80 - "AppError"
+Cohesion: 0.10
+Nodes (55): GET, POST, GET, POST, POST, GET, POST, POST (+47 more)
 
 ### Community 81 - "ADR-LeaveTrack-E005 — Approval Routing: direct manager, HR for managers, HR peer for HR"
 Cohesion: 0.33
 Nodes (5): ADR-LeaveTrack-E005 — Approval Routing: direct manager, HR for managers, HR peer for HR, Consequences, Context, Decision, Implementation note (TASK-026)
 
-### Community 82 - "roles.ts"
+### Community 82 - "leave-request.ts"
+Cohesion: 0.18
+Nodes (14): bothDates(), DecisionInput, DecisionSchema, isDate(), LeaveRequestSchema, MAX_LENGTH_MESSAGE, maxLengthMessage(), OVERLAP_MESSAGE (+6 more)
+
+### Community 83 - "photos.test.ts"
 Cohesion: 0.07
-Nodes (35): proxyCookieIO(), canAccess(), isPublicPath(), isRole(), matches(), NEVER_REDIRECT_TO, PUBLIC_PATHS, REDIRECT_BASES (+27 more)
+Nodes (48): Ctx, DELETE, GET, NO_STORE, PUT, requireSession(), removePhotoAction(), uploadPhotoAction() (+40 more)
 
-### Community 83 - "cn"
-Cohesion: 0.05
-Nodes (75): AppError(), ForbiddenPage(), metadata, NotFound(), PublicLayout(), setThemeAction(), AuthBackdrop(), CARDS (+67 more)
+### Community 85 - "Retro — Day 0 scaffold (2026-11-24)"
+Cohesion: 0.33
+Nodes (5): Coverage baseline (TASK-021, 2026-11-26), EPIC 2 planning (2026-11-26), Fixed in VALIDATE, Retro — Day 0 scaffold (2026-11-24), What went well
 
-### Community 84 - "action-limits.test.ts"
-Cohesion: 0.13
-Nodes (18): ACTION_LIMITS, actionKey(), ActionKind, createActionLimiter(), RATE_LIMITED_MESSAGE, createMemoryRateLimitStore(), globalForRateLimit, createPostgresRateLimitStore() (+10 more)
+### Community 88 - "pagination/components.test.ts"
+Cohesion: 0.16
+Nodes (19): ApprovalFilters(), AUDIT_DATE_NOTE, AuditFilters(), capital(), FilterDate(), FilterForm(), FilterSelect(), SoftClear() (+11 more)
 
-### Community 85 - "mock/store.ts"
+### Community 89 - "offset.ts"
+Cohesion: 0.12
+Nodes (25): metadata, SORT_OPTIONS, TABS, WORK_SORTS, metadata, RECORD_SORTS, TABS, WORK_SORTS (+17 more)
+
+### Community 90 - "notifications.test.ts"
 Cohesion: 0.04
-Nodes (66): B30 — PGlite lifecycle and CI memory (2026-11-26), accrualRuns, auditLog, BALANCE_ROWS, baseline(), holidays, LAST_ACCRUAL_AT, leaveBalances (+58 more)
-
-### Community 88 - "mfa.spec.ts"
-Cohesion: 0.14
-Nodes (14): RFC-6238, completeTwoStep(), Env, admin, anon, env, events, noSession (+6 more)
-
-### Community 89 - "conflict-exceptions.test.ts"
-Cohesion: 0.09
-Nodes (26): Holiday, memoryHolidayStore, Row, toHoliday(), addHoliday(), HolidayDeps, removeHoliday(), requireHr() (+18 more)
-
-### Community 90 - "analytics/service.ts"
-Cohesion: 0.11
-Nodes (20): ADR-LeaveTrack-E008 — Business-day counting and the holiday calendar, Consequences, Context, Decision, ADR-LeaveTrack-E010 — Leave and Work-Request Conflicts, Consequences, Context, Decision (+12 more)
+Nodes (65): Backend standards, Implementation note (TASK-030), atomically(), DayCountRule, DecideLeaveRequestResult, SubmitLeaveRequestResult, Approver, decideLeaveRequest() (+57 more)
 
 ### Community 92 - "LeaveTrack UI — Design System"
-Cohesion: 0.12
-Nodes (15): Backlog, Color tokens, Components, Core, Dark theme (TASK-047), Iconography, Layout & breakpoints, Leave types (+7 more)
+Cohesion: 0.15
+Nodes (12): Backlog, Color tokens, Core, Dark theme (TASK-047), Iconography, Layout & breakpoints, Leave types, LeaveTrack UI — Design System (+4 more)
 
-### Community 93 - "leave-calendar/memory-store.ts"
-Cohesion: 0.26
-Nodes (11): CalendarHoliday, MONTH_RE, monthStart(), getCalendarDeps(), memoryCalendarStore, createPostgresCalendarStore(), CalendarStore, CALENDAR_ENTRY_LIMIT (+3 more)
+### Community 93 - "theme.ts"
+Cohesion: 0.17
+Nodes (13): metadata, RootLayout(), viewport, Toaster(), htmlClassFor(), parseTheme(), Theme, THEME_COOKIE (+5 more)
 
-### Community 94 - "next"
-Cohesion: 0.05
-Nodes (45): Backend standards, ASSETS, dynamic, GET, dynamic, GET, dynamic, GET (+37 more)
+### Community 94 - "leave-calendar.spec.ts"
+Cohesion: 0.29
+Nodes (4): future(), MONTHS, pickRange(), WEEKDAYS
 
 ### Community 95 - "openapi.ts"
-Cohesion: 0.07
-Nodes (44): ComponentName, COOKIE, JsonSchema, STATUS_TEXT, adminUser, AuditEventSchema, AuditRequestRecordSchema, DecideWarningSchema (+36 more)
+Cohesion: 0.06
+Nodes (52): ComponentName, COOKIE, JsonSchema, STATUS_TEXT, adminUser, AuditEventSchema, AuditRequestRecordSchema, epochSeconds (+44 more)
 
 ### Community 96 - "/dev-tasks-planner"
 Cohesion: 0.12
 Nodes (16): APPLY — Generate the CSV(s) programmatically, Arguments, /dev-tasks-planner, EVALUATE — Read the source material and the real repo state, Every `Blocked` row cites the exact reason and states the fallback, Every `Done` row states its own Day-1 forward path, Every task cites the project's own established patterns by name, not generic prose, File structure and exact schema (+8 more)
 
-### Community 97 - "signInAs"
-Cohesion: 0.15
-Nodes (10): OPERATIONS, PAGES, expectLockedThenReady(), holdScripts(), signInAs(), test, USERS, proposed() (+2 more)
+### Community 97 - "decide.test.ts"
+Cohesion: 0.12
+Nodes (14): ANA, audit(), balance(), BEN, CARLA, MAYA, R, requestRow() (+6 more)
 
-### Community 98 - "Button"
-Cohesion: 0.13
-Nodes (59): requestIdentityChangeAction(), overrideNameAction(), DecisionDialog(), confirm(), handleOpenChange(), DecisionDialogProps, ForgotPasswordForm(), SetPasswordForm() (+51 more)
+### Community 98 - "fullcalendar-view.tsx"
+Cohesion: 0.21
+Nodes (12): EventBody(), FullCalendarView(), viewFor(), ViewType, leaveTypeMeta, CalendarLinkState, GRID_ENTRIES_PER_DAY, @fullcalendar/core (+4 more)
 
 ### Community 99 - "auth.spec.ts"
-Cohesion: 0.15
-Nodes (19): acceptInvite(), admin, anon, DEV_NOTICE_TEXT, env, noSession, sql, assertTestEmail() (+11 more)
+Cohesion: 0.08
+Nodes (33): RFC-6238, acceptInvite(), admin, anon, completeTwoStep(), DEV_NOTICE_TEXT, env, noSession (+25 more)
 
-### Community 100 - "work-requests/memory-store.ts"
-Cohesion: 0.28
-Nodes (8): hasKeepBothException(), isLive(), memoryChargingLeave(), memoryCoveringLeave(), memoryLeaveCharges(), memoryWorkConflictFor(), workRequestViews(), WorkRequestEvent
+### Community 100 - "expected"
+Cohesion: 0.13
+Nodes (15): added(), cents(), expected(), usageOf(), getSession, input, service, appFiles (+7 more)
 
-### Community 102 - "pagination/components.test.ts"
-Cohesion: 0.16
-Nodes (20): ApprovalFilters(), AUDIT_DATE_NOTE, AuditFilters(), capital(), FilterDate(), FilterForm(), FilterSelect(), Pending (+12 more)
+### Community 102 - "profile/index.ts"
+Cohesion: 0.44
+Nodes (4): getProfileStore(), memoryProfileStore, createPostgresProfileStore(), ProfileStore
 
-### Community 103 - "analytics/page.tsx"
+### Community 103 - "work-request-list.tsx"
+Cohesion: 0.07
+Nodes (73): ApprovalQueue(), ApprovalQueueProps, BalanceHint(), ActionBadge(), AuditTable(), COLUMNS, addedBy(), HolidayTable() (+65 more)
+
+### Community 104 - "@playwright/test"
 Cohesion: 0.24
-Nodes (10): AnalyticsPage(), DESCRIPTION, metadata, PersonPicker(), ViewLinks(), getAnalyticsDeps(), createPostgresAnalyticsStore(), AnalyticsDeps (+2 more)
+Nodes (3): E2E_CRON_SECRET, mobile, @playwright/test
 
-### Community 104 - "theme.ts"
+### Community 105 - "policy-dialog.tsx"
+Cohesion: 0.08
+Nodes (45): LoginState, LoginPage(), metadata, NOTICES, signedOutNotice(), LoginForm(), LoginFormProps, MockUserOption (+37 more)
+
+### Community 106 - "seriousA11yViolations"
 Cohesion: 0.21
-Nodes (13): metadata, RootLayout(), viewport, Toaster(), htmlClassFor(), parseTheme(), Theme, THEME_COOKIE (+5 more)
+Nodes (12): expectNoHorizontalOverflow(), expectTapTargets(), seriousA11yViolations(), userAction(), checkPage(), checkPage(), FIXTURES, checkPage() (+4 more)
 
-### Community 105 - "repositories.ts"
-Cohesion: 0.11
-Nodes (24): req(), selectRepository(), AuditEventFilter, LeaveRequestView, ResolutionEventFilter, Notification, Page, PageRequest (+16 more)
-
-### Community 106 - "propose-dialog.tsx"
-Cohesion: 0.12
-Nodes (34): LoginState, LoginForm(), LoginFormProps, MockUserOption, ROLE_ORDER, PasswordLoginForm(), PasswordLoginFormProps, ROLE_ORDER (+26 more)
-
-### Community 107 - "getSettingsDeps"
-Cohesion: 0.23
-Nodes (9): PUT, GET, getSettingsDeps(), getHrSettings(), requireHr(), updateSetting(), ctx, getSession (+1 more)
+### Community 107 - "openapi.test.ts"
+Cohesion: 0.10
+Nodes (20): AccrualResultSchema, BalanceSummarySchema, ErrorCodeSchema, LeaveRequestViewSchema, SessionTimingSchema, TeamRequestViewSchema, SessionTiming, REQUEST_STATUSES (+12 more)
 
 ### Community 108 - "page.ts"
-Cohesion: 0.11
-Nodes (26): Backlog, Retro — TASK-072 numbered tables (awaiting validation), Validation (2026-12-05, by the implementing session: not independent), CURSOR_KINDS, CursorKind, CursorPosition, decodeCursor(), encodeCursor() (+18 more)
+Cohesion: 0.12
+Nodes (28): compact(), listMine(), listQueue(), Paging, read(), CURSOR_KINDS, CursorKind, CursorPosition (+20 more)
 
 ### Community 109 - "e2e/helpers.ts"
-Cohesion: 0.18
-Nodes (17): FOUR, leaveOn(), weekday(), Who, create(), weekday(), manyRequests(), daysFromToday() (+9 more)
-
-### Community 110 - "ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions"
-Cohesion: 0.12
-Nodes (10): ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions, Consequences, Context, Decision, Implementation note (TASK-029), ADR-LeaveTrack-E015 — Analytics and Balance Graphs, Consequences, Context (+2 more)
+Cohesion: 0.23
+Nodes (11): PAGES, enlargeText(), expectNotUnderHeader(), expectSelectsNotClipped(), expectVisibleFocus(), focusedLabel(), focusIndicatorChange(), Role (+3 more)
 
 ### Community 111 - "Project Instructions"
 Cohesion: 0.22
 Nodes (8): Codebase Exploration, Completion Summary, Graphify Integration, Implementation Guidelines, Project Context, Project Instructions, Project-Specific Decisions, Testing and Validation
 
-### Community 113 - "profile/page.tsx"
+### Community 113 - "e2e-supabase-harness.test.ts"
+Cohesion: 0.14
+Nodes (13): accessTokenFromCookies(), TEST_EMAIL_DOMAIN, testEmail(), assertPortFree(), probePort(), local, @supabase/ssr, harnessDir (+5 more)
+
+### Community 115 - "reference-lists.test.ts"
 Cohesion: 0.12
-Nodes (32): BalancePage(), metadata, DashboardPage(), metadata, StatCard(), removePhotoAction(), EMAIL_NOTICE, metadata (+24 more)
+Nodes (20): labelOf(), TABLE_SORTS, TableList, formatSettingValue(), memorySettingsStore, ChangeRow, SETTING_CHANGES_LIMIT, SettingsDeps (+12 more)
 
-### Community 115 - "profile.test.ts"
-Cohesion: 0.08
-Nodes (31): LEGACY_SESSION_COOKIES, SESSION_COOKIE, sessionCookieOptions(), mockAuthProvider, renewSessionToken(), renewClaims(), DEACTIVATED_MESSAGE, NOT_LINKED_MESSAGE (+23 more)
+### Community 116 - "Retro — TASK-068 date picker, TASK-076 forms before ready (Done; Product Owner sign-off 2026-12-04)"
+Cohesion: 0.50
+Nodes (3): Follow-up review (PASS WITH ISSUES), both findings fixed afterwards, Independent review (pr-verifier): PASS WITH ISSUES, findings 1–6 fixed afterwards, Retro — TASK-068 date picker, TASK-076 forms before ready (Done; Product Owner sign-off 2026-12-04)
 
-### Community 117 - "env.ts"
-Cohesion: 0.09
-Nodes (22): register(), globalForSession, DEPLOYED_APP_ENVS, DEPLOYED_VERCEL_ENVS, EnvSchema, IdleTimeoutMinutesSchema, isLocalUrl(), LOCAL_HOSTS (+14 more)
+### Community 117 - "repository-paging.test.ts"
+Cohesion: 0.25
+Nodes (10): req(), at(), auditId(), Backend, Fetch, load(), memoryBackend(), NewRequest (+2 more)
+
+### Community 118 - "audit/page.tsx"
+Cohesion: 0.22
+Nodes (7): EVENT_SORTS, HISTORY_SORTS, metadata, TABS, HISTORY_TABS, HistoryTab, TABS
 
 ### Community 119 - "ADR-LeaveTrack-E011 — HR Settings"
 Cohesion: 0.40
 Nodes (4): ADR-LeaveTrack-E011 — HR Settings, Consequences, Context, Decision
 
-### Community 120 - "heartbeat-route.test.ts"
-Cohesion: 0.33
-Nodes (3): ErrorEnvelopeSchema, SessionTimingSchema, jar
+### Community 120 - "set-task-status.mjs"
+Cohesion: 0.20
+Nodes (6): RFC-4180, matches, previous, STATUSES, [taskId, status, csvArg], temp
 
-### Community 121 - "calendar.test.ts"
+### Community 121 - "support.ts"
 Cohesion: 0.09
-Nodes (23): addDays(), LIVE, memory(), NOT_LIVE, postgres(), Scenario, track, lastWeekday() (+15 more)
+Nodes (27): addDays(), isoOf(), LIVE, memory(), NOT_LIVE, postgres(), Scenario, track (+19 more)
 
 ### Community 122 - "ADR-LeaveTrack-E009 — Holiday / Rest Day Work Requests (CTO and cash)"
 Cohesion: 0.40
 Nodes (4): ADR-LeaveTrack-E009 — Holiday / Rest Day Work Requests (CTO and cash), Consequences, Context, Decision
 
-### Community 123 - "resolutions/validation.ts"
-Cohesion: 0.15
-Nodes (11): days, DeclineResolutionSchema, FinalizeResolutionInput, FinalizeResolutionSchema, ProposeResolutionInput, ProposeResolutionSchema, ReproposeResolutionInput, ReproposeResolutionSchema (+3 more)
+### Community 123 - "LeaveRepository"
+Cohesion: 0.07
+Nodes (24): ADR-LeaveTrack-E015 — Analytics and Balance Graphs, Consequences, Context, Decision, Backlog (deferred, owner = Day 1 team), LeaveRepository, AuditEntryView, AuditFilter (+16 more)
 
-### Community 125 - "api.test.ts"
+### Community 125 - "holidays/route.test.ts"
 Cohesion: 0.29
-Nodes (3): MyLeaveContextSchema, TeamQueueSchema, getSession
+Nodes (5): addHoliday, getSession, HR, listHolidays, removeHoliday
 
 ### Community 126 - "LeaveTrack UI glossary"
 Cohesion: 0.14
@@ -645,61 +645,61 @@ Nodes (13): Analytics (TASK-048), Calendar (TASK-049), Date picker and form read
 Cohesion: 0.11
 Nodes (20): ADR-LeaveTrack-E013 — Identity Changes, Profile Photos and Requester Pages, Consequences, Context, Decision, base, crashed(), day(), dayName() (+12 more)
 
-### Community 128 - "Backlog (deferred, owner = Day 1 team)"
-Cohesion: 0.29
-Nodes (6): Backlog (deferred, owner = Day 1 team), Coverage baseline (TASK-021, 2026-11-26), EPIC 2 planning (2026-11-26), Fixed in VALIDATE, Retro — Day 0 scaffold (2026-11-24), What went well
+### Community 128 - "invite-user.mjs"
+Cohesion: 0.16
+Nodes (13): @supabase/supabase-js, Email, inviteUser(), main(), MESSAGES, hostOf(), isLocalUrl(), Email (+5 more)
 
 ### Community 129 - "Postgres guards and backfills (learned in TASK-059)"
 Cohesion: 0.22
 Nodes (8): A BEFORE INSERT trigger sees the proposed row of an upsert, A rule across two tables: lock per owner, then check (TASK-060), JSON parameters and the `postgres` driver (TASK-045), Keyset pagination (TASK-050), Link an append-only table without an UPDATE, Never edit a migration once it may have run anywhere (TASK-040), Postgres guards and backfills (learned in TASK-059), Re-check under a lock: insert first, then lock
 
-### Community 130 - "e2e-supabase-harness.test.ts"
-Cohesion: 0.18
-Nodes (10): accessTokenFromCookies(), TEST_EMAIL_DOMAIN, testEmail(), assertPortFree(), probePort(), local, @supabase/ssr, harnessDir (+2 more)
+### Community 130 - "ADR-LeaveTrack-E010 — Leave and Work-Request Conflicts"
+Cohesion: 0.40
+Nodes (4): ADR-LeaveTrack-E010 — Leave and Work-Request Conflicts, Consequences, Context, Decision
 
-### Community 131 - "AppError"
-Cohesion: 0.22
-Nodes (21): POST, POST, POST, POST, POST, resolutionTransitionAction(), Transition, AppError (+13 more)
+### Community 131 - "work-requests.test.ts"
+Cohesion: 0.06
+Nodes (70): createPostgresAccrualStore(), createPostgresAnalyticsStore(), createPostgresRepository(), CancelLeaveRequestResult, SqlClient, toNumber(), createPostgresHolidayStore(), cancelLeaveRequest() (+62 more)
 
-### Community 132 - "repository.ts"
-Cohesion: 0.09
-Nodes (30): availableForRequest(), buildBalanceSummaries(), PendingRange, active(), auditViewOf(), byId(), ratesNow(), resolutionEventOf() (+22 more)
+### Community 132 - "settings/route.test.ts"
+Cohesion: 0.40
+Nodes (3): ctx, getSession, svc
 
-### Community 133 - "settings/service.ts"
-Cohesion: 0.19
-Nodes (13): formatSettingValue(), ChangeRow, SETTING_CHANGES_LIMIT, SettingsDeps, SettingsStore, SETTING_DEFINITIONS, SETTING_KEYS, SettingChange (+5 more)
+### Community 133 - "cn"
+Cohesion: 0.06
+Nodes (61): setThemeAction(), AppShell(), AppShellProps, Brand(), BalanceChip, HeaderActions(), GROUP_LABEL, HeaderBar() (+53 more)
 
 ### Community 134 - "loading-states.mobile.spec.ts"
 Cohesion: 0.28
 Nodes (6): COMMON, openPageSoftly(), PAGES, slowPageData(), VIEWPORTS, watchLayoutShift()
 
-### Community 135 - "tokens.test.ts"
-Cohesion: 0.29
-Nodes (7): contrast(), css, dark, light, luminance(), PAIRS, systemDark
+### Community 135 - "ADR-LeaveTrack-E008 — Business-day counting and the holiday calendar"
+Cohesion: 0.40
+Nodes (4): ADR-LeaveTrack-E008 — Business-day counting and the holiday calendar, Consequences, Context, Decision
 
-### Community 136 - "ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port"
-Cohesion: 0.33
-Nodes (5): ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port, Consequences, Context, Decision, Options considered
+### Community 136 - "Button"
+Cohesion: 0.15
+Nodes (51): requestIdentityChangeAction(), decideIdentityChangeAction(), DecisionDialog(), confirm(), handleOpenChange(), DecisionDialogProps, ForgotPasswordForm(), MfaChallengeForm() (+43 more)
 
-### Community 137 - "Steps"
+### Community 137 - "session-renewal.test.ts"
+Cohesion: 0.08
+Nodes (33): HEARTBEAT_INTERVAL_SECONDS, HEARTBEAT_PATH, sessionPolicy, shouldRenew(), TOUCH_INTERVAL_SECONDS, WARNING_SECONDS, getSessionSecret(), globalForSession (+25 more)
+
+### Community 141 - "AuthProvider"
+Cohesion: 0.07
+Nodes (21): ADR-LeaveTrack-E004 — Real Authentication: Supabase Auth with signed sessions, Consequences, Context, Decision, Options considered, ADR-LeaveTrack-E014 — Two-Step Verification (TOTP) and Emailed Sign-in Codes, Amendment — HR's master switch (TASK-063, 2026-12-02), Consequences (+13 more)
+
+### Community 142 - "Steps"
 Cohesion: 0.25
 Nodes (7): 1 — Inspect changes, 2 — Stage deliberately, 3 — Write the commit message, 4 — Confirm, /commit, Steps, When to use
 
-### Community 141 - "getSql"
-Cohesion: 0.10
-Nodes (25): POST, POST, resetAuthenticatorAction(), Decision, Backlog, Constraints worth remembering, TASK-064 — HR resets a lost authenticator (2026-12-08), What shipped (+17 more)
+### Community 143 - "identity-changes/postgres-store.ts"
+Cohesion: 0.13
+Nodes (15): cursorTs(), numbered(), SqlRow, EventRow, lockRequest(), Row, toRequest(), toView() (+7 more)
 
-### Community 142 - "set-task-status.mjs"
-Cohesion: 0.20
-Nodes (6): RFC-4180, matches, previous, STATUSES, [taskId, status, csvArg], temp
-
-### Community 143 - "display-conventions.test.ts"
+### Community 144 - "ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions"
 Cohesion: 0.33
-Nodes (4): allowedToFormat, files(), root, source
-
-### Community 144 - "nudges-memory.ts"
-Cohesion: 0.20
-Nodes (13): ACCRUAL_DUE_BY_DAY, APPROVAL_NUDGE_AFTER_DAYS, nudgeClock(), NudgeDeps, NudgeResult, NudgeStore, createPostgresNudgeStore(), RESOLUTION_NUDGE_WITHIN_HOURS (+5 more)
+Nodes (5): ADR-LeaveTrack-E006 — Balance Ledger and Negative-Balance Resolutions, Consequences, Context, Decision, Implementation note (TASK-029)
 
 ### Community 145 - "Retro — TASK-075 CI coverage threshold (Done; signed off 2026-12-04)"
 Cohesion: 0.50
@@ -709,65 +709,61 @@ Nodes (3): Follow-ups (server actions still without tests), Independent review: 
 Cohesion: 0.40
 Nodes (4): ADR-LeaveTrack-E012 — User Administration, Consequences, Context, Decision
 
-### Community 147 - "login/page.tsx"
-Cohesion: 0.14
-Nodes (17): LoginPage(), metadata, NOTICES, signedOutNotice(), EmailCodeForm(), SignedOutBroadcast(), DEV_LOGIN_HOSTS, DevAccount (+9 more)
+### Community 147 - "date-range-field.tsx"
+Cohesion: 0.21
+Nodes (15): DateRangeField(), KEY, CalendarHoliday, dayButtonLabel(), dayKind, dayKindLabel(), isoToLocalDate(), localDateToIso() (+7 more)
 
-### Community 149 - "audit/page.tsx"
-Cohesion: 0.25
-Nodes (12): AuditPage(), EVENT_SORTS, HISTORY_SORTS, loadHistory(), metadata, RESOLUTION_SORTS, HISTORY_TABS, HistoryTab (+4 more)
+### Community 149 - "users/actions.ts"
+Cohesion: 0.10
+Nodes (24): createUserAction(), deactivateUserAction(), overrideNameAction(), reactivateUserAction(), resetAuthenticatorAction(), run(), updateUserAction(), submit() (+16 more)
 
-### Community 150 - "seriousA11yViolations"
-Cohesion: 0.19
-Nodes (12): expectNoHorizontalOverflow(), expectTapTargets(), seriousA11yViolations(), checkPage(), checkPage(), FIXTURES, checkPage(), checkPage() (+4 more)
+### Community 150 - "analytics/page.tsx"
+Cohesion: 0.15
+Nodes (12): AnalyticsPage(), DESCRIPTION, metadata, PersonPicker(), YearLinks(), getAnalyticsDeps(), memoryAnalyticsStore, year() (+4 more)
 
-### Community 151 - "zod"
-Cohesion: 0.11
-Nodes (15): ROLES, DecideIdentityChangeSchema, firstName, lastName, OverrideNameSchema, reason, RequestIdentityChangeSchema, POLICY_MAX_MONTHS_AHEAD (+7 more)
+### Community 151 - "notifications/types.ts"
+Cohesion: 0.07
+Nodes (35): ACCRUAL_DUE_BY_DAY, APPROVAL_NUDGE_AFTER_DAYS, memoryNudgeStore, nudgeClock(), NudgeDeps, NudgeResult, NudgeStore, createPostgresNudgeStore() (+27 more)
 
 ### Community 152 - "Retro — TASK-050 Search, filtering and keyset pagination (Done; signed off 2026-12-04)"
 Cohesion: 0.18
 Nodes (9): Backlog (existing behaviour, not fixed in TASK-050), Backlog from validation, Follow-ups, Found by validation, Independent review (2026-12-03, pr-verifier on ecc5856): PASS WITH ISSUES, Known limitation: signed-in pages need JavaScript, Retro — TASK-050 Search, filtering and keyset pagination (Done; signed off 2026-12-04), Test-run note: a "4.9 minute" timeout was the Mac sleeping (+1 more)
 
-### Community 153 - "Security rules"
-Cohesion: 0.11
-Nodes (21): Security rules, ADR-LeaveTrack-E016 — Leave Calendar, Charged Dates and Philippine Time, Consequences, Context, Decision, Performance (measured, not assumed), Accessible date calendar (learned in TASK-060), Range selection (TASK-068) (+13 more)
+### Community 153 - "env.ts"
+Cohesion: 0.07
+Nodes (32): ASSETS, dynamic, GET, dynamic, GET, dynamic, GET, dynamic (+24 more)
 
-### Community 154 - "notifications/types.ts"
-Cohesion: 0.09
-Nodes (21): AccrualMissedPayload, IdentityChangeAppliedPayload, IdentityChangeDecidedPayload, IdentityChangeRequestedPayload, MfaChangedPayload, NOTIFICATION_TYPES, NotificationBase, NotificationType (+13 more)
+### Community 154 - "signInAs"
+Cohesion: 0.15
+Nodes (13): approvedLeave(), weekday(), cal(), chips(), FOUR, leaveOn(), weekday(), Who (+5 more)
 
-### Community 155 - "notifications/memory.ts"
+### Community 155 - "buildOpenApiDocument"
 Cohesion: 0.32
-Nodes (12): canDecide(), append(), writeConflictExceptionMemory(), writeRequestCancelledMemory(), writeRequestDecidedMemory(), writeRequestSubmittedMemory(), writeResolutionResponseMemory(), writeWorkRequestDecidedMemory() (+4 more)
+Nodes (8): buildOpenApiDocument(), COMPONENTS, errors(), input(), parameters(), ref(), success(), without()
 
-### Community 156 - "leave-calendar.spec.ts"
-Cohesion: 0.29
-Nodes (4): future(), MONTHS, pickRange(), WEEKDAYS
-
-### Community 157 - "schedule.ts"
-Cohesion: 0.16
-Nodes (19): POST, POST, expired, fail(), Failure, policyHistoryAction(), schedulePolicyAction(), withdrawPolicyAction() (+11 more)
-
-### Community 159 - "balance-writers.test.ts"
-Cohesion: 0.31
-Nodes (8): appFiles, files(), MOCK_FIELD, normalise(), root, Table, writersOf(), writesTable()
-
-### Community 160 - "ADR-LeaveTrack-E020 — HR resets a lost authenticator from the app"
+### Community 157 - "Retro — TASK-070 navigation without full reloads (awaiting validation)"
 Cohesion: 0.40
-Nodes (4): ADR-LeaveTrack-E020 — HR resets a lost authenticator from the app, Alternatives not taken, Consequences, Problem
+Nodes (4): Independent review: sent back, then fixed, Retro — TASK-070 navigation without full reloads (awaiting validation), Seen on Saturday 2026-12-05 (not part of these tasks), Short validation, 2026-12-05
 
-### Community 161 - "atomically"
-Cohesion: 0.20
-Nodes (7): ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox, Consequences, Context, Decision, Implementation note (TASK-030), Implementation note (TASK-037) — in-app nudges; email split out to TASK-058, atomically()
+### Community 159 - "react"
+Cohesion: 0.14
+Nodes (23): CodeInput(), EmailCodeForm(), grouped(), TotpSetup(), TotpSetupProps, Pending, SoftForm(), Field (+15 more)
 
-### Community 162 - "work-requests/service.ts"
-Cohesion: 0.12
-Nodes (23): WorkRequestDeps, CancelOutcome, ChargingLeave, DecideOutcome, NewConflictException, NewWorkRequest, ProcessOutcome, CONFLICT_DISPOSITIONS (+15 more)
+### Community 160 - "leave-calendar/service.ts"
+Cohesion: 0.10
+Nodes (33): ADR-LeaveTrack-E021 — FullCalendar, URL-driven Tabs and the Role-themed Shell, Consequences, Decision, addMonths(), DATE_RE, daysInMonth(), longDateLabel(), mondayIndex() (+25 more)
 
-### Community 164 - "AGENTS.md — LeaveTrack"
-Cohesion: 0.22
-Nodes (8): AGENTS.md — LeaveTrack, Frontend standards, Git conventions, Project, Quality gates (must pass before merge), Stack, Task tracking, Where things go
+### Community 161 - "ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox"
+Cohesion: 0.25
+Nodes (5): ADR-LeaveTrack-E007 — Notifications: transactional outbox plus in-app inbox, Consequences, Context, Decision, Implementation note (TASK-037) — in-app nudges; email split out to TASK-058
+
+### Community 162 - "profile/page.tsx"
+Cohesion: 0.14
+Nodes (32): BalancePage(), metadata, DashboardPage(), metadata, StatCard(), AuthenticatedLayout(), EMAIL_NOTICE, metadata (+24 more)
+
+### Community 164 - "calendar/page.tsx"
+Cohesion: 0.26
+Nodes (12): CalendarPage(), DESCRIPTION, metadata, listHref(), Tabs(), TabsContent(), TabsList(), TabsTrigger() (+4 more)
 
 ### Community 165 - "TASK-041 — nonce-based CSP and submit / decision rate limits"
 Cohesion: 0.50
@@ -777,41 +773,29 @@ Nodes (3): Backlog, Patterns worth keeping, TASK-041 — nonce-based CSP and sub
 Cohesion: 0.25
 Nodes (7): ADR-LeaveTrack-E017 — Filtering and Keyset Pagination, Context, Decision, Indexes (approved after measurement), Limitations, Real-driver precision check, What paging does and does not guarantee
 
-### Community 167 - "Retro — TASK-070 navigation without full reloads (awaiting validation)"
-Cohesion: 0.40
-Nodes (4): Independent review: sent back, then fixed, Retro — TASK-070 navigation without full reloads (awaiting validation), Seen on Saturday 2026-12-05 (not part of these tasks), Short validation, 2026-12-05
+### Community 167 - "lucide-react"
+Cohesion: 0.16
+Nodes (14): AppError(), ForbiddenPage(), metadata, NotFound(), PublicLayout(), AuthBackdrop(), CARDS, NAV_ROWS (+6 more)
 
-### Community 168 - "api/errors.ts"
-Cohesion: 0.08
-Nodes (38): GET, POST, GET, POST, POST, GET, GET, NO_STORE (+30 more)
+### Community 169 - "ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port"
+Cohesion: 0.33
+Nodes (5): ADR-LeaveTrack-E003 — Data Access: postgres.js over the pooled URL, behind a SQL port, Consequences, Context, Decision, Options considered
 
-### Community 169 - "lucide-react"
-Cohesion: 0.15
-Nodes (22): CodeInput(), grouped(), TotpSetup(), TotpSetupProps, Field, PasswordForm(), alertVariants, DateField (+14 more)
-
-### Community 171 - "vitest"
-Cohesion: 0.04
-Nodes (43): BY_CONSTRAINT, BY_SQLSTATE, DbError, bothDates(), DecisionInput, DecisionSchema, isDate(), LeaveRequestSchema (+35 more)
-
-### Community 173 - "photos.test.ts"
-Cohesion: 0.08
-Nodes (32): createPostgresIdentityChangeStore(), writeNotificationToMemory(), writeNotificationTo(), audit(), memoryPhotoStore, nameOf(), createPostgresPhotoStore(), notifyIfOther() (+24 more)
-
-### Community 175 - "provider.ts"
-Cohesion: 0.06
-Nodes (29): dynamic, metadata, dynamic, ForgotPasswordPage(), metadata, CookieJar, CookieToSet, SESSION_MAX_AGE_SECONDS (+21 more)
-
-### Community 176 - "Retro — TASK-068 date picker, TASK-076 forms before ready (Done; Product Owner sign-off 2026-12-04)"
+### Community 175 - "Backlog"
 Cohesion: 0.50
-Nodes (3): Follow-up review (PASS WITH ISSUES), both findings fixed afterwards, Independent review (pr-verifier): PASS WITH ISSUES, findings 1–6 fixed afterwards, Retro — TASK-068 date picker, TASK-076 forms before ready (Done; Product Owner sign-off 2026-12-04)
+Nodes (3): Backlog, Retro — TASK-072 numbered tables (awaiting validation), Validation (2026-12-05, by the implementing session: not independent)
 
-### Community 178 - "data/types.ts"
-Cohesion: 0.09
-Nodes (20): classifyWorkDate(), HOLIDAY, WORK_CLASSIFICATIONS, WorkClassification, AccrualRun, AuditAction, AuditEntryView, AuditEvent (+12 more)
+### Community 176 - "mfa/index.ts"
+Cohesion: 0.14
+Nodes (19): ADR-LeaveTrack-E020 — HR resets a lost authenticator from the app, Alternatives not taken, Consequences, Decision, Problem, admin(), deleteFactor(), listFactors() (+11 more)
 
-### Community 181 - "Coding Standards — LeaveTrack"
-Cohesion: 0.17
-Nodes (11): API route handlers, Coding Standards — LeaveTrack, Database, Dependencies, Hard-won rules (from Day 0 VALIDATE), Logging, Next.js 16, Testing (+3 more)
+### Community 178 - "leave-calendar/memory-store.ts"
+Cohesion: 0.23
+Nodes (12): monthEnd(), monthStart(), getCalendarDeps(), memoryCalendarStore, createPostgresCalendarStore(), CalendarDeps, CalendarStore, CALENDAR_ENTRY_LIMIT (+4 more)
+
+### Community 181 - "analytics/service.ts"
+Cohesion: 0.11
+Nodes (21): ADR-LeaveTrack-E016 — Leave Calendar, Charged Dates and Philippine Time, Consequences, Context, Performance (measured, not assumed), ADR-LeaveTrack-E022 — Over-balance days become unpaid automatically (TASK-084), Consequences, Context, Decision (+13 more)
 
 ### Community 182 - "idle-session.spec.ts"
 Cohesion: 0.38
@@ -821,73 +805,73 @@ Nodes (4): dialog(), expectDialogFits(), guardReady(), openSignedIn()
 Cohesion: 0.50
 Nodes (3): Backlog (older than this task), Independent review: sent back, then fixed, Retro — TASK-077 unusual years on the leave request page (awaiting validation)
 
-### Community 184 - "TASK-079 retro — order-dependent unit tests"
-Cohesion: 0.40
-Nodes (4): Backlog / open, Evidence, TASK-079 retro — order-dependent unit tests, What happened
-
-### Community 185 - "resolutions/page.tsx"
-Cohesion: 0.26
-Nodes (10): declinedItems(), metadata, QUEUE_SORTS, ResolutionsPage(), SORTS, DeclinedItem, parseResolutionTab(), RESOLUTION_TABS (+2 more)
-
-### Community 187 - "users/postgres-store.ts"
-Cohesion: 0.10
-Nodes (24): numbered(), Value, requestPosition(), workRequestsTable(), displayName(), cursorTs(), numbered(), SqlRow (+16 more)
-
-### Community 188 - "buildOpenApiDocument"
-Cohesion: 0.32
-Nodes (8): buildOpenApiDocument(), COMPONENTS, errors(), input(), parameters(), ref(), success(), without()
-
-### Community 189 - "session.ts"
+### Community 184 - "Coding Standards — LeaveTrack"
 Cohesion: 0.18
-Nodes (19): dynamic, POST, Ctx, DELETE, GET, NO_STORE, PUT, requireSession() (+11 more)
+Nodes (10): API route handlers, Coding Standards — LeaveTrack, Database, Dependencies, Hard-won rules (from Day 0 VALIDATE), Logging, Testing, TypeScript (+2 more)
 
-### Community 190 - "repo-hygiene.test.ts"
-Cohesion: 0.67
-Nodes (3): git(), ignored(), root
+### Community 186 - "work-requests/validation.ts"
+Cohesion: 0.22
+Nodes (8): CONFLICT_DISPOSITIONS, WORK_COMPENSATIONS, DecideWorkRequestSchema, ProcessPayrollSchema, RecordConflictExceptionSchema, SubmitWorkRequestInput, SubmitWorkRequestSchema, WORK_REQUEST_MAX_DAYS_BACK
+
+### Community 187 - "AGENTS.md — LeaveTrack"
+Cohesion: 0.22
+Nodes (8): AGENTS.md — LeaveTrack, Frontend standards, Git conventions, Project, Quality gates (must pass before merge), Stack, Task tracking, Where things go
+
+### Community 188 - "ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering"
+Cohesion: 0.29
+Nodes (6): ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering, Consequences, Context, Decision, Options considered, Policy changes vs catch-up
 
 ### Community 193 - "ADR-LeaveTrack-E018 — Numbered Table Pages and Server-side Sorting"
 Cohesion: 0.33
 Nodes (5): ADR-LeaveTrack-E018 — Numbered Table Pages and Server-side Sorting, Benchmark (AC5), Decision, Limits: an anchor is not a snapshot, TASK-073 (signed off by the Product Owner 2026-12-05; no independent validation)
 
-### Community 197 - "reset/route.ts"
-Cohesion: 0.22
-Nodes (9): notFound(), POST(), tokenMatches(), ADR-LeaveTrack-E002 — Monthly Accrual: Idempotency, Catch-up, and Triggering, Consequences, Context, Decision, Options considered (+1 more)
-
-### Community 201 - "local-scripts.test.ts"
-Cohesion: 0.09
-Nodes (15): LOCAL_DEV_PASSWORD, LOCAL_HOSTS, statusLines(), dir, script, run(), SECRET_VALUES, stub (+7 more)
-
-### Community 203 - "PageHeader"
-Cohesion: 0.13
-Nodes (44): ApprovalsPage(), HolidaysPage(), metadata, SORT_OPTIONS, metadata, NotificationsPage(), metadata, PayrollPage() (+36 more)
-
-### Community 204 - "AuthProvider"
-Cohesion: 0.07
-Nodes (21): ADR-LeaveTrack-E004 — Real Authentication: Supabase Auth with signed sessions, Consequences, Context, Decision, Options considered, ADR-LeaveTrack-E014 — Two-Step Verification (TOTP) and Emailed Sign-in Codes, Amendment — HR's master switch (TASK-063, 2026-12-02), Consequences (+13 more)
-
-### Community 205 - "no-name-logic.test.ts"
+### Community 194 - "no-name-logic.test.ts"
 Cohesion: 0.40
 Nodes (3): appFiles, files(), root
 
+### Community 195 - "local-scripts.test.ts"
+Cohesion: 0.14
+Nodes (10): LOCAL_HOSTS, dir, script, run(), SECRET_VALUES, stub, stub, LOCAL_STATUS (+2 more)
+
+### Community 197 - "Accessible date calendar (learned in TASK-060)"
+Cohesion: 0.40
+Nodes (4): Accessible date calendar (learned in TASK-060), Range selection (TASK-068), Showing more than one month (TASK-071), The month grid and list (learned in TASK-049)
+
+### Community 199 - "tokens.test.ts"
+Cohesion: 0.29
+Nodes (7): contrast(), css, dark, light, luminance(), PAIRS, systemDark
+
+### Community 204 - "ref_node_path"
+Cohesion: 0.06
+Nodes (23): METRICS, rows, queries, scopeSource, source, files(), root, folders() (+15 more)
+
+### Community 205 - "instrumentation.ts"
+Cohesion: 0.38
+Nodes (3): register(), assertEnvOrExit(), register()
+
+### Community 211 - "describe"
+Cohesion: 0.25
+Nodes (6): describe(), Tests must not depend on each other (learned in TASK-079), Backlog / open, Evidence, TASK-079 retro — order-dependent unit tests, What happened
+
 ## Knowledge Gaps
-- **1247 isolated node(s):** `@commitlint/config-conventional`, `uvx`, `nexus-mcp`, `semi`, `singleQuote` (+1242 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1608 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **41 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **1200 isolated node(s):** `@commitlint/config-conventional`, `uvx`, `nexus-mcp`, `semi`, `singleQuote` (+1195 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1562 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **58 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `e2e-supabase-harness.test.ts`, `package.json`, `repository.ts`, `settings/service.ts`, `tokens.test.ts`, `display-conventions.test.ts`, `login/page.tsx`, `lib/format.ts`, `charts.test.ts`, `analytics/types.ts`, `schedule.ts`, `balance-writers.test.ts`, `profile/actions.ts`, `day-kind.ts`, `leave-calendar/service.ts`, `postgres-repository.ts`, `api/errors.ts`, `lucide-react`, `resetMockDb`, `leave-calendar/types.ts`, `resolution-visibility.test.ts`, `local-only.mjs`, `notifications.test.ts`, `provider.ts`, `identity-changes/service.ts`, `offset.ts`, `openapi.test.ts`, `data/types.ts`, `photos.test.ts`, `createTestDb`, `contract.test.ts`, `session.test.ts`, `list-filters.ts`, `work-requests.test.ts`, `request-form.tsx`, `repo-hygiene.test.ts`, `work-requests/actions.ts`, `resolution-card.tsx`, `users/actions.ts`, `local-scripts.test.ts`, `decide.test.ts`, `getSession`, `invite-user.mjs`, `no-name-logic.test.ts`, `roles.ts`, `cn`, `action-limits.test.ts`, `mock/store.ts`, `conflict-exceptions.test.ts`, `next`, `pagination/components.test.ts`, `theme.ts`, `repositories.ts`, `propose-dialog.tsx`, `getSettingsDeps`, `page.ts`, `profile.test.ts`, `env.ts`, `heartbeat-route.test.ts`, `calendar.test.ts`, `api.test.ts`?**
-  _High betweenness centrality (0.143) - this node is a cross-community bridge._
-- **Why does `next` connect `next` to `AppError`, `package.json`, `Skeleton`, `getSql`, `login/page.tsx`, `lib/format.ts`, `audit/page.tsx`, `schedule.ts`, `profile/actions.ts`, `api/errors.ts`, `lucide-react`, `offset.ts`, `leave-calendar/types.ts`, `vitest`, `provider.ts`, `resolutions/page.tsx`, `contract.test.ts`, `session.ts`, `work-requests/actions.ts`, `login/actions.ts`, `reset/route.ts`, `users/actions.ts`, `PageHeader`, `getSession`, `decide.test.ts`, `roles.ts`, `cn`, `mock/store.ts`, `analytics/page.tsx`, `theme.ts`, `propose-dialog.tsx`, `getSettingsDeps`, `profile/page.tsx`, `profile.test.ts`, `heartbeat-route.test.ts`, `api.test.ts`?**
-  _High betweenness centrality (0.054) - this node is a cross-community bridge._
-- **Why does `cn()` connect `cn` to `resolution-card.tsx`, `Button`, `analytics/page.tsx`, `lucide-react`, `propose-dialog.tsx`, `leave-calendar/types.ts`, `Skeleton`, `profile/page.tsx`, `lib/format.ts`, `audit/page.tsx`, `Coding Standards — LeaveTrack`, `resolutions/page.tsx`, `request-form.tsx`?**
-  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Why does `vitest` connect `vitest` to `invite-user.mjs`, `analytics/types.ts`, `work-requests.test.ts`, `package.json`, `cn`, `settings/route.test.ts`, `session-renewal.test.ts`, `mock/store.ts`, `date-range-field.tsx`, `users/actions.ts`, `notifications/types.ts`, `env.ts`, `charts.test.ts`, `profile/actions.ts`, `react`, `leave-calendar/service.ts`, `users/page.tsx`, `identity-changes/service.ts`, `getSql`, `lucide-react`, `time.ts`, `roles.ts`, `leave-calendar/types.ts`, `action-limits.test.ts`, `local-only.mjs`, `policies/actions.ts`, `repository.ts`, `request-form.tsx`, `periods.ts`, `provider.ts`, `contract.test.ts`, `login-redirect.test.ts`, `isWeekend`, `login/actions.ts`, `no-name-logic.test.ts`, `local-scripts.test.ts`, `toAppError`, `mfa-settings.tsx`, `postgres-repository.ts`, `conflict-exceptions.test.ts`, `tokens.test.ts`, `repositories.ts`, `ref_node_path`, `profile.test.ts`, `instrumentation.ts`, `data/types.ts`, `AppError`, `leave-request.ts`, `photos.test.ts`, `pagination/components.test.ts`, `notifications.test.ts`, `theme.ts`, `decide.test.ts`, `expected`, `work-request-list.tsx`, `policy-dialog.tsx`, `openapi.test.ts`, `page.ts`, `e2e-supabase-harness.test.ts`, `reference-lists.test.ts`, `repository-paging.test.ts`, `audit/page.tsx`, `support.ts`, `holidays/route.test.ts`?**
+  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+- **Why does `next` connect `AppError` to `package.json`, `cn`, `settings/route.test.ts`, `session-renewal.test.ts`, `Skeleton`, `mock/store.ts`, `users/actions.ts`, `analytics/page.tsx`, `env.ts`, `profile/actions.ts`, `react`, `profile/page.tsx`, `calendar/page.tsx`, `users/page.tsx`, `getSql`, `lucide-react`, `roles.ts`, `leave-calendar/types.ts`, `policies/actions.ts`, `getAuthProvider`, `provider.ts`, `vitest`, `contract.test.ts`, `login/actions.ts`, `work-requests/service.ts`, `holidays/service.ts`, `toAppError`, `profile.test.ts`, `app/page.tsx`, `photos.test.ts`, `offset.ts`, `theme.ts`, `decide.test.ts`, `fullcalendar-view.tsx`, `work-request-list.tsx`, `policy-dialog.tsx`, `next.config.ts`, `audit/page.tsx`, `holidays/route.test.ts`?**
+  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+- **Why does `AppError` connect `AppError` to `work-requests.test.ts`, `settings/route.test.ts`, `Button`, `mock/store.ts`, `users/actions.ts`, `profile/actions.ts`, `users/page.tsx`, `identity-changes/service.ts`, `getSql`, `users/service.ts`, `action-limits.test.ts`, `policies/actions.ts`, `mfa/index.ts`, `getAuthProvider`, `vitest`, `login/actions.ts`, `work-requests/service.ts`, `holidays/service.ts`, `toAppError`, `photos.test.ts`, `notifications.test.ts`, `decide.test.ts`, `page.ts`, `reference-lists.test.ts`, `holidays/route.test.ts`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Are the 2 inferred relationships involving `Button()` (e.g. with `Loading skeletons that match the page (TASK-069)` and `What went well`) actually correct?**
+  _`Button()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `@commitlint/config-conventional`, `uvx`, `nexus-mcp` to the rest of the system?**
-  _1247 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1200 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Business Requirements Document — LeaveTrack v1.0` be split into smaller, more focused modules?**
   _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
-- **Should `identity-changes/memory-store.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.11182795698924732 - nodes in this community are weakly interconnected._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
