@@ -146,15 +146,14 @@ describe.each(HARNESSES.map((f) => [f.name.replace("Harness", ""), f]))(
         leaveType: "Unpaid",
         days: workingDays(from, to),
       });
-      expect(res.warnings).toEqual([]);
+      expect(res.request.unpaidDays).toBe(0);
       const decided = await decide(h, res.request.id, { decision: "approve" });
       expect(decided.request.status).toBe("approved");
-      expect(decided.warnings).toEqual([]); // no NEGATIVE_BALANCE for an untracked type
       expect(await h.snapshot(USER_IDS.ana)).toEqual(before);
     });
 
     it.each(TYPES.map((t) => [t.name, t]))(
-      "matrix — %s: submit / approve / reject touch only that type; untracked never warned, blocked or changed",
+      "matrix — %s: submit / approve touch only that type; the part beyond a balance is unpaid; untracked never blocked or changed",
       async (_n, type) => {
         const h = await makeHarness();
         const start = await h.snapshot(USER_IDS.ana);
@@ -166,20 +165,34 @@ describe.each(HARNESSES.map((f) => [f.name.replace("Harness", ""), f]))(
         const sub = await submit(h, type.id, from, to);
         expect(sub.request.status).toBe("pending"); // never blocked
         expect(await h.snapshot(USER_IDS.ana)).toEqual(start); // submit writes no balance
-        expect(sub.warnings.map((w) => w.code)).toEqual(type.tracked ? ["EXCEEDS_BALANCE"] : []);
+        // TASK-084: a tracked type pays only what the balance covers; the rest is unpaid.
+        const paid = n - sub.request.unpaidDays;
+        if (type.tracked) expect(sub.request.unpaidDays).toBeGreaterThan(0);
+        else expect(sub.request.unpaidDays).toBe(0);
 
         // (b) approve → only this type changes, by exactly −n, and only if tracked
-        const dec = await decide(h, sub.request.id, { decision: "approve" });
+        await decide(h, sub.request.id, { decision: "approve" });
         const afterApprove = await h.snapshot(USER_IDS.ana);
         for (const t of TYPES) {
-          if (t.id === type.id && t.tracked) expect(afterApprove[t.name]).toBe(start[t.name]! - n);
+          if (t.id === type.id && t.tracked)
+            expect(afterApprove[t.name]).toBe(start[t.name]! - paid);
           else expect(afterApprove[t.name]).toBe(start[t.name]);
         }
-        expect(dec.warnings.length > 0).toBe(type.tracked && start[type.name]! - n < 0);
+        if (type.tracked) expect(afterApprove[type.name]).toBeGreaterThanOrEqual(0); // never negative
 
-        // (c) reject another request of the same type → nothing changes
-        const sub2 = await submit(h, type.id, future("2027-06-07"), future("2027-06-08"));
-        await decide(h, sub2.request.id, { decision: "reject", reason: "Team coverage that week" });
+        // (c) a balance used up is refused ("choose Unpaid"); an untracked type has no such limit,
+        // and rejecting its request changes nothing.
+        const second = submit(h, type.id, future("2027-06-07"), future("2027-06-08"));
+        if (type.tracked) {
+          const left = afterApprove[type.name]!;
+          if (left <= 0) await expect(second).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+        } else {
+          const sub2 = await second;
+          await decide(h, sub2.request.id, {
+            decision: "reject",
+            reason: "Team coverage that week",
+          });
+        }
         expect(await h.snapshot(USER_IDS.ana)).toEqual(afterApprove);
       },
     );

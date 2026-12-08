@@ -25,7 +25,6 @@ export const SETTING_CHANGES_LIMIT = 50;
  */
 export function settingDefaults(): SettingValues {
   return {
-    resolution_response_days: 3,
     session_idle_timeout_minutes: Math.round(sessionPolicy().idleSeconds / 60),
     max_request_days: MAX_REQUEST_DAYS,
     cto_hours_per_day: null,

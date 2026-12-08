@@ -84,8 +84,6 @@ describe.each([
       ["userEvents", (r: TableRequest<never>) => b.users.listEventsTable(r)],
       ["holidays", (r: TableRequest<never>) => b.repo.listHolidaysTable(r)],
       ["policies", (r: TableRequest<never>) => b.repo.listPoliciesTable(r)],
-      ["resolutionQueue", (r: TableRequest<never>) => b.repo.listResolutionQueueTable(r)],
-      ["resolutions", (r: TableRequest<never>) => b.repo.listResolutionsTable("history", r)],
       ["payroll", (r: TableRequest<never>) => b.repo.listPayrollRecordsTable(r)],
       ["work", (r: TableRequest<never>) => b.repo.listAllWorkRequestsTable(r)],
       ["notifications", (r: TableRequest<never>) => b.repo.listNotificationsTable(USER_IDS.ben, r)],
@@ -127,34 +125,24 @@ describe.each([
   it("settings and identity histories: every sort runs; setting changes page in order", async () => {
     // The migrations may already have recorded a change of their own.
     const before = (await b.settings.listChangesTable(request("settingChanges"))).total;
-    for (const [i, key] of (["max_request_days", "resolution_response_days"] as const).entries()) {
-      await b.settings.set({ key, value: 7 + i, actorId: USER_IDS.carla });
+    for (const [i, key] of (["max_request_days", "cto_hours_per_day"] as const).entries()) {
+      await b.settings.set({ key, value: 10 + i, actorId: USER_IDS.carla });
     }
     for (const sort of TABLE_SORTS.settingChanges) {
       const page = await b.settings.listChangesTable(request("settingChanges", { sort }));
       expect(page.total, sort).toBe(before + 2);
     }
-    // By the label shown: "Days to respond…" before "Longest leave request".
+    // By the label shown, alphabetically.
     const byLabel = await b.settings.listChangesTable(
       request("settingChanges", { sort: "setting" }),
     );
-    const added = ["resolution_response_days", "max_request_days"];
-    expect(byLabel.items.map((c) => c.key).filter((k) => added.includes(k))).toEqual(added);
+    const added = ["cto_hours_per_day", "max_request_days"];
+    expect([...new Set(byLabel.items.map((c) => c.key).filter((k) => added.includes(k)))]).toEqual(
+      added,
+    );
     for (const sort of TABLE_SORTS.identityEvents) {
       const page = await b.identity.listEventsTable(request("identityEvents", { sort }));
       expect(page.items, sort).toEqual([]);
-    }
-  });
-
-  it("resolution lists hold the same rows as the unpaged lists", async () => {
-    const queue = await b.repo.listResolutionQueueTable(request("resolutionQueue"));
-    expect(queue.items.map(keyOf).sort()).toEqual(
-      (await b.repo.listResolutionQueue()).map(keyOf).sort(),
-    );
-    expect(queue.newer).toBe(0);
-    for (const group of ["awaiting", "declined", "history"] as const) {
-      const page = await b.repo.listResolutionsTable(group, request("resolutions"));
-      expect(page.total, group).toBe((await b.repo.listResolutions(group)).length);
     }
   });
 

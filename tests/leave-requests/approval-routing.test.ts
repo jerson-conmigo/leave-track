@@ -130,7 +130,7 @@ afterEach(() => {
 });
 
 const input = (n = 1) => ({
-  leaveTypeId: LEAVE_TYPE_IDS.Vacation,
+  leaveTypeId: LEAVE_TYPE_IDS.Unpaid,
   startDate: future(`2027-0${n}-10`),
   endDate: future(`2027-0${n}-11`),
   reason: "Family visit",

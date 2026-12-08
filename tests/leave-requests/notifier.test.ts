@@ -9,6 +9,7 @@ const notice = {
   startDate: "2027-03-01",
   endDate: "2027-03-02",
   days: 2,
+  unpaidDays: 0,
 };
 
 afterEach(() => vi.restoreAllMocks());

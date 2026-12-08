@@ -169,7 +169,7 @@ export function TablePageSkeleton({
   );
 }
 
-/** A titled second table lower on the page (resolution events, user changes): heading, table, pager. */
+/** A titled second table lower on the page (user changes): heading, table, pager. */
 export function TableSectionSkeleton({
   columns = 5,
   rows = 5,

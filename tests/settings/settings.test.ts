@@ -23,8 +23,7 @@ import { future } from "../support/dates";
 /**
  * TASK-040 (US-18) — HR settings on BOTH stores: AC1 out-of-range values refused (service and
  * database), AC2 every change audited (who, from, to; append-only; raw SQL too), HR only, and
- * the maximum request length applying to NEW requests only. AC3 (open proposals keep their
- * deadline) is in tests/resolutions/propose.test.ts; the idle timeout in tests/auth.
+ * the maximum request length applying to NEW requests only. The idle timeout is in tests/auth.
  */
 const { ana, ben, carla } = USER_IDS;
 const HR = { userId: carla, role: "hr_admin" as const };
@@ -76,7 +75,6 @@ describe.each<[string, () => Promise<Backend>]>([
 
   it("defaults equal today's behaviour until HR sets a value", async () => {
     expect(await readSettings({ store: b.store })).toMatchObject({
-      resolution_response_days: 3,
       max_request_days: 90,
       session_idle_timeout_minutes: expect.any(Number),
     });
@@ -84,9 +82,6 @@ describe.each<[string, () => Promise<Backend>]>([
 
   it("AC1: out-of-range, fractional or non-numeric values are refused with the range", async () => {
     for (const [key, value] of [
-      ["resolution_response_days", 0],
-      ["resolution_response_days", 15],
-      ["resolution_response_days", 2.5],
       ["session_idle_timeout_minutes", 4],
       ["session_idle_timeout_minutes", 481],
       ["max_request_days", 0],
@@ -109,7 +104,7 @@ describe.each<[string, () => Promise<Backend>]>([
     await set("cto_hours_per_day", 7.5);
     const { values, isSet, changes } = await getHrSettings(HR, { store: b.store });
     expect(values).toMatchObject({ max_request_days: 45, cto_hours_per_day: 7.5 });
-    expect(isSet).toMatchObject({ max_request_days: true, resolution_response_days: true });
+    expect(isSet).toMatchObject({ max_request_days: true });
     const mine = changes.filter((c) => c.changedBy === carla);
     expect(
       mine.slice(0, 3).map((c) => [c.key, Number(c.oldValue ?? 0), Number(c.newValue)]),
@@ -208,17 +203,23 @@ describe("postgres only — the database enforces and audits it", () => {
       db.query(`insert into app_settings (key, value) values ('max_request_days', '30')`),
     ).rejects.toMatchObject({ constraint: "app_settings_hr_setting_attributed" });
 
+    const [before] = (
+      await db.query<{ value: unknown }>(
+        `select value from app_settings where key = 'max_request_days'`,
+      )
+    ).rows;
     await db.query(
-      `update app_settings set value = '9', updated_by = $1 where key = 'resolution_response_days'`,
+      `insert into app_settings (key, value, updated_by) values ('max_request_days', '45', $1)
+       on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by`,
       [carla],
     );
     const [row] = (
       await db.query<{ old_value: unknown; new_value: unknown; changed_by: string }>(
         `select old_value, new_value, changed_by from app_setting_changes
-          where key = 'resolution_response_days' order by changed_at desc limit 1`,
+          where key = 'max_request_days' order by changed_at desc limit 1`,
       )
     ).rows;
-    expect(row).toEqual({ old_value: 3, new_value: 9, changed_by: carla });
+    expect(row).toEqual({ old_value: before?.value ?? null, new_value: 45, changed_by: carla });
 
     await expect(db.query(`update app_setting_changes set new_value = '1'`)).rejects.toMatchObject({
       code: "23001",

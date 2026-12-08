@@ -50,7 +50,6 @@ describe("POST /api/leave-requests/:id/decision", () => {
       success: true,
       data: {
         request: { id: req(4), status: "approved", decidedByName: "Ben Ortiz" },
-        warnings: [],
       },
     });
     expect(mockDb.leaveRequests.find((r) => r.id === req(4))?.status).toBe("approved");
@@ -83,12 +82,15 @@ describe("POST /api/leave-requests/:id/decision", () => {
     });
   });
 
-  it("200 with a NEGATIVE_BALANCE warning when an approval overdraws (Maya → Sam)", async () => {
+  it("200: a request with unpaid days takes only its paid part — the balance ends at 0, never negative (Maya → Sam)", async () => {
     getSession.mockResolvedValue(MAYA);
-    const json = await (await post(req(7), { decision: "approve" })).json();
-    expect(json.data.warnings).toEqual([
-      expect.objectContaining({ code: "NEGATIVE_BALANCE", balanceAfter: -1.25 }),
-    ]);
+    const res = await post(req(7), { decision: "approve" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.request).toMatchObject({ days: 5, unpaidDays: 1.25 });
+    const bal = mockDb.leaveBalances.find(
+      (b) => b.userId === USER_IDS.sam && b.leaveTypeId === LEAVE_TYPE_IDS.Vacation,
+    );
+    expect(bal?.balance).toBe(0);
   });
 
   it("403 FORBIDDEN for a manager acting on another team's request (AC3), nothing changes", async () => {

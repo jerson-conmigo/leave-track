@@ -16,7 +16,6 @@ import type {
 import type { PhotoMime } from "@/lib/photos/types";
 import type { UserAdminAction } from "@/lib/users/types";
 import type { Notification, OutboxEntry } from "@/lib/notifications/types";
-import type { MockRecovery, MockResolution, MockResolutionEvent } from "@/lib/resolutions/types";
 import type {
   PayrollRecord,
   WorkConflictException,
@@ -69,12 +68,7 @@ function createMockDb() {
     notificationOutbox: [] as OutboxEntry[],
     // TASK-037: notifications.dedupe_key values (unique) — the nudge job skips a taken key.
     notificationDedupeKeys: [] as string[],
-    // TASK-032: negative-balance resolutions (mirrors balance_resolutions / _events / app_settings).
-    balanceResolutions: [] as MockResolution[],
-    balanceResolutionEvents: [] as MockResolutionEvent[],
-    balanceRecoveries: [] as MockRecovery[], // TASK-033
     appSettings: [
-      { key: "resolution_response_days", value: 3 },
       // TASK-038 B: a SAMPLE CTO conversion for local dev only (mirrors supabase/seed.sql); real
       // environments have none until HR confirms one (migration 20261216000000).
       { key: "cto_hours_per_day", value: 8 },

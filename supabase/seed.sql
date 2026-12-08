@@ -100,6 +100,19 @@ select v.id::uuid, v.user_id::uuid, v.leave_type_id::uuid, v.start_date::date, v
 on conflict (id) do nothing;
 -- requests:end
 
+-- TASK-084: Sam's pending 5 days are more than the 3.75 left, so 1.25 of them are unpaid — as a
+-- submission would have recorded it. Guarded: older schemas (migration tests) have no column.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'leave_requests'
+                and column_name = 'unpaid_days') then
+    perform set_config('leavetrack.unpaid_init', '20000000-0000-4000-8000-000000000007', true);
+    update public.leave_requests set unpaid_days = 1.25
+     where id = '20000000-0000-4000-8000-000000000007' and unpaid_days = 0;
+  end if;
+end $$;
+
 -- Audit log: a `submitted` row for every request + a decision row for decided ones.
 -- IDs follow fixtures.ts: request n → submitted 2n-1, decision 2n.
 insert into public.audit_log (id, leave_request_id, actor_id, action, occurred_at)

@@ -15,15 +15,13 @@ import { closeAfterEachTest, createTestDb } from "../db/helpers";
  *  AC1 — filters combine; AC2 — pages are stable under concurrent inserts, to the microsecond;
  *  AC3 — scope is never widened. The unpaged methods stay exactly as they were.
  */
-const { carla, ben, maya, ana, jordan, priya } = USER_IDS;
+const { ben, maya, ana, jordan, priya } = USER_IDS;
 const { Vacation, Sick, Unpaid } = LEAVE_TYPE_IDS;
 
 const uid = (prefix: string, n: number) =>
   `${prefix}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const reqId = (n: number) => uid("70", n);
 const auditId = (n: number) => uid("71", n);
-const RESOLUTION = uid("72", 1);
-const eventId = (n: number) => uid("73", n);
 
 /** Timestamps that differ only in MICROSECONDS, plus a pair that is exactly equal (id tie). */
 const at = (n: number) =>
@@ -41,7 +39,6 @@ type Backend = {
   repo: LeaveRepository;
   addRequest(r: NewRequest): Promise<void>;
   addAudit(n: number, request: number, occurredAt: string): Promise<void>;
-  addEvent(n: number, occurredAt: string): Promise<void>;
   cancel(n: number): Promise<void>;
   softDelete(n: number): Promise<void>;
   moveManager(user: string, manager: string): Promise<void>;
@@ -53,13 +50,6 @@ async function postgresBackend(): Promise<Backend> {
   const t = await createTestDb();
   track(t.db);
   const run = async (text: string, params: unknown[]) => void (await t.db.query(text, params));
-  await run(
-    `insert into balance_resolutions (id, user_id, leave_type_id, status, deficit_at_proposal,
-       unpaid_days_proposed, respond_by, proposed_by, closed_at,
-       unpaid_days_applied, recovery_days_applied)
-     values ($1, $2, $3, 'finalized', 1, 1, now(), $4, now(), 1, 0)`,
-    [RESOLUTION, ana, Vacation, carla],
-  );
   return {
     repo: createPostgresRepository(t.sql),
     addRequest: (r) =>
@@ -75,12 +65,6 @@ async function postgresBackend(): Promise<Backend> {
          values ($1, $2, $3, 'submitted', $4::text::timestamptz)`,
         [auditId(n), reqId(request), ana, occurredAt],
       ),
-    addEvent: (n, occurredAt) =>
-      run(
-        `insert into balance_resolution_events (id, resolution_id, action, actor_id, occurred_at)
-         values ($1, $2, 'reminder_sent', null, $3::text::timestamptz)`,
-        [eventId(n), RESOLUTION, occurredAt],
-      ),
     cancel: (n) =>
       run(`update leave_requests set status = 'cancelled', cancelled_at = now() where id = $1`, [
         reqId(n),
@@ -93,11 +77,6 @@ async function postgresBackend(): Promise<Backend> {
 
 async function memoryBackend(): Promise<Backend> {
   resetMockDb();
-  mockDb.balanceResolutions.push({
-    id: RESOLUTION,
-    userId: ana,
-    leaveTypeId: Vacation,
-  } as (typeof mockDb.balanceResolutions)[number]);
   const request = (n: number) => mockDb.leaveRequests.find((r) => r.id === reqId(n))!;
   return {
     repo: mockRepository,
@@ -128,18 +107,6 @@ async function memoryBackend(): Promise<Backend> {
         occurredAt,
       });
     },
-    async addEvent(n, occurredAt) {
-      mockDb.balanceResolutionEvents.push({
-        id: eventId(n),
-        resolutionId: RESOLUTION,
-        action: "reminder_sent",
-        actorId: null,
-        balanceBefore: null,
-        balanceAfter: null,
-        details: {},
-        occurredAt,
-      } as (typeof mockDb.balanceResolutionEvents)[number]);
-    },
     async cancel(n) {
       request(n).status = "cancelled";
     },
@@ -163,7 +130,6 @@ async function load(b: Backend) {
       createdAt: at(n), // 3 and 4 share one instant
     });
     await b.addAudit(n, n, at(n));
-    await b.addEvent(n, at(n));
   }
 }
 
@@ -196,7 +162,6 @@ const lists = (repo: LeaveRepository) =>
     ["mine", {}, (p: PageRequest) => repo.listMyRequestsPage(ana, {}, p)],
     ["queue", {}, (p: PageRequest) => repo.listTeamRequestsPage(ben, {}, p)],
     ["audit", {}, (p: PageRequest) => repo.listAuditPage({}, p)],
-    ["res", {}, (p: PageRequest) => repo.listResolutionEventsPage({}, p)],
   ] as const;
 
 const everything = async (repo: LeaveRepository) => {
@@ -284,10 +249,6 @@ describe.each([
           const page = await b.repo.listAuditTable({}, req({ sort, dir, size: 100 }));
           expect(page.total, sort).toBe(page.items.length);
         }
-        for (const sort of TABLE_SORTS.res) {
-          const page = await b.repo.listResolutionEventsTable({}, req({ sort, dir }));
-          expect(page.total, sort).toBe(8);
-        }
       }
     });
   });
@@ -328,7 +289,6 @@ describe.each([
             createdAt,
           });
           await b.addAudit(n, n, createdAt);
-          await b.addEvent(n, createdAt);
         });
         const originals = walked.filter((id) => before[kind]!.includes(id));
         expect(originals, kind).toEqual(before[kind]);
@@ -338,22 +298,22 @@ describe.each([
 
     it("rows inserted at EXACTLY the cursor's instant: lower id is already passed, higher id comes once", async () => {
       const instant = "2026-12-05T00:00:00.000007Z";
-      await b.addEvent(60, instant); // the first (newest) page of one will be this row
-      const before = await walk((p) => b.repo.listResolutionEventsPage({}, p), "res", {}, 100);
-      expect(before[0]).toBe(eventId(60));
+      await b.addAudit(60, 1, instant); // the first (newest) page of one will be this row
+      const before = await walk((p) => b.repo.listAuditPage({}, p), "audit", {}, 100);
+      expect(before[0]).toBe(auditId(60));
       const walked = await walk(
-        (p) => b.repo.listResolutionEventsPage({}, p),
-        "res",
+        (p) => b.repo.listAuditPage({}, p),
+        "audit",
         {},
         1,
         async (page) => {
-          if (page !== 1) return; // the cursor now names (instant, event 60)
-          await b.addEvent(59, instant); // sorts ABOVE the boundary (id asc)
-          await b.addEvent(61, instant); // sorts BELOW it
+          if (page !== 1) return; // the cursor now names (instant, audit 60)
+          await b.addAudit(59, 1, instant); // sorts ABOVE the boundary (id asc)
+          await b.addAudit(61, 1, instant); // sorts BELOW it
         },
       );
-      expect(walked).not.toContain(eventId(59));
-      expect(walked).toEqual([eventId(60), eventId(61), ...before.slice(1)]);
+      expect(walked).not.toContain(auditId(59));
+      expect(walked).toEqual([auditId(60), auditId(61), ...before.slice(1)]);
     });
 
     it("an OLDER row inserted mid-walk shows up further down (not a snapshot)", async () => {
@@ -384,8 +344,9 @@ describe.each([
     });
 
     it("an exactly full last page has no next cursor", async () => {
-      const page = await b.repo.listResolutionEventsPage({ employeeId: ana }, { limit: 8 });
-      expect(page.items).toHaveLength(8);
+      const total = (await b.repo.listAuditPage({ employeeId: ana }, { limit: 100 })).items.length;
+      const page = await b.repo.listAuditPage({ employeeId: ana }, { limit: total });
+      expect(page.items).toHaveLength(total);
       expect(page.nextCursor).toBeNull();
     });
 
@@ -438,15 +399,10 @@ describe.each([
     });
 
     it("the date filter is the Philippine date (TASK-065): 23:30 UTC is already the next PHT day", async () => {
-      await b.addEvent(50, "2026-11-26T23:30:00.000000Z"); // 27 Nov 07:30 PHT
-      const on = (day: string) => ids(b.repo.listResolutionEventsPage({ from: day, to: day }, all));
+      await b.addAudit(50, 1, "2026-11-26T23:30:00.000000Z"); // 27 Nov 07:30 PHT
+      const on = (day: string) => ids(b.repo.listAuditPage({ from: day, to: day }, all));
       expect(await on("2026-11-26")).toEqual([]);
-      expect(await on("2026-11-27")).toEqual([eventId(50)]);
-    });
-
-    it("Resolution events: employee + type", async () => {
-      expect(await ids(b.repo.listResolutionEventsPage({ leaveTypeId: Sick }, all))).toEqual([]);
-      expect(await ids(b.repo.listResolutionEventsPage({ employeeId: jordan }, all))).toEqual([]);
+      expect(await on("2026-11-27")).toEqual([auditId(50)]);
     });
 
     it("soft-deleted requests are in no list (BR-04)", async () => {
@@ -536,7 +492,6 @@ describe.each([
         sorted(await b.repo.listTeamRequests(ben, { status: "pending" })),
       );
       expect([...paged.audit!].sort()).toEqual(sorted(await b.repo.listAudit({})));
-      expect([...paged.res!].sort()).toEqual(sorted(await b.repo.listResolutionEvents({})));
     });
   });
 });
@@ -608,7 +563,6 @@ describe("AC3 — scope is in the SQL (structural)", () => {
     ["mine", (r: LeaveRepository) => r.listMyRequestsPage(ana, {}, { limit: 5, after })],
     ["queue", (r: LeaveRepository) => r.listTeamRequestsPage(ben, {}, { limit: 5, after })],
     ["audit", (r: LeaveRepository) => r.listAuditPage({}, { limit: 5, after })],
-    ["res", (r: LeaveRepository) => r.listResolutionEventsPage({}, { limit: 5, after })],
   ])(
     "%s: keyset (no OFFSET); the cursor time is bound as TEXT so microseconds survive",
     async (_kind, run) => {

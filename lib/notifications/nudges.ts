@@ -10,19 +10,16 @@ import { phtToday } from "@/lib/time";
 
 /** A request pending MORE than this many days reminds its current approver(s). */
 export const APPROVAL_NUDGE_AFTER_DAYS = 3;
-/** A proposal whose deadline is at most this many hours away reminds the employee (once). */
-export const RESOLUTION_NUDGE_WITHIN_HOURS = 24;
 /** From this Philippine day of the month, a missing accrual alerts every HR Admin, once per month. */
 export const ACCRUAL_DUE_BY_DAY = 2;
 
 export type NudgeResult = {
   approvalReminders: number;
-  resolutionReminders: number;
   accrualAlerts: number;
 };
 
 /**
- * Persistence port. One atomic unit per run: all three categories commit together or not at
+ * Persistence port. One atomic unit per run: both categories commit together or not at
  * all. `now` is injected (tests pin the PHT boundaries); `day` is its Philippine date, the dedupe day.
  */
 export interface NudgeStore {

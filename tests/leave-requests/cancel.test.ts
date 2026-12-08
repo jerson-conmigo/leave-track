@@ -179,6 +179,7 @@ async function memory(): Promise<Backend> {
         createdAt: now,
         days: calendarDays(start, end), // TASK-038: a pre-D9 request (calendar count)
         dayCountRule: "calendar",
+        unpaidDays: 0,
       });
       const bal = mockDb.leaveBalances.find((x) => x.userId === u && x.leaveTypeId === t)!;
       bal.balance -= days;
@@ -268,6 +269,7 @@ describe.each<[string, () => Promise<Backend>]>([
   });
 
   it("AC2: cancelling approved future Vacation restores exactly its days — ledger reversed, reconciled, Sick untouched", async () => {
+    await cancel("20000000-0000-4000-8000-000000000001"); // frees Ana's Vacation held by the seeded request (TASK-084)
     const before = await b.balance(ana, Vacation);
     const sickBefore = await b.balance(ana, Sick);
     const monday = mondayOffset(70); // Mon–Wed: three working days on any run day
@@ -310,6 +312,7 @@ describe.each<[string, () => Promise<Backend>]>([
 
   it("AC3: started (today) or past approved leave can't be cancelled (409); rejected or cancelled neither", async () => {
     // TASK-038: 3-day windows always contain a working day, whatever weekday the suite runs on.
+    await cancel("20000000-0000-4000-8000-000000000001"); // frees Ana's Vacation held by the seeded request (TASK-084)
     const { request: today } = await submit(ana, Vacation, 0, 2);
     await approve(today.id);
     const views = await b.repo.listMyRequests(ana);

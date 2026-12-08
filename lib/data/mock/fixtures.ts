@@ -241,6 +241,7 @@ const req = (
   // TASK-038: seeded requests are historical — calendar count, as the migration backfills.
   days: calendarDays(startDate, endDate),
   dayCountRule: "calendar",
+  unpaidDays: 0, // TASK-084 (Sam's request below is the one that went over balance)
 });
 
 const { Vacation, Sick, Unpaid } = LEAVE_TYPE_IDS;
@@ -299,7 +300,11 @@ export const leaveRequests: LeaveRequest[] = [
       reason: "Overlaps the Q4 release freeze — please pick another week",
     },
   ),
-  req(7, u.sam, Vacation, "2027-01-04", "2027-01-08", "Ski week", "2026-11-21T08:30:00.000Z"),
+  // Sam has 3.75 left of the 5 asked for: 1.25 are unpaid, as a submission would record it.
+  {
+    ...req(7, u.sam, Vacation, "2027-01-04", "2027-01-08", "Ski week", "2026-11-21T08:30:00.000Z"),
+    unpaidDays: 1.25,
+  },
   req(
     8,
     u.lena,

@@ -137,9 +137,9 @@ describe.each<[string, () => Promise<Backend>]>([
       ["a range inside it", 71, 71],
       ["a range around it", 65, 80],
     ])("%s", async (_l, start, end) => {
-      await submit(ana, Vacation, d(70), d(72));
+      await submit(ana, Unpaid, d(70), d(72));
       const before = await b.count(ana);
-      await expect(submit(ana, Vacation, d(start), d(end))).rejects.toMatchObject({
+      await expect(submit(ana, Unpaid, d(start), d(end))).rejects.toMatchObject({
         code: "VALIDATION_ERROR",
         status: 400,
         message: OVERLAP_MESSAGE,
@@ -148,7 +148,7 @@ describe.each<[string, () => Promise<Backend>]>([
     });
 
     it("across leave types too (Sick over a pending Vacation)", async () => {
-      await submit(ana, Vacation, d(70), d(72));
+      await submit(ana, Unpaid, d(70), d(72));
       await expect(submit(ana, Sick, d(71), d(71))).rejects.toMatchObject({
         message: OVERLAP_MESSAGE,
       });
@@ -156,36 +156,36 @@ describe.each<[string, () => Promise<Backend>]>([
 
     it("adjacent days are fine; another person's request is fine", async () => {
       // TASK-038: 3-day windows always contain a working day, whatever the weekday today.
-      await submit(ana, Vacation, d(70), d(72));
-      await expect(submit(ana, Vacation, d(73), d(75))).resolves.toBeTruthy();
-      await expect(submit(ana, Vacation, d(67), d(69))).resolves.toBeTruthy();
+      await submit(ana, Unpaid, d(70), d(72));
+      await expect(submit(ana, Unpaid, d(73), d(75))).resolves.toBeTruthy();
+      await expect(submit(ana, Unpaid, d(67), d(69))).resolves.toBeTruthy();
       await expect(submit(jordan, Vacation, d(70), d(72))).resolves.toBeTruthy();
     });
 
     it("an APPROVED request blocks; a REJECTED or soft-deleted one does not", async () => {
-      const { request: approved } = await submit(ana, Vacation, d(70), d(72));
+      const { request: approved } = await submit(ana, Unpaid, d(70), d(72));
       await decideLeaveRequest(
         { userId: ben, role: "manager" },
         approved.id,
         { decision: "approve" },
         { store: b.decideStore, notifier },
       );
-      await expect(submit(ana, Vacation, d(71), d(71))).rejects.toMatchObject({
+      await expect(submit(ana, Unpaid, d(71), d(71))).rejects.toMatchObject({
         message: OVERLAP_MESSAGE,
       });
 
-      const { request: rejected } = await submit(ana, Vacation, d(80), d(82));
+      const { request: rejected } = await submit(ana, Unpaid, d(80), d(82));
       await decideLeaveRequest(
         { userId: ben, role: "manager" },
         rejected.id,
         { decision: "reject", reason: "Busy week" },
         { store: b.decideStore, notifier },
       );
-      await expect(submit(ana, Vacation, d(80), d(82))).resolves.toBeTruthy();
+      await expect(submit(ana, Unpaid, d(80), d(82))).resolves.toBeTruthy();
 
-      const { request: gone } = await submit(ana, Vacation, d(90), d(91));
+      const { request: gone } = await submit(ana, Unpaid, d(90), d(91));
       await b.softDelete(gone.id);
-      await expect(submit(ana, Vacation, d(90), d(91))).resolves.toBeTruthy();
+      await expect(submit(ana, Unpaid, d(90), d(91))).resolves.toBeTruthy();
     });
 
     it("the backstop: a direct overlapping insert (no service pre-check) is refused and maps to 400", async () => {
@@ -203,8 +203,8 @@ describe.each<[string, () => Promise<Backend>]>([
     it("through the service", async () => {
       const before = await b.count(ana);
       const results = await Promise.allSettled([
-        submit(ana, Vacation, d(70), d(72)),
-        submit(ana, Vacation, d(71), d(73)),
+        submit(ana, Unpaid, d(70), d(72)),
+        submit(ana, Unpaid, d(71), d(73)),
       ]);
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
@@ -247,7 +247,7 @@ describe.each<[string, () => Promise<Backend>]>([
 
   describe("AC3/AC4 — past start dates: none, except up to the type's allowance (Sick 30)", () => {
     it("today is fine for every type", async () => {
-      await expect(submit(ana, Vacation, d(0), d(2))).resolves.toBeTruthy(); // TASK-038: a working day
+      await expect(submit(ana, Unpaid, d(0), d(2))).resolves.toBeTruthy(); // TASK-038: a working day
     });
 
     it.each([

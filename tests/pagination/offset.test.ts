@@ -22,9 +22,13 @@ describe("TASK-072 — table parameters", () => {
 
   it("the second list reads its own parameters, and links omit defaults", () => {
     const anchor = "2026-12-01T00:00:00.000001Z";
-    const r = parseTableParams({ rpage: "3", rsort: "by", page: "9", ranchor: anchor }, "res", "r");
+    const r = parseTableParams(
+      { rpage: "3", rsort: "by", page: "9", ranchor: anchor },
+      "audit",
+      "r",
+    );
     expect(r).toMatchObject({ page: 3, sort: "by", anchor });
-    expect(tableParams(r, "res", anchor, "r")).toEqual({
+    expect(tableParams(r, "audit", anchor, "r")).toEqual({
       rper: undefined,
       rsort: "by",
       rdir: undefined,

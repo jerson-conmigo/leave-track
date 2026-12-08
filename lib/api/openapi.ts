@@ -18,7 +18,6 @@ import {
   HolidayResultSchema,
   SchedulePolicyResultSchema,
   WithdrawPolicyResultSchema,
-  ResolutionExpiryResultSchema,
   BalanceSummarySchema,
   DecideLeaveRequestResultSchema,
   EmployeeAuditHistorySchema,
@@ -34,8 +33,6 @@ import {
   SessionTimingSchema,
   MarkReadResultSchema,
   CancelLeaveRequestResultSchema,
-  ProposeResolutionResultSchema,
-  ResolutionViewSchema,
   IdentityChangeListSchema,
   IdentityChangeResultSchema,
   IdentityChangeDecisionSchema,
@@ -54,12 +51,6 @@ import {
   ListQuerySchema,
 } from "@/lib/validation/api";
 import { DecisionSchema, LeaveRequestSchema } from "@/lib/validation/leave-request";
-import {
-  DeclineResolutionSchema,
-  FinalizeResolutionSchema,
-  ProposeResolutionSchema,
-  ReproposeResolutionSchema,
-} from "@/lib/resolutions/validation";
 import { SchedulePolicySchema } from "@/lib/policies/validation";
 import { CreateUserSchema, DeactivateUserSchema, UpdateUserSchema } from "@/lib/users/validation";
 import { AddHolidaySchema } from "@/lib/holidays/validation";
@@ -98,7 +89,6 @@ const COMPONENTS = {
   AuditRequestRecord: AuditRequestRecordSchema,
   EmployeeAuditHistory: EmployeeAuditHistorySchema,
   AccrualResult: AccrualResultSchema,
-  ResolutionExpiryResult: ResolutionExpiryResultSchema,
   NudgeResult: NudgeResultSchema,
   PolicyVersion: PolicyVersionSchema,
   HolidayResult: HolidayResultSchema,
@@ -123,8 +113,6 @@ const COMPONENTS = {
   SessionTiming: SessionTimingSchema,
   MarkReadResult: MarkReadResultSchema,
   CancelLeaveRequestResult: CancelLeaveRequestResultSchema,
-  ResolutionView: ResolutionViewSchema,
-  ProposeResolutionResult: ProposeResolutionResultSchema,
 } as const;
 
 type ComponentName = keyof typeof COMPONENTS;
@@ -279,9 +267,10 @@ export function buildOpenApiDocument() {
           summary: "Submit a leave request",
           description:
             "Any signed-in role. The requester is always the signed-in user (a `userId` in the " +
-            "body is ignored). `endDate` must be on or after `startDate`. A request beyond the " +
-            "available balance is accepted with an `EXCEEDS_BALANCE` warning; leave types that " +
-            "don't track a balance are never balance-checked." +
+            "body is ignored). `endDate` must be on or after `startDate`. Days beyond the " +
+            "available balance are recorded as unpaid (`unpaidDays` on the request) — the balance " +
+            "never goes below zero; a type with nothing available is refused (400, use Unpaid), " +
+            "and leave types that don't track a balance are never balance-checked." +
             " Refused with 409 (nothing created) when nobody may approve the requester's leave (BR-10)." +
             " Refused with 400 (TASK-027, BR-13) when it overlaps one of your pending or approved " +
             "requests, is longer than 90 days, or starts in the past (only Sick may start up to 30 " +
@@ -310,10 +299,8 @@ export function buildOpenApiDocument() {
             "Managers and HR Admins, and only for requests waiting for them (a manager's reports; " +
             "an HR Admin's managers and other HR Admins without a manager) — never their own. " +
             "A rejection needs " +
-            "a reason (3–500 characters); an approval may include one. Approving beyond the " +
-            "balance succeeds with a `NEGATIVE_BALANCE` warning — except for a non-accruing type " +
-            "(CTO), which can never go below zero: that approval is refused (409) and the request " +
-            "stays pending. Every decision writes an audit record in the same transaction. " +
+            "a reason (3–500 characters); an approval may include one. An approval deducts only " +
+            "the paid days (`days − unpaidDays`) from the balance. Every decision writes an audit record in the same transaction. " +
             "Limited to 60 decisions per person per 10 minutes (429 RATE_LIMITED).",
           security: COOKIE,
           parameters: [
@@ -365,32 +352,6 @@ export function buildOpenApiDocument() {
             ...errors([400, 401, 403, 404, 409, 500], {
               403: "FORBIDDEN — only the requester can cancel a request.",
               409: "CONFLICT — the leave has started, the request was rejected, or it's already cancelled.",
-            }),
-          },
-        },
-      },
-      "/api/resolutions": {
-        post: {
-          tags: ["Resolutions"],
-          operationId: "proposeResolution",
-          summary: "Propose how a negative balance is resolved",
-          description:
-            "HR Admins only, never for their own balance. Unpaid + recovery days must equal the " +
-            "employee's CURRENT deficit (re-read in the transaction) on a leave type that tracks " +
-            "a balance; recovery starts next month at the earliest and the monthly deduction " +
-            "(recovery ÷ months) may not exceed the accrual rate. The resolution, its history " +
-            "event and the employee's notification are written in one transaction; the response " +
-            "deadline is fixed at proposal from the HR setting (default 3 days).",
-          security: COOKIE,
-          requestBody: {
-            required: true,
-            content: { "application/json": { schema: input(ProposeResolutionSchema) } },
-          },
-          responses: {
-            ...success(201, "Proposed.", ref("ProposeResolutionResult")),
-            ...errors([400, 401, 403, 404, 409, 500], {
-              403: "FORBIDDEN — not an HR Admin, or your own balance.",
-              409: "CONFLICT — an open resolution already exists, or the balance is no longer below zero.",
             }),
           },
         },
@@ -605,11 +566,11 @@ export function buildOpenApiDocument() {
           operationId: "updateSetting",
           summary: "Change one setting",
           description:
-            "HR Admins only (TASK-040). `resolution_response_days` 1–14, " +
+            "HR Admins only (TASK-040). " +
             "`session_idle_timeout_minutes` 5–480, `max_request_days` 1–365, " +
             "`cto_hours_per_day` 1–24, `two_step_available` 0 (off) or 1 (on). " +
             "Out-of-range values are refused; every change is recorded. " +
-            "It applies to new proposals, sign-ins and requests only.",
+            "It applies to new sign-ins and requests only.",
           security: COOKIE,
           parameters: [
             {
@@ -620,7 +581,6 @@ export function buildOpenApiDocument() {
               schema: {
                 type: "string",
                 enum: [
-                  "resolution_response_days",
                   "session_idle_timeout_minutes",
                   "max_request_days",
                   "cto_hours_per_day",
@@ -1118,9 +1078,7 @@ export function buildOpenApiDocument() {
             "a month, from the current month to 24 months ahead) until the next scheduled " +
             "version. The current month is refused once it has been accrued — the database " +
             "rejects any month already accrued, so an accrued month's rate never changes. " +
-            "History is append-only and records who scheduled each version and when. A rate " +
-            "below an agreed upcoming recovery deduction is accepted with a warning; the agreed " +
-            "deduction still applies.",
+            "History is append-only and records who scheduled each version and when.",
           security: COOKIE,
           requestBody: {
             required: true,
@@ -1158,126 +1116,6 @@ export function buildOpenApiDocument() {
             ...errors([400, 401, 403, 404, 409, 500], {
               403: "FORBIDDEN — not an HR Admin, or your own policy.",
               409: "CONFLICT — the month has already been accrued, or it was already withdrawn.",
-            }),
-          },
-        },
-      },
-      "/api/resolutions/{id}/accept": {
-        post: {
-          tags: ["Resolutions"],
-          operationId: "acceptResolution",
-          summary: "Accept a proposed resolution",
-          description:
-            "The employee, on their own proposal, before its deadline (`respond_by`, checked in SQL). The amounts are clamped to the CURRENT deficit (recovery reduced first) and applied in one transaction: the balance is credited (one ledger row each for conversion and recovery), the monthly recovery schedule is written, and HR is notified. Concurrent accepts apply once.",
-          security: COOKIE,
-          parameters: [
-            {
-              name: "id",
-              in: "path",
-              required: true,
-              description: "Resolution id",
-              schema: { type: "string", format: "uuid" },
-            },
-          ],
-          responses: {
-            ...success(
-              200,
-              "Accepted (or closed with nothing applied when the deficit is already gone).",
-              ref("ProposeResolutionResult"),
-            ),
-            ...errors([400, 401, 403, 404, 409, 500], {
-              404: "NOT_FOUND — no such resolution, or it isn't yours.",
-              409: "CONFLICT — the deadline has passed, or it has already been answered.",
-            }),
-          },
-        },
-      },
-      "/api/resolutions/{id}/decline": {
-        post: {
-          tags: ["Resolutions"],
-          operationId: "declineResolution",
-          summary: "Decline a proposed resolution",
-          description:
-            "The employee, on their own proposal, before its deadline. A reason of 3–500 characters is required; the resolution returns to HR for review.",
-          security: COOKIE,
-          parameters: [
-            {
-              name: "id",
-              in: "path",
-              required: true,
-              description: "Resolution id",
-              schema: { type: "string", format: "uuid" },
-            },
-          ],
-          requestBody: {
-            required: true,
-            content: { "application/json": { schema: input(DeclineResolutionSchema) } },
-          },
-          responses: {
-            ...success(200, "Declined.", ref("ProposeResolutionResult")),
-            ...errors([400, 401, 403, 404, 409, 500], {
-              404: "NOT_FOUND — no such resolution, or it isn't yours.",
-              409: "CONFLICT — the deadline has passed, or it has already been answered.",
-            }),
-          },
-        },
-      },
-      "/api/resolutions/{id}/repropose": {
-        post: {
-          tags: ["Resolutions"],
-          operationId: "reproposeResolution",
-          summary: "Re-propose after a first decline",
-          description:
-            "HR Admins only, never for their own balance, and only ONCE: the declined first proposal is superseded by proposal 2 (same rules as proposing, checked against the current deficit). The employee is notified and gets a new deadline.",
-          security: COOKIE,
-          parameters: [
-            {
-              name: "id",
-              in: "path",
-              required: true,
-              description: "Resolution id",
-              schema: { type: "string", format: "uuid" },
-            },
-          ],
-          requestBody: {
-            required: true,
-            content: { "application/json": { schema: input(ReproposeResolutionSchema) } },
-          },
-          responses: {
-            ...success(201, "Re-proposed (the new proposal).", ref("ProposeResolutionResult")),
-            ...errors([400, 401, 403, 404, 409, 500], {
-              403: "FORBIDDEN — not an HR Admin, or your own balance.",
-              409: "CONFLICT — not declined, or this was already the second proposal (only a final decision remains).",
-            }),
-          },
-        },
-      },
-      "/api/resolutions/{id}/finalize": {
-        post: {
-          tags: ["Resolutions"],
-          operationId: "finalizeResolution",
-          summary: "Record a final decision after a second decline",
-          description:
-            "HR Admins only, never for their own balance, and only after the SECOND proposal was declined. HR splits the proposal's deficit into unpaid and recovery days (same rules) and gives a 3–500 character reason; the amounts are clamped to the current deficit and applied immediately. Binding; the employee is notified.",
-          security: COOKIE,
-          parameters: [
-            {
-              name: "id",
-              in: "path",
-              required: true,
-              description: "Resolution id",
-              schema: { type: "string", format: "uuid" },
-            },
-          ],
-          requestBody: {
-            required: true,
-            content: { "application/json": { schema: input(FinalizeResolutionSchema) } },
-          },
-          responses: {
-            ...success(200, "Finalized.", ref("ProposeResolutionResult")),
-            ...errors([400, 401, 403, 404, 409, 500], {
-              403: "FORBIDDEN — not an HR Admin, or your own balance.",
-              409: "CONFLICT — not declined, or re-propose first (only the first proposal was declined).",
             }),
           },
         },
@@ -1365,37 +1203,6 @@ export function buildOpenApiDocument() {
           },
         ]),
       ),
-      "/api/jobs/resolution-expiry": Object.fromEntries(
-        (["get", "post"] as const).map((method) => [
-          method,
-          {
-            tags: ["Jobs"],
-            operationId: method === "get" ? "runResolutionExpiryCron" : "runResolutionExpiryManual",
-            summary:
-              method === "get"
-                ? "Resolution expiry (Vercel Cron)"
-                : "Resolution expiry (manual run)",
-            description:
-              "Bearer token = the server's CRON_SECRET, compared in constant time before any " +
-              "database access; refused when it isn't configured. Every proposal past its " +
-              "deadline is converted to Unpaid (clamped to the current deficit; nothing is " +
-              "recovered) and closed, and the employee and HR are notified — one transaction " +
-              "per proposal. Proposals being answered at that moment are skipped and retried on " +
-              "the next run. Idempotent.",
-            security: [{ bearerAuth: [] }],
-            responses: {
-              ...success(
-                200,
-                "Expired proposals converted (or nothing due).",
-                ref("ResolutionExpiryResult"),
-              ),
-              ...errors([401, 500], {
-                401: "UNAUTHENTICATED — missing or wrong Bearer token.",
-              }),
-            },
-          },
-        ]),
-      ),
       "/api/jobs/notifications": Object.fromEntries(
         (["get", "post"] as const).map((method) => [
           method,
@@ -1411,7 +1218,7 @@ export function buildOpenApiDocument() {
               "Bearer token = the server's CRON_SECRET, compared in constant time before any " +
               "database access; refused when it isn't configured. In-app only (no email): " +
               "reminds the current approvers of requests pending over 3 days (once per UTC " +
-              "day), employees whose resolution deadline is under 24 hours away (once), and " +
+              "day) and " +
               "every HR Admin when the month's accrual is missing from the 2nd (once per UTC " +
               "month). One transaction; repeated or overlapping runs never duplicate a reminder.",
             security: [{ bearerAuth: [] }],
@@ -1440,8 +1247,8 @@ export function buildOpenApiDocument() {
           type: "http",
           scheme: "bearer",
           description:
-            "The scheduled jobs' shared secret (CRON_SECRET). Used only by /api/jobs/accrual, " +
-            "/api/jobs/resolution-expiry and /api/jobs/notifications.",
+            "The scheduled jobs' shared secret (CRON_SECRET). Used only by /api/jobs/accrual and " +
+            "/api/jobs/notifications.",
         },
       },
     },

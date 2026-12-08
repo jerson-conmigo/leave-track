@@ -35,7 +35,7 @@ test.describe("submit-request form on mobile", () => {
       p.getByRole("button", { name: "Submit request" }),
   };
 
-  test("no horizontal overflow in any state: initial, errors, over-balance alert, success", async ({
+  test("no horizontal overflow in any state: initial, errors, unpaid-part alert, success", async ({
     page,
   }) => {
     await expectNoHorizontalOverflow(page);
@@ -48,7 +48,7 @@ test.describe("submit-request form on mobile", () => {
     await page.getByRole("option", { name: /Vacation/ }).tap();
     await field.start(page).fill(future("2027-04-05"));
     await field.end(page).fill(future("2027-04-09")); // 5 days vs 0.25 available → alert
-    await expect(page.getByText("This is more than your Vacation balance")).toBeVisible();
+    await expect(page.getByText("Part of this request will be unpaid")).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await field.reason(page).fill("Family trip");
@@ -216,7 +216,7 @@ test("Unpaid: no balance warning even for a long range, and it submits (US-08 AC
   await expect(page.getByText(/^\d+ days requested \(working days/)).toBeVisible();
   await expect(page.getByText(/^90 days requested/)).toHaveCount(0);
   // The over-balance alert must NOT appear for an untracked type.
-  await expect(page.getByText(/more than your .* balance/)).toHaveCount(0);
+  await expect(page.getByText(/Part of this request will be unpaid/)).toHaveCount(0);
   await page.locator('textarea[name="reason"]').fill("Sabbatical");
   await page.getByRole("button", { name: "Submit request" }).tap();
   await expect(page.locator("[data-sonner-toast]")).toContainText("Request sent for approval");

@@ -141,8 +141,6 @@ describe("registry — the reviewed writers, and nothing else", () => {
       "lib/data/mock/store.ts", // resetMockDb (test isolation only)
       "lib/leave-requests/memory-store.ts", // decide (memory) — `leaveType.tracksBalance`
       "lib/leave-requests/postgres-store.ts", // decide — `row.tracks_balance`
-      "lib/resolutions/memory-store.ts", // TASK-033 accept/finalize credits (memory)
-      "lib/resolutions/postgres-store.ts", // TASK-033 accept/finalize — `t.tracks_balance`
       "lib/work-requests/memory-store.ts", // TASK-038 B: CTO credit (memory)
       "lib/work-requests/postgres-store.ts", // TASK-038 B: CTO credit — non-accruing tracked type
     ]);
@@ -157,11 +155,7 @@ describe("registry — the reviewed writers, and nothing else", () => {
   });
 
   it("every SQL balance write is keyed by its own (user_id, leave_type_id) and gated on tracks_balance", () => {
-    for (const f of [
-      "lib/accrual/postgres-store.ts",
-      "lib/leave-requests/postgres-store.ts",
-      "lib/resolutions/postgres-store.ts", // TASK-033
-    ]) {
+    for (const f of ["lib/accrual/postgres-store.ts", "lib/leave-requests/postgres-store.ts"]) {
       const src = readFileSync(path.join(root, f), "utf8");
       const s = normalise(src);
       expect(s, f).toMatch(
@@ -174,7 +168,8 @@ describe("registry — the reviewed writers, and nothing else", () => {
     expect(
       normalise(readFileSync(path.join(root, "lib/leave-requests/postgres-store.ts"), "utf8")),
     ).toMatch(
-      /if \(decision === "approve" && row\.tracks_balance\) \{.{0,200}insert into leave_balances/,
+      // TASK-084: only the PAID days are deducted — a guarded UPDATE (never an upsert below zero).
+      /if \(decision === "approve" && row\.tracks_balance && paiddays > 0\) \{.{0,1500}update leave_balances set balance = balance - \$3::numeric/,
     );
     expect(
       normalise(readFileSync(path.join(root, "lib/accrual/postgres-store.ts"), "utf8")),
@@ -183,10 +178,6 @@ describe("registry — the reviewed writers, and nothing else", () => {
       // ONLY from `p` — so an untracked type can never reach leave_balances.
       /with p as \( select .{0,200}from public\.policy_rates_at\(\$1::date\) r join leave_types t on t\.id = r\.leave_type_id where t\.tracks_balance.{0,80}\), upserted as \( insert into leave_balances \(user_id, leave_type_id, balance, updated_at\) select p\.user_id, p\.leave_type_id, p\.accrual_per_month, now\(\) from p on conflict/,
     );
-    // TASK-033: a resolution credit only ever reaches a tracked type's balance
-    expect(
-      normalise(readFileSync(path.join(root, "lib/resolutions/postgres-store.ts"), "utf8")),
-    ).toMatch(/insert into leave_balances.{0,200}where t\.id = \$2 and t\.tracks_balance/);
   });
 });
 
@@ -214,8 +205,6 @@ describe("TASK-029 — balance ledger writers", () => {
       "lib/data/mock/store.ts", // appendLedger (the memory mirror) + resetMockDb
       "lib/leave-requests/memory-store.ts",
       "lib/leave-requests/postgres-store.ts",
-      "lib/resolutions/memory-store.ts", // TASK-033 conversion + recovery rows
-      "lib/resolutions/postgres-store.ts",
       "lib/work-requests/memory-store.ts", // TASK-038 B: compensation:<id>
       "lib/work-requests/postgres-store.ts",
     ]);
@@ -237,15 +226,15 @@ describe("TASK-029 — balance ledger writers", () => {
   });
 
   it("in SQL the ledger row is written in the SAME statement as the balance change", () => {
-    for (const f of [
-      "lib/accrual/postgres-store.ts",
-      "lib/leave-requests/postgres-store.ts",
-      "lib/resolutions/postgres-store.ts", // TASK-033
-    ]) {
-      const s = normalise(readFileSync(path.join(root, f), "utf8"));
-      expect(s, f).toMatch(
-        /with upserted as \( insert into leave_balances .{0,400}returning user_id, leave_type_id, balance \) insert into balance_ledger/,
-      );
-    }
+    const s = normalise(
+      readFileSync(path.join(root, "lib/leave-requests/postgres-store.ts"), "utf8"),
+    );
+    // approval (TASK-084: guarded decrement) and cancellation (credit) each write both together.
+    expect(s).toMatch(
+      /with updated as \( update leave_balances set balance = balance - \$3::numeric.{0,300}returning user_id, leave_type_id, balance \) insert into balance_ledger/,
+    );
+    expect(s).toMatch(
+      /upserted as \( insert into leave_balances .{0,400}returning user_id, leave_type_id, balance \) insert into balance_ledger/,
+    );
   });
 });

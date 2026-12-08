@@ -59,9 +59,9 @@ async function scenario(b: Backend): Promise<Scenario> {
     A: await makeLeave(b, ana, Vacation, d(0), d(1), { approveBy: ben }), // 2 days, approved
     B: await makeLeave(b, jordan, Sick, d(2), d(2)), // pending
     C: await makeLeave(b, priya, Vacation, d(7), d(7), { approveBy: ben, thenCancel: true }),
-    D: await makeLeave(b, sam, Vacation, d(0), d(0), { approveBy: maya }), // Maya's team
+    D: await makeLeave(b, sam, Sick, d(0), d(0), { approveBy: maya }), // Maya's team
     E: await makeLeave(b, ben, Vacation, d(14), d(14), { approveBy: carla }), // a manager
-    F: await makeLeave(b, ana, Vacation, d(21), d(21), { rejectBy: ben }),
+    F: await makeLeave(b, ana, Sick, d(21), d(21), { rejectBy: ben }),
     G: await makeLeave(b, jordan, Vacation, d(14), d(14)), // pending, then soft-deleted
     H: await makeLeave(b, lena, Sick, d(7), d(7)), // Maya's team, pending
   };

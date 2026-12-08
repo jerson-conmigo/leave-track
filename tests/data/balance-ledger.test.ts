@@ -202,7 +202,7 @@ describe.each<[string, () => Promise<Backend>]>([
     expect((await b.ledger()).some((e) => e.leaveTypeId === Unpaid)).toBe(false);
   });
 
-  it("AC1: an approval beyond the balance records the negative balance_after", async () => {
+  it("AC1 (TASK-084): approving a request with unpaid days deducts only the paid part — never below zero", async () => {
     await decideLeaveRequest(
       MAYA,
       R.samVacation,
@@ -211,9 +211,9 @@ describe.each<[string, () => Promise<Backend>]>([
         store: b.decideStore,
         notifier,
       },
-    ); // 5 days vs 3.75
+    ); // 5 days: 3.75 paid, 1.25 unpaid
     const row = (await b.ledger()).at(-1)!;
-    expect(row).toMatchObject({ source: "approval", delta: -5, balanceAfter: -1.25 });
+    expect(row).toMatchObject({ source: "approval", delta: -3.75, balanceAfter: 0 });
     await expectReconciled(b);
   });
 

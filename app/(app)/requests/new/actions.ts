@@ -24,11 +24,11 @@ export async function submitLeaveRequestAction(values: LeaveRequestInput): Promi
   }
 
   try {
-    const { warnings } = await submitLeaveRequest(session, values, getSubmitDeps());
+    const { request } = await submitLeaveRequest(session, values, getSubmitDeps());
     for (const path of ["/requests", "/requests/new", "/dashboard", "/balance", "/approvals"]) {
       revalidatePath(path);
     }
-    return { success: true, warnings };
+    return { success: true, unpaidDays: request.unpaidDays };
   } catch (error) {
     // AppErrors and known database constraint violations (lib/db/errors.ts) → 4xx result.
     const known = isAppError(error) ? error : toAppError(error);

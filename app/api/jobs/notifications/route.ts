@@ -12,7 +12,7 @@ import { getNudgeDeps, runNotificationNudges } from "@/lib/notifications";
  * closed. Public in proxy.ts (cron has no session cookie). Idempotent per UTC day. No email —
  * outbox delivery is TASK-058.
  *
- * 200 { success: true, data: { approvalReminders, resolutionReminders, accrualAlerts } } · 401
+ * 200 { success: true, data: { approvalReminders, accrualAlerts } } · 401
  */
 const handler = withErrorHandler(async (req: NextRequest) => {
   if (!isCronAuthorized(req, "notifications")) {

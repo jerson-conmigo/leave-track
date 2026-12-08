@@ -1,10 +1,7 @@
 import type { LeavePolicyVersion } from "@/lib/data/types";
 
-/** An agreed recovery month (TASK-035) whose amount exceeds the new rate — a warning, not a block. */
-export type RecoveryAboveRate = { period: string; amount: number };
-
 export type ScheduleOutcome =
-  | { ok: true; version: LeavePolicyVersion; recoveriesAboveRate: RecoveryAboveRate[] }
+  | { ok: true; version: LeavePolicyVersion }
   | { ok: false; reason: "not_found" | "untracked" | "not_accruing" };
 
 export type WithdrawOutcome =

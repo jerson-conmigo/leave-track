@@ -98,6 +98,12 @@ export type LeaveRequest = {
    */
   days: number;
   dayCountRule: DayCountRule;
+  /**
+   * TASK-084: the part of `days` the balance did not cover, recorded as unpaid leave. Fixed at
+   * submission; only `days − unpaidDays` is held back while pending and deducted on approval.
+   * Always 0 for untracked types (Unpaid), which have nothing to deduct.
+   */
+  unpaidDays: number;
 };
 
 export type DayCountRule = "calendar" | "business";
@@ -178,6 +184,8 @@ export type LeaveRequestView = {
   startDate: string;
   endDate: string;
   days: number;
+  /** TASK-084: how many of `days` are unpaid (beyond the balance at submission). */
+  unpaidDays: number;
   reason: string;
   status: RequestStatus;
   createdAt: string;
@@ -231,8 +239,7 @@ export type AuditFilter = {
 };
 
 /**
- * Cap of the unpaged `listAudit` and `listResolutionEvents`. The /audit page itself pages both
- * (TASK-050).
+ * Cap of the unpaged `listAudit`. The /audit page itself pages it (TASK-050).
  */
 export const AUDIT_LOG_LIMIT = 500;
 
@@ -261,7 +268,6 @@ export type QueueFilter = {
   to?: string;
 };
 export type AuditEventFilter = AuditFilter & { leaveTypeId?: string; action?: AuditAction };
-export type ResolutionEventFilter = AuditFilter & { leaveTypeId?: string };
 
 export type AuditEvent = {
   action: AuditAction;
@@ -286,8 +292,7 @@ export type EmployeeAuditHistory = {
 /**
  * One (user, tracked type) on /policies (TASK-039). `accrualPerMonth` is the rate in effect THIS
  * month (null = none yet, e.g. a first policy scheduled for later); `scheduled` the next live
- * future version; `upcomingRecoveries` the unapplied agreed deductions (TASK-035) used to warn
- * when a new rate would fall below one.
+ * future version.
  */
 export type PolicyView = {
   id: string; // `${userId}:${leaveTypeId}`
@@ -298,7 +303,6 @@ export type PolicyView = {
   leaveType: LeaveTypeName;
   accrualPerMonth: number | null;
   scheduled: { versionId: string; accrualPerMonth: number; effectiveFrom: string } | null;
-  upcomingRecoveries: { period: string; amount: number }[];
 };
 
 /** TASK-039 — one row of a (user, type)'s policy history, newest effective month first. */
@@ -321,18 +325,9 @@ export type OrgStats = {
   employeeCount: number;
 };
 
-/** Non-blocking issue returned with a successful submission (US-01 AC3). */
-export type SubmitWarning = {
-  code: "EXCEEDS_BALANCE";
-  message: string;
-  requestedDays: number;
-  availableDays: number;
-};
-
 /** `data` of a successful POST /api/leave-requests (201). */
 export type SubmitLeaveRequestResult = {
   request: LeaveRequestView;
-  warnings: SubmitWarning[];
 };
 
 /** `data` of GET /api/leave-requests?scope=mine — US-02 balance context. */
@@ -352,18 +347,9 @@ export type TeamQueue = {
 
 export type Decision = "approve" | "reject";
 
-/** Non-blocking issue returned with a successful approval (warn, don't block). */
-export type DecideWarning = {
-  code: "NEGATIVE_BALANCE";
-  message: string;
-  leaveType: LeaveTypeName;
-  balanceAfter: number;
-};
-
 /** `data` of a successful POST /api/leave-requests/:id/decision (200). */
 export type DecideLeaveRequestResult = {
   request: LeaveRequestView;
-  warnings: DecideWarning[];
 };
 
 /** Result shape for mutations invoked from the UI (server actions). */
@@ -384,13 +370,12 @@ export type AccrualResult = {
     period: string;
     usersAccrued: number;
     daysAccrued: number;
-    recoveriesApplied: number;
-    daysRecovered: number;
   }[];
   upToDate: boolean;
   catchUp: boolean;
 };
 
 export type ActionResult =
-  | { success: true; warnings?: (SubmitWarning | DecideWarning)[] }
+  /** `unpaidDays` (TASK-084): a new request's days beyond the balance, recorded as unpaid. */
+  | { success: true; unpaidDays?: number }
   | { success: false; error: { code: string; message: string } };

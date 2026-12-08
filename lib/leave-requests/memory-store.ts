@@ -11,7 +11,7 @@ import {
   writeRequestDecidedMemory,
   writeRequestSubmittedMemory,
 } from "@/lib/notifications/memory";
-import { addDays } from "@/lib/data/decimal";
+import { addDays, sumDays } from "@/lib/data/decimal";
 import {
   type CancelStore,
   type DecideStore,
@@ -82,7 +82,8 @@ export const memorySubmitStore: SubmitStore = {
             r.status === "pending" &&
             !r.isDeleted,
         )
-        .map((r) => ({ days: r.days })),
+        // TASK-084: only the PAID part of a pending request holds back the balance.
+        .map((r) => ({ days: addDays(r.days, -r.unpaidDays) })),
     };
   },
 
@@ -133,23 +134,31 @@ export const memorySubmitStore: SubmitStore = {
     if (overlaps(input.userId, input.startDate, input.endDate)) {
       throw dbError("23P01", "leave_requests_no_overlap");
     }
-    if (input.enforceFloor) {
-      // TASK-059 (M1): mirrors the Postgres in-transaction re-check (no await from here on).
+    let unpaidDays = 0;
+    if (input.balanceRule) {
+      // TASK-059 (M1) / TASK-084: mirrors the Postgres in-transaction check and split (no await
+      // from here on).
       const confirmed =
         mockDb.leaveBalances.find(
           (b) => b.userId === input.userId && b.leaveTypeId === input.leaveTypeId,
         )?.balance ?? 0;
-      const others = mockDb.leaveRequests
-        .filter(
-          (r) =>
-            r.userId === input.userId &&
-            r.leaveTypeId === input.leaveTypeId &&
-            r.status === "pending" &&
-            !r.isDeleted,
-        )
-        .reduce((sum, r) => sum + r.days, 0);
-      if (confirmed - others - input.days < 0) {
-        throw new InsufficientBalanceError(confirmed - others);
+      const held = sumDays(
+        mockDb.leaveRequests
+          .filter(
+            (r) =>
+              r.userId === input.userId &&
+              r.leaveTypeId === input.leaveTypeId &&
+              r.status === "pending" &&
+              !r.isDeleted,
+          )
+          .map((r) => addDays(r.days, -r.unpaidDays)),
+      );
+      const available = addDays(confirmed, -held);
+      if (input.balanceRule === "floor" ? input.days > available : available <= 0) {
+        throw new InsufficientBalanceError(available);
+      }
+      if (input.balanceRule === "split" && input.days > available) {
+        unpaidDays = addDays(input.days, -available); // the excess is unpaid
       }
     }
     const now = new Date().toISOString();
@@ -165,9 +174,12 @@ export const memorySubmitStore: SubmitStore = {
     ) {
       throw dbError("23514", "leave_requests_work_conflict");
     }
+    const { balanceRule: _rule, ...stored } = input;
+    void _rule;
     const request: LeaveRequest = {
       id: crypto.randomUUID(),
-      ...input,
+      ...stored,
+      unpaidDays,
       status: "pending",
       decidedBy: null,
       decidedAt: null,
@@ -223,19 +235,22 @@ export const memoryDecideStore: DecideStore = {
 
     // TASK-059 (M1): a non-accruing balance (CTO) has a floor — refuse before anything changes
     // (mirrors the guarded UPDATE + rollback in the Postgres store).
-    if (decision === "approve" && leaveType.tracksBalance && !leaveType.accrues) {
+    // TASK-084: the same guard for every tracked type, over the PAID days only (the unpaid part,
+    // fixed at submission, never leaves the balance).
+    const paidDays = addDays(days, -request.unpaidDays);
+    if (decision === "approve" && leaveType.tracksBalance && paidDays > 0) {
       const available =
         mockDb.leaveBalances.find(
           (b) => b.userId === request.userId && b.leaveTypeId === request.leaveTypeId,
         )?.balance ?? 0;
-      if (available < days) {
+      if (available < paidDays) {
         return {
           ok: false,
           reason: "insufficient_balance",
           employeeName: employee.name,
           leaveTypeName: leaveType.name,
           available,
-          requested: days,
+          requested: paidDays,
         };
       }
     }
@@ -243,7 +258,7 @@ export const memoryDecideStore: DecideStore = {
     // One all-or-nothing section: status, balance + ledger, audit row and the notification.
     const balanceAfter = atomically((): number | null => {
       let after: number | null = null;
-      if (decision === "approve" && leaveType.tracksBalance) {
+      if (decision === "approve" && leaveType.tracksBalance && paidDays > 0) {
         let bal = mockDb.leaveBalances.find(
           (b) => b.userId === request.userId && b.leaveTypeId === request.leaveTypeId,
         );
@@ -257,14 +272,14 @@ export const memoryDecideStore: DecideStore = {
           };
           mockDb.leaveBalances.push(bal);
         }
-        bal.balance -= days;
+        bal.balance = addDays(bal.balance, -paidDays);
         bal.updatedAt = now;
         after = bal.balance;
         // TASK-029: the ledger row for this change (mirrors the SQL statement).
         appendLedger({
           userId: request.userId,
           leaveTypeId: request.leaveTypeId,
-          delta: -days,
+          delta: -paidDays,
           balanceAfter: bal.balance,
           source: "approval",
           sourceKey: `approval:${request.id}`,
@@ -331,34 +346,37 @@ export const memoryCancelStore: CancelStore = {
       let restored: number | null = null;
       if (wasApproved && leaveType.tracksBalance) {
         const approval = mockDb.balanceLedger.find((e) => e.sourceKey === `approval:${request.id}`);
-        const credit = approval ? -approval.delta : request.days;
-        let bal = mockDb.leaveBalances.find(
-          (b) => b.userId === request.userId && b.leaveTypeId === request.leaveTypeId,
-        );
-        if (!bal) {
-          bal = {
-            id: crypto.randomUUID(),
+        // TASK-084: a fully unpaid approval deducted nothing — nothing to credit back.
+        const credit = approval ? -approval.delta : addDays(request.days, -request.unpaidDays);
+        if (credit > 0) {
+          let bal = mockDb.leaveBalances.find(
+            (b) => b.userId === request.userId && b.leaveTypeId === request.leaveTypeId,
+          );
+          if (!bal) {
+            bal = {
+              id: crypto.randomUUID(),
+              userId: request.userId,
+              leaveTypeId: request.leaveTypeId,
+              balance: 0,
+              updatedAt: now,
+            };
+            mockDb.leaveBalances.push(bal);
+          }
+          bal.balance = addDays(bal.balance, credit);
+          bal.updatedAt = now;
+          appendLedger({
             userId: request.userId,
             leaveTypeId: request.leaveTypeId,
-            balance: 0,
-            updatedAt: now,
-          };
-          mockDb.leaveBalances.push(bal);
+            delta: credit,
+            balanceAfter: bal.balance,
+            source: "cancellation",
+            sourceKey: `cancellation:${request.id}`,
+            leaveRequestId: request.id,
+            actorId,
+            occurredAt: now,
+          });
+          restored = credit;
         }
-        bal.balance = addDays(bal.balance, credit);
-        bal.updatedAt = now;
-        appendLedger({
-          userId: request.userId,
-          leaveTypeId: request.leaveTypeId,
-          delta: credit,
-          balanceAfter: bal.balance,
-          source: "cancellation",
-          sourceKey: `cancellation:${request.id}`,
-          leaveRequestId: request.id,
-          actorId,
-          occurredAt: now,
-        });
-        restored = credit;
       }
       mockDb.auditLog.push({
         id: crypto.randomUUID(),

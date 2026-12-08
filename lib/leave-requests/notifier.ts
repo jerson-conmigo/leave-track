@@ -12,6 +12,8 @@ export type LeaveRequestSubmittedNotice = {
   startDate: string;
   endDate: string;
   days: number;
+  /** TASK-084: of `days`, the part beyond the balance (recorded as unpaid). */
+  unpaidDays: number;
 };
 
 export type LeaveRequestDecidedNotice = {
@@ -23,6 +25,7 @@ export type LeaveRequestDecidedNotice = {
   startDate: string;
   endDate: string;
   days: number;
+  unpaidDays: number;
   reason: string | null;
 };
 
@@ -49,6 +52,7 @@ export const logNotifier: Notifier = {
       startDate: notice.startDate,
       endDate: notice.endDate,
       days: notice.days,
+      unpaidDays: notice.unpaidDays,
     };
     logger.info(
       context,
@@ -68,6 +72,7 @@ export const logNotifier: Notifier = {
         decidedById: notice.decidedBy.id,
         leaveType: notice.leaveType,
         days: notice.days,
+        unpaidDays: notice.unpaidDays,
       },
       "employee notified of leave decision",
     );

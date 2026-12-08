@@ -74,6 +74,13 @@ export function formatDays(days: number): string {
   return `${n} ${days === 1 ? "day" : "days"}`;
 }
 
+/** "5 days", or "5 days (2 unpaid)" when part of a request is beyond the balance (TASK-084). */
+export function daysLabel(r: { days: number; unpaidDays: number }): string {
+  return r.unpaidDays > 0
+    ? `${formatDays(r.days)} (${formatDayNumber(r.unpaidDays)} unpaid)`
+    : formatDays(r.days);
+}
+
 export function initials(name: string): string {
   return name
     .split(/\s+/)
@@ -89,7 +96,7 @@ const monthFmt = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/** "2027-01-01" → "January 2027" (TASK-032 recovery periods; UTC, so no off-by-one month). */
+/** "2027-01-01" → "January 2027" (UTC, so no off-by-one month). */
 export function formatMonth(period: string): string {
   return plain(monthFmt.format(new Date(toUtc(period))));
 }

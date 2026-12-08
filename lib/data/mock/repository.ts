@@ -17,12 +17,6 @@ import { numbered } from "@/lib/data/mock/numbered";
 import { toCursorTimestamp } from "@/lib/pagination/cursor";
 import { clampPageSize, filterRecord, keysetSlice, toPage } from "@/lib/pagination/page";
 import { approverLabel, canDecide, hasApprover } from "@/lib/leave-requests/approver";
-import {
-  OPEN_RESOLUTION_STATUSES,
-  RESOLUTION_GROUP_STATUSES,
-  type ResolutionEventAction,
-} from "@/lib/resolutions/types";
-import { toMemoryResolutionView, toResolutionEventView } from "@/lib/resolutions/views";
 
 import { currentPeriod } from "@/lib/accrual/periods";
 import { ratesAt } from "@/lib/policies/rates";
@@ -99,28 +93,6 @@ function auditViewOf({ entry, request }: { entry: AuditLogEntry; request: LeaveR
   };
 }
 
-function resolutionEventOf({
-  e,
-  r,
-}: {
-  e: (typeof mockDb.balanceResolutionEvents)[number];
-  r: (typeof mockDb.balanceResolutions)[number];
-}) {
-  return toResolutionEventView({
-    id: e.id,
-    resolutionId: e.resolutionId,
-    employeeName: userName(r.userId) ?? "Unknown",
-    leaveType: typeOf(r.leaveTypeId).name,
-    action: e.action as ResolutionEventAction,
-    actorName: userName(e.actorId),
-    balanceBefore: e.balanceBefore,
-    balanceAfter: e.balanceAfter,
-    details: e.details,
-    reason: null,
-    occurredAt: e.occurredAt,
-  });
-}
-
 /** Audit rows with their (non-deleted) request, filtered like the SQL. */
 function auditRows(filter: { employeeId?: string; from?: string; to?: string }) {
   const requests = new Map(leaveRequests.map((r) => [r.id, r]));
@@ -129,14 +101,6 @@ function auditRows(filter: { employeeId?: string; from?: string; to?: string }) 
     .filter(({ request }) => !request.isDeleted)
     .filter(({ request }) => !filter.employeeId || request.userId === filter.employeeId)
     .filter(({ entry }) => withinPhtDays(entry.occurredAt, filter.from, filter.to));
-}
-
-function resolutionRows(filter: { employeeId?: string; from?: string; to?: string }) {
-  const resolutions = new Map(mockDb.balanceResolutions.map((r) => [r.id, r]));
-  return mockDb.balanceResolutionEvents
-    .map((e) => ({ e, r: resolutions.get(e.resolutionId)! }))
-    .filter(({ r }) => !filter.employeeId || r.userId === filter.employeeId)
-    .filter(({ e }) => withinPhtDays(e.occurredAt, filter.from, filter.to));
 }
 
 /** Leave-date overlap with from–to (either bound optional). */
@@ -271,16 +235,6 @@ export const mockRepository: LeaveRepository = {
               x.userId === v.userId && x.leaveTypeId === v.leaveTypeId && x.effectiveFrom > period,
           )
           .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0];
-        const resolutionIds = new Set(
-          mockDb.balanceResolutions
-            .filter(
-              (r) =>
-                r.userId === v.userId &&
-                r.leaveTypeId === v.leaveTypeId &&
-                (r.status === "accepted" || r.status === "finalized"),
-            )
-            .map((r) => r.id),
-        );
         return {
           id: `${v.userId}:${v.leaveTypeId}`,
           userId: user.id,
@@ -298,13 +252,6 @@ export const mockRepository: LeaveRepository = {
                 effectiveFrom: next.effectiveFrom,
               }
             : null,
-          upcomingRecoveries: mockDb.balanceRecoveries
-            .filter((rc) => resolutionIds.has(rc.resolutionId) && rc.appliedAt === null)
-            .sort(
-              (a, b) =>
-                a.period.localeCompare(b.period) || a.resolutionId.localeCompare(b.resolutionId),
-            )
-            .map((rc) => ({ period: rc.period, amount: rc.amount })),
         };
       })
       .sort(
@@ -490,136 +437,6 @@ export const mockRepository: LeaveRepository = {
     };
   },
 
-  // TASK-032: mirrors the SQL (tracked, balance < 0, no open resolution).
-  async listResolutionQueue() {
-    return (
-      mockDb.leaveBalances
-        // TASK-038 (D-6): CTO (non-accruing) balances are never resolved.
-        .filter(
-          (b) =>
-            b.balance < 0 && typeOf(b.leaveTypeId).tracksBalance && typeOf(b.leaveTypeId).accrues,
-        )
-        .filter(
-          (b) =>
-            !mockDb.balanceResolutions.some(
-              (r) =>
-                r.userId === b.userId &&
-                r.leaveTypeId === b.leaveTypeId &&
-                (OPEN_RESOLUTION_STATUSES as readonly string[]).includes(r.status),
-            ),
-        )
-        .map((b) => ({
-          userId: b.userId,
-          userName: userName(b.userId) ?? "Unknown",
-          leaveTypeId: b.leaveTypeId,
-          leaveType: typeOf(b.leaveTypeId).name,
-          balance: b.balance,
-          deficit: -b.balance,
-          accrualPerMonth:
-            ratesNow().find((p) => p.userId === b.userId && p.leaveTypeId === b.leaveTypeId)
-              ?.accrualPerMonth ?? 0,
-        }))
-        .sort((a, b) => a.balance - b.balance || a.userName.localeCompare(b.userName))
-    );
-  },
-
-  async listResolutionQueueTable(request) {
-    const key = (r: { userId: string; leaveTypeId: string }) => `${r.userId}:${r.leaveTypeId}`;
-    const name = (r: { userName: string }) => r.userName.toLowerCase();
-    return numbered(
-      await mockRepository.listResolutionQueue(),
-      request,
-      (r) => ({ t: "1970-01-01T00:00:00.000000Z", i: key(r) }),
-      {
-        deficit: (r) => r.deficit,
-        employee: name,
-        type: (r) => r.leaveType,
-        accrual: (r) => r.accrualPerMonth,
-      },
-      { deficit: name, type: name, accrual: name },
-    );
-  },
-
-  async listResolutionsTable(group, request) {
-    const at = (r: { proposedAt: string }) => toCursorTimestamp(r.proposedAt);
-    return numbered(
-      await mockRepository.listResolutions(group),
-      request,
-      (r) => ({ t: at(r), i: r.id }),
-      {
-        proposed: at,
-        employee: (r) => r.userName.toLowerCase(),
-        type: (r) => r.leaveType,
-        status: (r) => r.status,
-        respond: (r) => toCursorTimestamp(r.respondBy),
-      },
-    );
-  },
-
-  async listResolutions(group) {
-    const wanted = RESOLUTION_GROUP_STATUSES[group] as string[];
-    return mockDb.balanceResolutions
-      .filter((r) => wanted.includes(r.status))
-      .sort((a, b) => b.proposedAt.localeCompare(a.proposedAt) || a.id.localeCompare(b.id))
-      .map((r) => toMemoryResolutionView(r));
-  },
-
-  async getMyResolution(userId) {
-    const cutoff = Date.now() - 30 * 86_400_000;
-    const mine = mockDb.balanceResolutions
-      .filter(
-        (r) =>
-          r.userId === userId &&
-          r.status !== "superseded" &&
-          (r.status === "proposed" ||
-            r.status === "declined" ||
-            (r.closedAt !== null && Date.parse(r.closedAt) > cutoff)),
-      )
-      .sort((a, b) => b.proposedAt.localeCompare(a.proposedAt) || a.id.localeCompare(b.id));
-    return mine[0] ? toMemoryResolutionView(mine[0]) : null;
-  },
-
-  // TASK-036 — mirrors the SQL: own resolutions only, accepted/finalized, by period.
-  async getMyRecoverySchedule(userId) {
-    const mine = new Map(
-      mockDb.balanceResolutions
-        .filter((r) => r.userId === userId && (r.status === "accepted" || r.status === "finalized"))
-        .map((r) => [r.id, r]),
-    );
-    return mockDb.balanceRecoveries
-      .filter((rc) => mine.has(rc.resolutionId))
-      .sort(
-        (a, b) => a.period.localeCompare(b.period) || a.resolutionId.localeCompare(b.resolutionId),
-      )
-      .map((rc) => ({
-        resolutionId: rc.resolutionId,
-        leaveType: typeOf(mine.get(rc.resolutionId)!.leaveTypeId).name,
-        period: rc.period,
-        amount: rc.amount,
-        appliedAt: rc.appliedAt,
-      }));
-  },
-
-  async listOverdrawnRequestIds(userId) {
-    const requests = new Map(leaveRequests.map((r) => [r.id, r]));
-    return mockDb.balanceLedger
-      .filter((l) => l.userId === userId && l.source === "approval" && l.balanceAfter < 0)
-      .map((l) => (l.leaveRequestId ? requests.get(l.leaveRequestId) : undefined))
-      .filter(
-        (r): r is LeaveRequest =>
-          !!r && r.userId === userId && r.status === "approved" && !r.isDeleted,
-      )
-      .map((r) => r.id)
-      .sort();
-  },
-
-  async listResolutionEvents(filter) {
-    return resolutionRows(filter)
-      .sort((a, b) => b.e.occurredAt.localeCompare(a.e.occurredAt) || a.e.id.localeCompare(b.e.id))
-      .slice(0, AUDIT_LOG_LIMIT)
-      .map(resolutionEventOf);
-  },
-
   // ── TASK-072: numbered pages (same scope and filters as the SQL) ──────────────────────────
   async listMyRequestsTable(userId, filter, request) {
     const rows = active().filter(
@@ -678,24 +495,6 @@ export const mockRepository: LeaveRepository = {
       by: (row) => auditViewOf(row).actorName.toLowerCase(),
     });
     return { ...page, items: page.items.map(auditViewOf) };
-  },
-
-  async listResolutionEventsTable(filter, request) {
-    const rows = resolutionRows(filter).filter(
-      ({ r }) => !filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId,
-    );
-    const position = ({ e }: (typeof rows)[number]) => ({
-      t: toCursorTimestamp(e.occurredAt),
-      i: e.id,
-    });
-    const page = numbered(rows, request, position, {
-      when: (row) => position(row).t,
-      action: (row) => row.e.action,
-      employee: (row) => resolutionEventOf(row).employeeName.toLowerCase(),
-      // Postgres sorts a null actor ("System") last ascending, first descending.
-      by: (row) => resolutionEventOf(row).actorName?.toLowerCase() ?? "\uffff",
-    });
-    return { ...page, items: page.items.map(resolutionEventOf) };
   },
 
   // ── TASK-050: paged, filtered lists (mirrors the SQL: same scope, filters and order) ───────
@@ -766,24 +565,6 @@ export const mockRepository: LeaveRepository = {
       filters: filterRecord(filter),
       position,
       item: auditViewOf,
-    });
-  },
-
-  async listResolutionEventsPage(filter, { limit, after }) {
-    const size = clampPageSize(limit);
-    const rows = resolutionRows(filter).filter(
-      ({ r }) => !filter.leaveTypeId || r.leaveTypeId === filter.leaveTypeId,
-    );
-    const position = ({ e }: (typeof rows)[number]) => ({
-      t: toCursorTimestamp(e.occurredAt),
-      i: e.id,
-    });
-    return toPage(keysetSlice(rows, position, after, size), {
-      size,
-      kind: "res",
-      filters: filterRecord(filter),
-      position,
-      item: resolutionEventOf,
     });
   },
 

@@ -88,36 +88,28 @@ describe("Audit", () => {
     action: "approved",
     from: "2026-12-01",
     cursor: "events-cursor",
-    rcursor: "resolution-cursor",
   });
 
-  it("the event log takes Action; resolution events share employee, type and dates only", () => {
-    expect(out.events.filter).toEqual({
+  it("the event log takes Action, employee, type and dates", () => {
+    expect(out.filter).toEqual({
       employeeId: EMP,
       leaveTypeId: TYPE,
       action: "approved",
       from: "2026-12-01",
     });
-    expect(out.resolutions.filter).toEqual({
-      employeeId: EMP,
-      leaveTypeId: TYPE,
-      from: "2026-12-01",
-    });
   });
 
-  it("each list has its own cursor", () => {
-    expect(out.events.cursor).toBe("events-cursor");
-    expect(out.resolutions.cursor).toBe("resolution-cursor");
+  it("the list has its own cursor", () => {
+    expect(out.cursor).toBe("events-cursor");
   });
 
   it.each(["submitted", "approved", "rejected", "cancelled"])("Action %s is accepted", (action) => {
-    expect(parseAuditParams({ action }).events.filter.action).toBe(action);
+    expect(parseAuditParams({ action }).filter.action).toBe(action);
   });
 
   it("any other action, and the old 'all' employee value, are dropped", () => {
     const bad = parseAuditParams({ employee: "all", action: "deleted" });
-    expect(bad.events.filter).toEqual({});
-    expect(bad.resolutions.filter).toEqual({});
+    expect(bad.filter).toEqual({});
   });
 });
 
@@ -126,8 +118,7 @@ describe("date ranges and filter identity", () => {
     const f = { from: "2026-12-10", to: "2026-12-01" };
     expect(parseMyRequestParams(f).rangeError).toBe(true);
     expect(parseQueueParams(f).rangeError).toBe(true);
-    expect(parseAuditParams(f).events.rangeError).toBe(true);
-    expect(parseAuditParams(f).resolutions.rangeError).toBe(true);
+    expect(parseAuditParams(f).rangeError).toBe(true);
     expect(parseMyRequestParams({ from: "2026-12-01", to: "2026-12-01" }).rangeError).toBe(false);
     expect(parseMyRequestParams({ from: "2026-12-10" }).rangeError).toBe(false);
   });
@@ -152,12 +143,10 @@ describe("records per page", () => {
     (per) => expect(parseQueueParams({ per }).pageSize).toBe(10),
   );
 
-  it("the two audit lists have their own size, and it is not a filter", () => {
-    const out = parseAuditParams({ per: "5", rper: "100" });
-    expect(out.events.pageSize).toBe(5);
-    expect(out.resolutions.pageSize).toBe(100);
-    expect(out.events.filter).toEqual({});
-    expect(out.resolutions.filter).toEqual({});
+  it("the audit list has its own size, and it is not a filter", () => {
+    const out = parseAuditParams({ per: "5" });
+    expect(out.pageSize).toBe(5);
+    expect(out.filter).toEqual({});
   });
 });
 
@@ -166,7 +155,7 @@ describe("year 0000 (valid ISO text, but no such date in Postgres)", () => {
     const raw = { from: "0000-01-01", to: "0000-12-31" };
     expect(parseMyRequestParams(raw).filter).toEqual({});
     expect(parseQueueParams(raw).filter).toEqual({});
-    expect(parseAuditParams(raw).events.filter).toEqual({});
+    expect(parseAuditParams(raw).filter).toEqual({});
     expect(parseMyRequestParams({ from: "0001-01-01" }).filter).toEqual({ from: "0001-01-01" });
   });
 

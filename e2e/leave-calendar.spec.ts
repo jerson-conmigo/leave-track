@@ -119,7 +119,7 @@ test("a holiday is muted, selectable, not counted — and named with its type (T
   await expect(list.getByRole("listitem")).toHaveCount(1);
 });
 
-test("TASK-061 AC4: the balance left after the request — tracked types only, below zero flagged", async ({
+test("TASK-061 AC4 / TASK-084: the balance left after the request — tracked types only; the excess shows as unpaid", async ({
   context,
   page,
 }) => {
@@ -137,14 +137,34 @@ test("TASK-061 AC4: the balance left after the request — tracked types only, b
   await choose(/^Sick/); // 5 available
   await expect(page.getByText("Available after this request: 3 days of Sick")).toBeVisible();
   await choose(/^Vacation/); // 0.25 available (11.25 confirmed − 11 pending)
-  await expect(
-    page.getByText(
-      "Available after this request: -1.75 days of Vacation (below zero — HR will review it)",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("0.25 days paid + 1.75 days unpaid")).toBeVisible();
+  await expect(page.getByText(/Available after this request/)).toHaveCount(0);
   await choose(/^Unpaid/); // not tracked: no balance line
   await expect(page.getByText(/Available after this request/)).toHaveCount(0);
   expect(await seriousA11yViolations(page)).toEqual([]);
+});
+
+test("TASK-084: a tracked type with nothing available is disabled in the dropdown; Unpaid never is", async ({
+  context,
+  page,
+}) => {
+  // Sam: Vacation 3.75 − 3.75 pending = 0 available; Sick 4.
+  await signInAs(context, "employee", "00000000-0000-4000-8000-000000000104");
+  await page.goto("/requests/new");
+  await page.locator('main button[role="combobox"]').click();
+  await expect(page.getByRole("option", { name: /^Vacation/ })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(page.getByRole("option", { name: /^Vacation/ })).toContainText("none available");
+  await expect(page.getByRole("option", { name: /^Sick/ })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(page.getByRole("option", { name: /^Unpaid/ })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
 });
 
 test("dark theme: the calendar with a selected range passes axe (contrast)", async ({

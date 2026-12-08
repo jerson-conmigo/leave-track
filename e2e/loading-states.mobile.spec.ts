@@ -17,16 +17,7 @@ const PAGES: [Role, string, string[]][] = [
   [
     "hr_admin",
     USERS.carla,
-    [
-      ...COMMON,
-      "/audit",
-      "/policies",
-      "/holidays",
-      "/users",
-      "/payroll",
-      "/settings",
-      "/resolutions",
-    ],
+    [...COMMON, "/audit", "/policies", "/holidays", "/users", "/payroll", "/settings"],
   ],
 ];
 

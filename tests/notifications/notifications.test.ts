@@ -472,20 +472,6 @@ describe("text, labels and structure", () => {
       /^Reminder: Ana Reyes's request for 3 days of Vacation \(.+\) has waited 4 days for a decision\.$/,
     );
     expect(notificationHref(reminder)).toBe("/approvals");
-    const resolution: Notification = {
-      ...base,
-      type: "resolution.reminder",
-      payload: {
-        resolutionId: "r",
-        leaveType: "Vacation",
-        deficit: 1.25,
-        respondBy: "2027-01-02T10:00:00Z",
-      },
-    };
-    expect(notificationText(resolution)).toMatch(
-      /^Reminder: please respond .* 1\.25 days by .+ Less than 24 hours left\.$/,
-    );
-    expect(notificationHref(resolution)).toBe("/balance");
     const missed: Notification = {
       ...base,
       type: "accrual.missed",

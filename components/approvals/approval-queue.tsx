@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/leave/status-badge";
 import { Button } from "@/components/ui/button";
 import { mockSubmit } from "@/lib/data/mock/actions";
 import type { ActionResult, RequestStatus, TeamRequestView } from "@/lib/data/types";
-import { formatDateRange, formatDays, formatTimestampDate } from "@/lib/format";
+import { daysLabel, formatDateRange, formatDays, formatTimestampDate } from "@/lib/format";
 
 type ApprovalQueueProps = {
   /** Already scoped server-side to the requests this user may decide (BR-02, TASK-026). */
@@ -29,7 +29,7 @@ type ApprovalQueueProps = {
 function BalanceHint({ r }: { r: TeamRequestView }) {
   if (r.balanceAvailable === null)
     return <span className="text-muted-foreground">Not tracked</span>;
-  const over = r.days > r.balanceAvailable;
+  const over = r.unpaidDays > 0; // TASK-084: part of it is unpaid
   return (
     <span
       className={
@@ -40,7 +40,7 @@ function BalanceHint({ r }: { r: TeamRequestView }) {
     >
       {over ? <TriangleAlert className="size-4" aria-hidden /> : null}
       {formatDays(r.balanceAvailable)} available
-      {over ? <span className="sr-only"> — request exceeds balance</span> : null}
+      {over ? <span> · {formatDays(r.unpaidDays)} unpaid</span> : null}
     </span>
   );
 }
@@ -80,13 +80,7 @@ export function ApprovalQueue({
     if (result.success) {
       setDecided((d) => ({ ...d, [request.id]: decision === "approve" ? "approved" : "rejected" }));
       const title = `${decision === "approve" ? "Approved" : "Rejected"} ${request.employee.name}'s request`;
-      const negative = result.warnings?.find((w) => w.code === "NEGATIVE_BALANCE");
-      if (negative) {
-        // Warn, don't block: the approval went through but left a negative balance.
-        toast.warning(title, { description: negative.message });
-      } else {
-        toast.success(title, { description: `${request.employee.name} has been notified.` });
-      }
+      toast.success(title, { description: `${request.employee.name} has been notified.` });
     }
     return result;
   }
@@ -130,7 +124,7 @@ export function ApprovalQueue({
       cell: (r) => (
         <>
           <p className="font-medium">{formatDateRange(r.startDate, r.endDate)}</p>
-          <p className="text-xs text-muted-foreground">{formatDays(r.days)}</p>
+          <p className="text-xs text-muted-foreground">{daysLabel(r)}</p>
         </>
       ),
     },
@@ -175,7 +169,7 @@ export function ApprovalQueue({
               <LeaveTypeBadge type={r.leaveType} />
             </div>
             <p className="mt-3 text-sm font-medium break-words">
-              {formatDateRange(r.startDate, r.endDate)} · {formatDays(r.days)}
+              {formatDateRange(r.startDate, r.endDate)} · {daysLabel(r)}
             </p>
             <p className="mt-1 text-sm">
               <BalanceHint r={r} />

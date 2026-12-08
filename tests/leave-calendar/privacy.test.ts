@@ -62,8 +62,8 @@ async function plant(b: Backend, month: string) {
   const m = firstMonday(month);
   await makeLeave(b, ana, Vacation, m, addDays(m, 1), { approveBy: ben });
   await makeLeave(b, jordan, Sick, addDays(m, 2), addDays(m, 2));
-  await makeLeave(b, ana, Vacation, addDays(m, 14), addDays(m, 14), { rejectBy: ben }); // decision note
-  await makeLeave(b, sam, Vacation, m, m, { approveBy: maya });
+  await makeLeave(b, ana, Sick, addDays(m, 14), addDays(m, 14), { rejectBy: ben }); // decision note
+  await makeLeave(b, sam, Sick, m, m, { approveBy: maya });
 }
 
 describe("the Postgres store sends only what the calendar needs", () => {

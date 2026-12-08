@@ -178,11 +178,11 @@ test("TASK-083: the audit filters apply as you choose; Clear filters resets them
   // Filters survive a tab change, and the tab survives a refresh.
   await form.getByLabel("Action").selectOption("approved");
   await expect(page).toHaveURL(/action=approved/);
-  await page.getByRole("tab", { name: "Resolution events" }).click();
-  await expect(page).toHaveURL(/tab=resolutions/);
+  await page.getByRole("tab", { name: "Change history" }).click();
+  await expect(page).toHaveURL(/tab=history/);
   await expect(page).toHaveURL(/action=approved/);
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Resolution events" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "Change history" })).toHaveAttribute(
     "aria-selected",
     "true",
   );

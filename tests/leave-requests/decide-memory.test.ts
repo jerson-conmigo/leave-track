@@ -38,7 +38,7 @@ async function run(store: DecideStore) {
   for (const [, session, id, body] of SCRIPT) {
     try {
       const r = await decideLeaveRequest(session, id, body, { store, notifier });
-      outcomes.push({ ok: true, status: r.request.status, warnings: r.warnings });
+      outcomes.push({ ok: true, status: r.request.status });
     } catch (e) {
       outcomes.push({ ok: false, code: (e as { code?: string }).code });
     }
@@ -66,7 +66,7 @@ let db: PGlite | undefined;
 afterAll(async () => db?.close());
 
 describe("memory decide store", () => {
-  it("parity with Postgres: same outcomes, warnings and resulting reads for a scripted sequence", async () => {
+  it("parity with Postgres: same outcomes and resulting reads for a scripted sequence", async () => {
     const t = await createTestDb();
     db = t.db;
     const pgOutcomes = await run(createPostgresDecideStore(t.sql));

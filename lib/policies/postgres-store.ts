@@ -58,22 +58,7 @@ export function createPostgresPolicyStore(sql: SqlClient): PolicyStore {
             input.actorId,
           ],
         );
-        // Decision 4: agreed recovery months (TASK-035) above the new rate — warned, never changed.
-        const above = await tx.query<{ period: string; amount: unknown }>(
-          `select rc.period::text period, rc.amount
-             from balance_recoveries rc
-             join balance_resolutions r on r.id = rc.resolution_id
-            where r.user_id = $1 and r.leave_type_id = $2
-              and r.status in ('accepted', 'finalized') and rc.applied_at is null
-              and rc.period >= $3::date and rc.amount > $4::numeric
-            order by rc.period, rc.resolution_id`,
-          [input.userId, input.leaveTypeId, input.effectiveFrom, input.accrualPerMonth],
-        );
-        return {
-          ok: true,
-          version: toVersion(row!),
-          recoveriesAboveRate: above.map((a) => ({ period: a.period, amount: toNumber(a.amount) })),
-        } as const;
+        return { ok: true, version: toVersion(row!) } as const;
       });
     },
 

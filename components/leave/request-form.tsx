@@ -35,6 +35,7 @@ import type { ActionResult, BalanceSummary, LeaveType } from "@/lib/data/types";
 import { businessDays } from "@/lib/calendar/business-days";
 import { leaveTypeLabel } from "@/lib/leave-types/labels";
 import type { CalendarHoliday } from "@/lib/calendar/day-kind";
+import { addDays } from "@/lib/data/decimal";
 import { formatDayNumber, formatDays } from "@/lib/format";
 import { phtToday } from "@/lib/time";
 import {
@@ -135,9 +136,12 @@ export function RequestForm({
   // Capped at the last date the page accepts (TASK-077).
   const latestEnd = startDate ? latestEndFor(startDate, maxRequestDays) || undefined : undefined;
   // Untracked types (Unpaid) are never balance-checked (US-08 AC2).
-  const afterRequest = balance?.available != null && days > 0 ? balance.available - days : null;
-  const overBy =
-    balance?.available != null && days > balance.available ? days - balance.available : 0;
+  // TASK-084: an accruing balance never goes below zero — days beyond it are recorded as unpaid.
+  const available = balance?.available ?? null;
+  const overBy = available !== null && days > available ? addDays(days, -available) : 0;
+  const afterRequest =
+    available !== null && days > 0 ? Math.max(addDays(available, -days), 0) : null;
+  const paidDays = addDays(days, -overBy);
 
   async function handleSubmit(values: LeaveRequestInput) {
     const result = await onSubmit(values);
@@ -145,11 +149,12 @@ export function RequestForm({
       form.setError("root", { message: result.error.message });
       return;
     }
-    const overBalance = result.warnings?.some((w) => w.code === "EXCEEDS_BALANCE");
+    const unpaid = result.unpaidDays ?? 0;
     toast.success("Request sent for approval", {
-      description: overBalance
-        ? "It's more than your available balance, so HR will review it for an override."
-        : "You'll see the decision under My requests.",
+      description:
+        unpaid > 0
+          ? `${formatDays(unpaid)} of it ${unpaid === 1 ? "is" : "are"} unpaid, because it's beyond your balance.`
+          : "You'll see the decision under My requests.",
     });
     form.reset(EMPTY);
   }
@@ -190,12 +195,19 @@ export function RequestForm({
                       const meta = leaveTypeMeta(t.name); // B25: neutral for unknown types
                       const Icon = meta.icon;
                       const avail = balances.find((b) => b.leaveType.id === t.id)?.available;
+                      // TASK-084: a tracked type with nothing available can't be requested — use
+                      // Unpaid for those days (the server refuses it as well).
+                      const none = avail != null && avail <= 0;
                       return (
-                        <SelectItem key={t.id} value={t.id}>
+                        <SelectItem key={t.id} value={t.id} disabled={none}>
                           <Icon aria-hidden className={meta.text} />
                           {leaveTypeLabel(t.name, { long: true })}
                           <span className="text-muted-foreground">
-                            {avail == null ? "· not tracked" : `· ${formatDays(avail)} available`}
+                            {avail == null
+                              ? "· not tracked"
+                              : none
+                                ? "· none available"
+                                : `· ${formatDays(avail)} available`}
                           </span>
                         </SelectItem>
                       );
@@ -261,15 +273,21 @@ export function RequestForm({
                     {/* TASK-061 (AC4): a preview of the balance this request would leave — `available`
                 already subtracts pending requests; untracked types (Unpaid) have none. A
                 non-accruing type (CTO) can't go below zero: its alert below says so instead. */}
-                    {afterRequest !== null && (afterRequest >= 0 || balance?.leaveType.accrues) ? (
+                    {afterRequest !== null && overBy === 0 ? (
                       <p>
                         Available after this request:{" "}
                         <span className="font-medium">
-                          {formatDayNumber(afterRequest)}{" "}
-                          {Math.abs(afterRequest) === 1 ? "day" : "days"}
+                          {formatDayNumber(afterRequest)} {afterRequest === 1 ? "day" : "days"}
                         </span>{" "}
                         of {balance!.leaveType.name}
-                        {afterRequest < 0 ? " (below zero — HR will review it)" : ""}
+                      </p>
+                    ) : null}
+                    {overBy > 0 && balance?.leaveType.accrues ? (
+                      <p>
+                        <span className="font-medium">
+                          {formatDays(paidDays)} paid + {formatDays(overBy)} unpaid
+                        </span>{" "}
+                        ({balance.leaveType.name} left after this request: none)
                       </p>
                     ) : null}
                   </div>
@@ -316,10 +334,11 @@ export function RequestForm({
               role="status"
             >
               <TriangleAlert aria-hidden />
-              <AlertTitle>This is more than your {balance.leaveType.name} balance</AlertTitle>
+              <AlertTitle>Part of this request will be unpaid</AlertTitle>
               <AlertDescription className="text-status-pending-foreground">
-                You&apos;re requesting {formatDays(overBy)} more than you have available. You can
-                still submit — HR will review it for an override.
+                You&apos;re requesting {formatDays(overBy)} more than your {balance.leaveType.name}{" "}
+                balance, so those days are recorded as unpaid leave. The rest,{" "}
+                {formatDays(paidDays)}, comes from your {balance.leaveType.name} balance.
               </AlertDescription>
             </Alert>
           ) : null}

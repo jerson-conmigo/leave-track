@@ -4,12 +4,10 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { BalanceCard } from "@/components/leave/balance-card";
 import { RequestList } from "@/components/leave/request-list";
-import { ResolutionBanner } from "@/components/resolutions/resolution-banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
-import { formatTimeLeft } from "@/lib/format";
 import { cancelLeaveRequestAction } from "@/app/(app)/requests/actions";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -46,7 +44,7 @@ function StatCard(props: {
 
 export default async function DashboardPage() {
   const session = await requireSession();
-  const [canRequest, balances, requests, team, stats, resolution, overdrawn] = await Promise.all([
+  const [canRequest, balances, requests, team, stats] = await Promise.all([
     // TASK-045 (AC6): nobody can approve this person → no leave widgets or New request.
     repository.canBeApproved(session.userId),
     repository.getBalances(session.userId),
@@ -55,8 +53,6 @@ export default async function DashboardPage() {
       ? repository.listTeamRequests(session.userId, { status: "pending" })
       : null,
     session.role === "hr_admin" ? repository.getOrgStats() : null,
-    repository.getMyResolution(session.userId), // TASK-036: own rows only
-    repository.listOverdrawnRequestIds(session.userId),
   ]);
   const firstName = session.name.split(" ")[0];
 
@@ -80,14 +76,6 @@ export default async function DashboardPage() {
           ) : undefined
         }
       />
-
-      {canRequest ? (
-        <ResolutionBanner
-          resolution={resolution}
-          balances={balances}
-          timeLeft={resolution ? formatTimeLeft(resolution.respondBy) : null}
-        />
-      ) : null}
 
       {team || stats ? (
         <section
@@ -168,7 +156,6 @@ export default async function DashboardPage() {
               requests={requests.slice(0, 3)}
               label="Recent leave requests"
               onCancel={cancelLeaveRequestAction}
-              overdrawnIds={new Set(overdrawn)}
             />
           </section>
         </>

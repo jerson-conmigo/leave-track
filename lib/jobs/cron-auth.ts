@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { logger } from "@/lib/logger";
 
 /**
- * Bearer auth for the scheduled jobs (TASK-017 accrual, TASK-034 resolution expiry). Vercel Cron
+ * Bearer auth for the scheduled jobs (TASK-017 accrual, TASK-037 notifications). Vercel Cron
  * sends `Authorization: Bearer $CRON_SECRET`. Call this FIRST, before any database access.
  * Fails closed when CRON_SECRET is not configured; compares in constant time.
  */

@@ -44,13 +44,12 @@ describe("timestamp display convention", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the 12 components that show timestamps all use the shared formatDateTime", () => {
+  it("the 11 components that show timestamps all use the shared formatDateTime", () => {
     const users = source
       .filter((f) => f.startsWith("components/") && /\bformatDateTime\b/.test(read(f)))
       .sort();
     expect(users).toEqual([
       "components/audit/audit-table.tsx",
-      "components/audit/resolution-event-table.tsx",
       "components/holidays/holiday-table.tsx",
       "components/payroll/payroll-table.tsx",
       "components/policies/policy-history.tsx",

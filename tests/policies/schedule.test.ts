@@ -25,7 +25,6 @@ import { closeAfterEachTest, createTestDb } from "../db/helpers";
 const { carla, ana, sam, ben } = USER_IDS;
 const { Vacation, Sick, Unpaid } = LEAVE_TYPE_IDS;
 const NEW_HIRE = "00000000-0000-4000-8000-000000000301";
-const RES = "72000000-0000-4000-8000-000000000001";
 const NOV = new Date("2026-11-20T10:00:00Z");
 const DEC = new Date("2026-12-05T10:00:00Z");
 const HR = { userId: carla, role: "hr_admin" as const };
@@ -37,8 +36,6 @@ type Backend = {
   accrual: AccrualStore;
   addNewHire(): Promise<void>;
   /** An accepted resolution for Sam's Vacation with one unapplied recovery month. */
-  seedRecovery(period: string, amount: number): Promise<void>;
-  recoveryAmounts(): Promise<number[]>;
   ledgerDeltas(userId: string, type: string): Promise<[string, number][]>;
 };
 
@@ -58,27 +55,6 @@ async function postgres(): Promise<Backend> {
          values ($1, 'Nia New', 'nia@leavetrack.test', 'employee', $2)`,
         [NEW_HIRE, ben],
       );
-    },
-    async seedRecovery(period, amount) {
-      await db.query(
-        `insert into balance_resolutions
-           (id, user_id, leave_type_id, status, deficit_at_proposal, recovery_days_proposed,
-            recovery_start_period, recovery_months, unpaid_days_applied, recovery_days_applied,
-            respond_by, proposed_by, closed_at)
-         values ($1, $2, $3, 'accepted', $4, $4, $5::date, 1, 0, $4, now(), $6, now())`,
-        [RES, sam, Vacation, amount, period, carla],
-      );
-      await db.query(
-        `insert into balance_recoveries (resolution_id, period, amount) values ($1, $2::date, $3)`,
-        [RES, period, amount],
-      );
-    },
-    async recoveryAmounts() {
-      return (
-        await db.query<{ a: string }>(
-          `select amount::text a from balance_recoveries order by period`,
-        )
-      ).rows.map((r) => Number(r.a));
     },
     async ledgerDeltas(userId, type) {
       return (
@@ -107,43 +83,6 @@ async function memory(): Promise<Backend> {
         managerId: ben,
         isActive: true,
       });
-    },
-    async seedRecovery(period, amount) {
-      const now = new Date().toISOString();
-      mockDb.balanceResolutions.push({
-        id: RES,
-        userId: sam,
-        leaveTypeId: Vacation,
-        status: "accepted",
-        deficitAtProposal: amount,
-        unpaidDaysProposed: 0,
-        recoveryDaysProposed: amount,
-        recoveryStartPeriod: period,
-        recoveryMonths: 1,
-        respondBy: now,
-        proposalNumber: 1,
-        proposedBy: carla,
-        proposedAt: now,
-        closedAt: now,
-        supersedesId: null,
-        unpaidDaysApplied: 0,
-        recoveryDaysApplied: amount,
-        responseReason: null,
-        decidedBy: null,
-        finalReason: null,
-      });
-      mockDb.balanceRecoveries.push({
-        id: crypto.randomUUID(),
-        resolutionId: RES,
-        period,
-        amount,
-        appliedAt: null,
-      });
-    },
-    async recoveryAmounts() {
-      return [...mockDb.balanceRecoveries]
-        .sort((a, b) => a.period.localeCompare(b.period))
-        .map((r) => r.amount);
     },
     async ledgerDeltas(userId, type) {
       return mockDb.balanceLedger
@@ -195,13 +134,12 @@ describe.each<[string, () => Promise<Backend>]>([
 
   describe("AC1 — schedule a change or a first policy", () => {
     it("a change for next month is scheduled; this month keeps its rate", async () => {
-      const { version, warnings } = await schedule({});
+      const { version } = await schedule({});
       expect(version).toMatchObject({
         accrualPerMonth: 2,
         effectiveFrom: "2026-12-01",
         createdBy: carla,
       });
-      expect(warnings).toEqual([]);
       const row = (await b.repo.listPolicies(NOV)).find((p) => p.id === `${ana}:${Vacation}`)!;
       expect(row.accrualPerMonth).toBe(1.25);
       expect(row.scheduled).toMatchObject({ accrualPerMonth: 2, effectiveFrom: "2026-12-01" });
@@ -307,35 +245,6 @@ describe.each<[string, () => Promise<Backend>]>([
     });
   });
 
-  describe("decision 4 — a rate below an agreed recovery deduction warns, never blocks", () => {
-    it("warns for unapplied recovery months from the effective month on; amounts unchanged", async () => {
-      await b.seedRecovery("2027-01-01", 1);
-      const low = await schedule({ userId: sam, accrualPerMonth: 0.5 });
-      expect(low.warnings).toEqual([
-        expect.objectContaining({
-          code: "BELOW_RECOVERY_DEDUCTION",
-          period: "2027-01-01",
-          amount: 1,
-        }),
-      ]);
-      expect(low.warnings[0]!.message).toMatch(/January 2027.*agreed amount still applies/);
-      expect(await b.recoveryAmounts()).toEqual([1]); // TASK-035 amounts never recalculated
-      // A month after the recovery, or a rate at/above it → no warning.
-      const later = await schedule({
-        userId: sam,
-        accrualPerMonth: 0.5,
-        effectiveFrom: "2027-02-01",
-      });
-      expect(later.warnings).toEqual([]);
-      const enough = await schedule({
-        userId: sam,
-        accrualPerMonth: 1,
-        effectiveFrom: "2027-03-01",
-      });
-      expect(enough.warnings).toEqual([]);
-    });
-  });
-
   describe("AC2 — accrual resolves the rate in effect for each month", () => {
     it("catch-up: Dec at the old rate, Jan and Feb at the new; a later version never changes an accrued month", async () => {
       await schedule({ effectiveFrom: "2027-01-01", accrualPerMonth: 2 });
@@ -420,10 +329,9 @@ describe("postgres only — the database enforces it, not just the app", () => {
 });
 
 describe("parity — memory vs Postgres", () => {
-  it("same policies, history and warnings for one script", async () => {
+  it("same policies and history for one script", async () => {
     const script = async (b: Backend) => {
       await b.addNewHire();
-      await b.seedRecovery("2027-01-01", 1);
       const run = (input: Record<string, unknown>) =>
         schedulePolicy(
           HR,
@@ -436,15 +344,12 @@ describe("parity — memory vs Postgres", () => {
           },
           { store: b.store, now: NOV },
         );
-      const w = [
-        (await run({})).warnings,
-        (await run({ userId: sam, accrualPerMonth: 0.25 })).warnings,
-        (await run({ userId: NEW_HIRE, leaveTypeId: Sick, accrualPerMonth: 0.75 })).warnings,
-      ];
+      await run({});
+      await run({ userId: sam, accrualPerMonth: 0.25 });
+      await run({ userId: NEW_HIRE, leaveTypeId: Sick, accrualPerMonth: 0.75 });
       const strip = (h: { id: string; createdAt: string; withdrawnAt: string | null }[]) =>
         h.map(({ id: _i, createdAt: _c, withdrawnAt: _w, ...rest }) => rest);
       return {
-        w,
         policies: (await b.repo.listPolicies(NOV)).map(({ scheduled, ...rest }) => ({
           ...rest,
           scheduled: scheduled && { ...scheduled, versionId: "x" },

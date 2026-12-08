@@ -31,7 +31,7 @@ const rel = (d: string) => path.relative(ROOT, d) || "(app)";
 
 describe("loading layouts", () => {
   it("finds the signed-in pages", () => {
-    expect(pageFolders.length).toBeGreaterThanOrEqual(17);
+    expect(pageFolders.length).toBeGreaterThanOrEqual(16);
   });
 
   it.each(pageFolders.map((d) => [rel(d), d] as const))(

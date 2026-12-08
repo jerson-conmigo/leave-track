@@ -3,7 +3,7 @@ import type { LeavePolicyVersion } from "@/lib/data/types";
 /**
  * TASK-039 — THE rate resolver (mirrors public.policy_rates_at / policy_rate_at, parity-tested).
  * The rate for a month is the latest LIVE version (not withdrawn) whose effective_from is on or
- * before that month. Every reader — accrual, balances, policies, the resolution D4 check, org
+ * before that month. Every reader — accrual, balances, policies, org
  * stats — goes through here (memory) or the SQL functions (Postgres); never read a version row.
  */
 type Version = Pick<

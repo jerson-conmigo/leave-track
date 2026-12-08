@@ -54,7 +54,7 @@ describe("security conventions", () => {
 
   it("every scheduled-job route checks isCronAuthorized FIRST, before anything else runs", () => {
     const jobs = readdirSync(path.join(root, "app/api/jobs"));
-    expect(jobs.sort()).toEqual(["accrual", "notifications", "resolution-expiry"]);
+    expect(jobs.sort()).toEqual(["accrual", "notifications"]);
     for (const job of jobs) {
       const code = readFileSync(path.join(root, "app/api/jobs", job, "route.ts"), "utf8");
       expect(code, job).toMatch(/import \{ isCronAuthorized \} from "@\/lib\/jobs\/cron-auth"/);

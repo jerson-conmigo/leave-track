@@ -57,7 +57,7 @@ async function counts() {
 describe("AC1 — a valid submission creates a pending request and notifies the manager", () => {
   it("creates exactly one pending row owned by the session user", async () => {
     const before = await counts();
-    const { request, warnings } = await submit(ANA, valid());
+    const { request } = await submit(ANA, valid());
 
     const rows = (
       await db.query<{
@@ -80,7 +80,7 @@ describe("AC1 — a valid submission creates a pending request and notifies the 
     ]);
     expect((await counts()).requests).toBe(before.requests + 1);
     expect(request).toMatchObject({ status: "pending", leaveType: "Sick", days: 2 });
-    expect(warnings).toEqual([]);
+    expect(request.unpaidDays).toBe(0);
   });
 
   it("writes a `submitted` audit row by the requester for the new request", async () => {
@@ -142,10 +142,10 @@ describe("AC2 — end date before start date is rejected, no row created", () =>
   });
 });
 
-describe("AC3 — over-balance submission warns but is still created", () => {
-  it("creates the request and returns an EXCEEDS_BALANCE warning with the numbers", async () => {
+describe("TASK-084 — days beyond the balance are recorded as unpaid", () => {
+  it("splits the request: the balance part is paid, the excess unpaid", async () => {
     // Ana: Vacation 11.25 confirmed − 11 already pending = 0.25 available.
-    const { request, warnings } = await submit(
+    const { request } = await submit(
       ANA,
       valid({
         leaveTypeId: Vacation,
@@ -154,21 +154,44 @@ describe("AC3 — over-balance submission warns but is still created", () => {
       }),
     );
     expect(request.status).toBe("pending");
-    expect(warnings).toEqual([
-      expect.objectContaining({ code: "EXCEEDS_BALANCE", requestedDays: 5, availableDays: 0.25 }),
-    ]);
-    expect(
-      (await db.query(`select 1 from leave_requests where id = $1`, [request.id])).rows,
-    ).toHaveLength(1);
+    expect(request.days).toBe(5);
+    expect(request.unpaidDays).toBe(4.75);
+    const stored = await db.query<{ unpaid_days: string }>(
+      `select unpaid_days::text from leave_requests where id = $1`,
+      [request.id],
+    );
+    expect(Number(stored.rows[0]!.unpaid_days)).toBe(4.75);
   });
 
-  it("does not warn when the request fits the available balance", async () => {
+  it("a request that fits has no unpaid days", async () => {
     // Ana: Sick 5 confirmed, nothing pending; 2 days fits.
-    expect((await submit(ANA, valid())).warnings).toEqual([]);
+    expect((await submit(ANA, valid())).request.unpaidDays).toBe(0);
+  });
+
+  it("refuses a tracked type with nothing available, pointing to Unpaid", async () => {
+    await submit(
+      ANA,
+      valid({
+        leaveTypeId: Vacation,
+        startDate: future("2027-04-05"),
+        endDate: future("2027-04-09"),
+      }),
+    );
+    // The first split holds back the last 0.25: nothing is left for a second request.
+    await expect(
+      submit(
+        ANA,
+        valid({
+          leaveTypeId: Vacation,
+          startDate: future("2027-05-03"),
+          endDate: future("2027-05-04"),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringMatching(/Unpaid/) });
   });
 
   it("never balance-checks Unpaid leave (US-08 AC2)", async () => {
-    const { warnings } = await submit(
+    const { request } = await submit(
       ANA,
       valid({
         leaveTypeId: Unpaid,
@@ -176,7 +199,7 @@ describe("AC3 — over-balance submission warns but is still created", () => {
         endDate: future("2027-07-29"),
       }),
     );
-    expect(warnings).toEqual([]);
+    expect(request.unpaidDays).toBe(0);
   });
 });
 

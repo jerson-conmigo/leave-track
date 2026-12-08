@@ -8,8 +8,7 @@ export const AUDIT_DATE_NOTE =
   "Dates match UTC days, while times are shown in PHT (UTC+8): an event between 12:00 AM and 8:00 AM PHT counts as the day before. Action applies to the event log only.";
 
 /**
- * TASK-050 (US-23) — URL-driven filters for the audit report. Employee, leave type and dates apply
- * to both the event log and the resolution events.
+ * TASK-050 (US-23) — URL-driven filters for the audit report (employee, leave type, action, dates).
  */
 export function AuditFilters({
   employees,

@@ -5,7 +5,15 @@ import { phtToday } from "@/lib/time";
 export function toRequestView(
   r: Pick<
     LeaveRequest,
-    "id" | "startDate" | "endDate" | "reason" | "status" | "createdAt" | "decidedAt" | "days"
+    | "id"
+    | "startDate"
+    | "endDate"
+    | "reason"
+    | "status"
+    | "createdAt"
+    | "decidedAt"
+    | "days"
+    | "unpaidDays"
   >,
   leaveType: LeaveTypeName,
   decidedByName: string | null,
@@ -18,6 +26,7 @@ export function toRequestView(
     startDate: r.startDate,
     endDate: r.endDate,
     days: r.days, // TASK-038: the count stored at submission
+    unpaidDays: r.unpaidDays, // TASK-084
     reason: r.reason,
     status: r.status,
     createdAt: r.createdAt,

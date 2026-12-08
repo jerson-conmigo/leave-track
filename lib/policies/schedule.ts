@@ -2,7 +2,6 @@ import { currentPeriod } from "@/lib/accrual/periods";
 import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import type { LeavePolicyVersion } from "@/lib/data/types";
-import { formatDays, formatMonth } from "@/lib/format";
 import { logger } from "@/lib/logger";
 import type { PolicyStore } from "@/lib/policies/store";
 import {
@@ -13,13 +12,6 @@ import {
 } from "@/lib/policies/validation";
 
 export type PolicyDeps = { store: PolicyStore; now?: Date };
-
-export type PolicyWarning = {
-  code: "BELOW_RECOVERY_DEDUCTION";
-  message: string;
-  period: string;
-  amount: number;
-};
 
 function requireHr(session: Pick<Session, "role">) {
   if (session.role !== "hr_admin") {
@@ -32,13 +24,13 @@ function requireHr(session: Pick<Session, "role">) {
  * tracked type: the first policy, or a change from the current (not yet accrued) or a future
  * month. Never their own policy. The database refuses an already-accrued month and a duplicate
  * live month (409 via toAppError). A rate below an agreed upcoming recovery deduction is
- * allowed, with a warning; the agreed amounts are never changed (TASK-035 AC3).
+ *
  */
 export async function schedulePolicy(
   session: Pick<Session, "userId" | "role">,
   rawInput: unknown,
   { store, now = new Date() }: PolicyDeps,
-): Promise<{ version: LeavePolicyVersion; warnings: PolicyWarning[] }> {
+): Promise<{ version: LeavePolicyVersion }> {
   requireHr(session);
   const parsed = SchedulePolicySchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -75,23 +67,16 @@ export async function schedulePolicy(
       "This leave type doesn't track a balance, so it has no policy.",
     );
   }
-  const warnings = outcome.recoveriesAboveRate.map((r) => ({
-    code: "BELOW_RECOVERY_DEDUCTION" as const,
-    period: r.period,
-    amount: r.amount,
-    message: `An agreed recovery of ${formatDays(r.amount)} is deducted in ${formatMonth(r.period)}, more than the new ${formatDays(input.accrualPerMonth)} a month. The agreed amount still applies, so the balance will go down that month.`,
-  }));
   logger.info(
     {
       event: "policy.scheduled",
       versionId: outcome.version.id,
       userId: input.userId,
       by: session.userId,
-      warnings: warnings.length,
     },
     "leave policy scheduled",
   );
-  return { version: outcome.version, warnings };
+  return { version: outcome.version };
 }
 
 /**

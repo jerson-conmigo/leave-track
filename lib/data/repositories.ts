@@ -1,11 +1,4 @@
 import "server-only";
-import type {
-  RecoveryScheduleRow,
-  ResolutionEventView,
-  ResolutionGroup,
-  ResolutionQueueRow,
-  ResolutionView,
-} from "@/lib/resolutions/types";
 import type { Notification } from "@/lib/notifications/types";
 import type {
   PayrollRecordView,
@@ -23,7 +16,6 @@ import type {
   AuditEventFilter,
   MyRequestFilter,
   QueueFilter,
-  ResolutionEventFilter,
   AuditFilter,
   AuditHistoryFilter,
   BalanceSummary,
@@ -92,11 +84,6 @@ export interface LeaveRepository {
   listDecidablePeople(approverId: string): Promise<{ id: string; name: string }[]>;
   /** HR audit event log, paged. Date filters use the UTC date of the event, as `listAudit`. */
   listAuditPage(filter: AuditEventFilter, page: PageRequest): Promise<Page<AuditEntryView>>;
-  /** HR resolution events, paged (same employee / date rules as `listResolutionEvents`). */
-  listResolutionEventsPage(
-    filter: ResolutionEventFilter,
-    page: PageRequest,
-  ): Promise<Page<ResolutionEventView>>;
   /** One employee's non-deleted requests with decisions and events; null if no such user. */
   getEmployeeAuditHistory(
     userId: string,
@@ -141,22 +128,6 @@ export interface LeaveRepository {
    * `public.can_decide(:approverId, <requester>)`, like `listTeamRequests`.
    */
   countPendingApprovals(approverId: string): Promise<{ leave: number; work: number }>;
-  /** TASK-032 (HR only): tracked balances below 0 with no open resolution — "Needs proposal". */
-  listResolutionQueue(): Promise<ResolutionQueueRow[]>;
-  /** TASK-032 (HR only): resolutions by tab — awaiting (proposed), declined, history (closed). */
-  listResolutions(group: ResolutionGroup): Promise<ResolutionView[]>;
-  /** TASK-033: the employee's OWN latest resolution (open, or closed in the last 30 days). */
-  getMyResolution(userId: string): Promise<ResolutionView | null>;
-  /**
-   * TASK-036 (US-12 AC3): the user's OWN recovery schedule rows (accepted/finalized
-   * resolutions), by period. MUST filter `WHERE r.user_id = :userId` in SQL.
-   */
-  getMyRecoverySchedule(userId: string): Promise<RecoveryScheduleRow[]>;
-  /**
-   * TASK-036: ids of the user's OWN approved requests whose approval took that balance below
-   * zero (the approval ledger row's balance_after < 0) — the request-list annotation.
-   */
-  listOverdrawnRequestIds(userId: string): Promise<string[]>;
   /**
    * TASK-072 (ADR-LeaveTrack-E018) — numbered pages with server-side sorting for the screens.
    * Rows, total and newer-records count share one scope and filter condition in SQL.
@@ -176,24 +147,12 @@ export interface LeaveRepository {
     filter: AuditEventFilter,
     request: TableRequest<SortOf<"audit">>,
   ): Promise<TablePage<AuditEntryView>>;
-  listResolutionEventsTable(
-    filter: ResolutionEventFilter,
-    request: TableRequest<SortOf<"res">>,
-  ): Promise<TablePage<ResolutionEventView>>;
   /** TASK-073 (HR only, like listHolidays' and listPolicies' screens). */
   listHolidaysTable(request: TableRequest<SortOf<"holidays">>): Promise<TablePage<HolidayView>>;
   listPoliciesTable(
     request: TableRequest<SortOf<"policies">>,
     now?: Date,
   ): Promise<TablePage<PolicyView>>;
-  /** TASK-073 (HR only). The queue is the current state: it has no "newer records". */
-  listResolutionQueueTable(
-    request: TableRequest<SortOf<"resolutionQueue">>,
-  ): Promise<TablePage<ResolutionQueueRow>>;
-  listResolutionsTable(
-    group: ResolutionGroup,
-    request: TableRequest<SortOf<"resolutions">>,
-  ): Promise<TablePage<ResolutionView>>;
   /** TASK-073: own rows only. */
   listMyWorkRequestsTable(
     userId: string,
@@ -216,8 +175,6 @@ export interface LeaveRepository {
     recipientId: string,
     request: TableRequest<SortOf<"notifications">>,
   ): Promise<TablePage<Notification>>;
-  /** TASK-036 (HR only, AC2): resolution events for /audit, newest first, capped. */
-  listResolutionEvents(filter: AuditFilter): Promise<ResolutionEventView[]>;
 }
 
 function selectRepository(): LeaveRepository {

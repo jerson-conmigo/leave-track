@@ -5,7 +5,6 @@ import {
   formatDayNumber,
   formatDays,
   formatMonth,
-  formatTimestampDate,
 } from "@/lib/format";
 import type { Notification } from "@/lib/notifications/types";
 
@@ -14,44 +13,7 @@ import type { Notification } from "@/lib/notifications/types";
  * escaped React text (payloads hold names and dates only).
  */
 export function notificationText(n: Notification): string {
-  if (n.type === "resolution.proposed") {
-    const r = n.payload;
-    const parts = [
-      r.unpaidDays > 0 ? `${formatDays(r.unpaidDays)} counted as unpaid leave` : null,
-      r.recoveryDays > 0 && r.monthlyDeduction !== null
-        ? `${formatDays(r.recoveryDays)} recovered at ${formatDays(r.monthlyDeduction)} a month`
-        : null,
-    ].filter(Boolean);
-    return `HR proposed how to resolve your ${r.leaveType} deficit of ${formatDays(r.deficit)}: ${parts.join(" and ")}. Please respond by ${formatTimestampDate(r.respondBy)}.`;
-  }
-  if (n.type === "resolution.accepted") {
-    const r = n.payload;
-    return `${r.employeeName} accepted the ${r.leaveType} resolution: ${appliedText(r.unpaidApplied, r.recoveryApplied)}.`;
-  }
-  if (n.type === "resolution.declined") {
-    const r = n.payload;
-    const next = r.proposalNumber >= 2 ? "A final decision is needed." : "You can re-propose once.";
-    return `${r.employeeName} declined the ${r.leaveType} resolution. Reason: ${r.reason} ${next}`;
-  }
-  if (n.type === "resolution.expired") {
-    const r = n.payload;
-    const what =
-      r.unpaidApplied > 0
-        ? `${formatDays(r.unpaidApplied)} counted as unpaid leave`
-        : "nothing was left to convert";
-    return n.recipientId === r.employeeId
-      ? `Your ${r.leaveType} resolution wasn't answered by the deadline: ${what}.`
-      : `${r.employeeName}'s ${r.leaveType} resolution wasn't answered by the deadline: ${what}.`;
-  }
-  if (n.type === "resolution.finalized") {
-    const r = n.payload;
-    return `HR made a final decision on your ${r.leaveType} deficit: ${appliedText(r.unpaidApplied, r.recoveryApplied)}. Reason: ${r.reason}`;
-  }
   // TASK-037 — nudges and alerts.
-  if (n.type === "resolution.reminder") {
-    const r = n.payload;
-    return `Reminder: please respond to HR's proposal for your ${r.leaveType} deficit of ${formatDays(r.deficit)} by ${formatTimestampDate(r.respondBy)}. Less than 24 hours left.`;
-  }
   if (n.type === "accrual.missed") {
     const a = n.payload;
     const last = a.lastPeriod ? ` The last month accrued is ${formatMonth(a.lastPeriod)}.` : "";
@@ -127,7 +89,8 @@ export function notificationText(n: Notification): string {
   }
   if (n.type === "request.submitted") {
     const s = n.payload;
-    return `${s.requesterName} requested ${formatDays(s.days)} of ${s.leaveType} (${when}).`;
+    const unpaid = s.unpaidDays ? ` ${formatDays(s.unpaidDays)} of it is unpaid.` : "";
+    return `${s.requesterName} requested ${formatDays(s.days)} of ${s.leaveType} (${when}).${unpaid}`;
   }
   if (n.type === "request.cancelled") {
     const c = n.payload;
@@ -147,23 +110,8 @@ function unreachable(n: never): never {
   throw new Error(`Unhandled notification type: ${(n as Notification).type}`);
 }
 
-function appliedText(unpaid: number, recovery: number): string {
-  const parts = [
-    unpaid > 0 ? `${formatDays(unpaid)} counted as unpaid leave` : null,
-    recovery > 0 ? `${formatDays(recovery)} to be taken from future monthly leave` : null,
-  ].filter(Boolean);
-  return parts.length ? parts.join(" and ") : "nothing left to resolve";
-}
-
 /** Where acting on it happens: approvers go to Approvals, requesters to My requests. */
 export function notificationHref(n: Notification): string {
-  if (
-    n.type === "resolution.proposed" ||
-    n.type === "resolution.finalized" ||
-    n.type === "resolution.reminder"
-  ) {
-    return "/balance";
-  }
   if (n.type === "accrual.missed") return "/dashboard";
   if (n.type === "work_request.submitted") return "/approvals";
   if (n.type === "work_request.decided") return "/work-requests";
@@ -178,11 +126,6 @@ export function notificationHref(n: Notification): string {
   ) {
     return "/profile";
   }
-  if (n.type === "resolution.expired") {
-    return n.recipientId === n.payload.employeeId ? "/balance" : "/resolutions?tab=history";
-  }
-  if (n.type === "resolution.accepted") return "/resolutions?tab=history";
-  if (n.type === "resolution.declined") return "/resolutions?tab=declined";
   return n.type === "request.decided" ? "/requests" : "/approvals";
 }
 

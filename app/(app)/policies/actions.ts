@@ -8,7 +8,6 @@ import type { PolicyVersionView } from "@/lib/data/types";
 import { toAppError } from "@/lib/db/errors";
 import { logger } from "@/lib/logger";
 import { getPolicyDeps, schedulePolicy, withdrawPolicy } from "@/lib/policies";
-import type { PolicyWarning } from "@/lib/policies/schedule";
 
 type Failure = { success: false; error: { code: string; message: string } };
 const expired: Failure = {
@@ -32,15 +31,13 @@ function fail(error: unknown, what: string, userId: string): Failure {
  * TASK-039 — form transport for the services behind POST /api/policies and
  * POST /api/policies/versions/:id/withdraw. The HR actor comes from the session only.
  */
-export async function schedulePolicyAction(
-  input: unknown,
-): Promise<{ success: true; warnings: PolicyWarning[] } | Failure> {
+export async function schedulePolicyAction(input: unknown): Promise<{ success: true } | Failure> {
   const session = await getSession();
   if (!session) return expired;
   try {
-    const { warnings } = await schedulePolicy(session, input, getPolicyDeps());
+    await schedulePolicy(session, input, getPolicyDeps());
     revalidatePath("/policies");
-    return { success: true, warnings };
+    return { success: true };
   } catch (error) {
     return fail(error, "schedule policy", session.userId);
   }

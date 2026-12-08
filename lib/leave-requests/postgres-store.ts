@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/data/decimal";
 import type { DayCountRule, LeaveRequest, LeaveTypeName, RequestStatus } from "@/lib/data/types";
 import { type SqlClient, toIso, toNumber } from "@/lib/db/sql";
 import {
@@ -27,12 +28,13 @@ type RequestRow = {
   is_deleted: boolean;
   created_at: unknown;
   days: number;
+  unpaid_days: number; // TASK-084
   day_count_rule: DayCountRule;
 };
 
 const REQUEST_COLUMNS = `id, user_id, leave_type_id, start_date::text, end_date::text, reason,
   status::text, decided_by, decided_at, decision_reason, is_deleted, created_at, days,
-  day_count_rule`;
+  unpaid_days, day_count_rule`;
 
 function toLeaveRequest(r: RequestRow): LeaveRequest {
   return {
@@ -49,6 +51,7 @@ function toLeaveRequest(r: RequestRow): LeaveRequest {
     isDeleted: r.is_deleted,
     createdAt: toIso(r.created_at),
     days: r.days,
+    unpaidDays: toNumber(r.unpaid_days),
     dayCountRule: r.day_count_rule,
   };
 }
@@ -121,14 +124,15 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
         `select balance from leave_balances where user_id = $1 and leave_type_id = $2`,
         [userId, leaveTypeId],
       );
-      const pending = await sql.query<{ days: number }>(
-        `select days from leave_requests
+      // TASK-084: only the PAID part of a pending request holds back the balance.
+      const pending = await sql.query<{ days: unknown }>(
+        `select days - unpaid_days days from leave_requests
          where user_id = $1 and leave_type_id = $2 and status = 'pending' and not is_deleted`,
         [userId, leaveTypeId],
       );
       return {
         confirmed: balance ? toNumber(balance.balance) : 0,
-        pending: pending.map((p) => ({ days: p.days })),
+        pending: pending.map((p) => ({ days: toNumber(p.days) })),
       };
     },
 
@@ -199,24 +203,39 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
           ],
         );
         if (!row) return null; // no approver: nothing written
-        if (input.enforceFloor) {
-          // TASK-059 (M1): INSERT FIRST, then lock the balance row (lock order: request-level
-          // before balance — see 20261217000000_cto_integrity.sql). A concurrent submission
-          // waits here; once it commits, the next statement's snapshot sees its pending request.
+        let created = row;
+        if (input.balanceRule) {
+          // TASK-059 (M1) / TASK-084: INSERT FIRST, then lock the balance row (lock order:
+          // request-level before balance — see 20261217000000_cto_integrity.sql). A concurrent
+          // submission waits here; once it commits, the next statement's snapshot sees its pending
+          // request (and the unpaid part it stored).
           const [bal] = await tx.query<{ balance: unknown }>(
             `select balance from leave_balances
               where user_id = $1 and leave_type_id = $2 for update`,
             [input.userId, input.leaveTypeId],
           );
-          const [pending] = await tx.query<{ total: unknown }>(
-            `select coalesce(sum(days), 0) total from leave_requests
-              where user_id = $1 and leave_type_id = $2 and status = 'pending' and not is_deleted`,
-            [input.userId, input.leaveTypeId],
+          // What the user's OTHER pending requests of this type hold back: their paid days only.
+          const [others] = await tx.query<{ held: unknown }>(
+            `select coalesce(sum(days - unpaid_days), 0) held from leave_requests
+              where user_id = $1 and leave_type_id = $2 and status = 'pending'
+                and not is_deleted and id <> $3`,
+            [input.userId, input.leaveTypeId, row.id],
           );
           const confirmed = bal ? toNumber(bal.balance) : 0;
-          const committed = toNumber(pending!.total); // includes this request
-          if (confirmed - committed < 0) {
-            throw new InsufficientBalanceError(confirmed - (committed - input.days)); // rolls back
+          const available = addDays(confirmed, -toNumber(others!.held));
+          if (input.balanceRule === "floor" ? input.days > available : available <= 0) {
+            throw new InsufficientBalanceError(available); // rolls back
+          }
+          if (input.balanceRule === "split" && input.days > available) {
+            // The excess is unpaid: the request holds back only what the balance covers.
+            // The one write the unpaid-days trigger allows: this transaction names the request.
+            await tx.query(`select set_config('leavetrack.unpaid_init', $1, true)`, [row.id]);
+            const [split] = await tx.query<RequestRow>(
+              `update leave_requests set unpaid_days = $2::numeric where id = $1
+               returning ${REQUEST_COLUMNS}`,
+              [row.id, addDays(input.days, -available)],
+            );
+            created = split!;
           }
         }
         await tx.query(
@@ -228,13 +247,15 @@ export function createPostgresSubmitStore(sql: SqlClient): SubmitStore {
         );
         // TASK-030: the approvers' notifications + outbox rows, in this same transaction.
         await writeRequestSubmitted(tx, row.id);
-        return toLeaveRequest(row);
+        return toLeaveRequest(created);
       });
     },
   };
 }
 
 type DecidedRow = RequestRow & {
+  /** TASK-084: days − unpaid_days — what an approval deducts. */
+  paid_days: unknown;
   type_name: LeaveTypeName;
   tracks_balance: boolean;
   max_backdate_days: number;
@@ -298,7 +319,8 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
               and r.status = 'pending' and not r.is_deleted
            returning r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text,
                      r.reason, r.status::text, r.decided_by, r.decided_at, r.decision_reason,
-                     r.is_deleted, r.created_at, r.days, r.day_count_rule,
+                     r.is_deleted, r.created_at, r.days, r.unpaid_days, r.day_count_rule,
+                     (r.days - r.unpaid_days) paid_days,
                      t.name type_name, t.tracks_balance, t.max_backdate_days, t.accrues,
                      u.name employee_name, u.email employee_email, m.name manager_name`,
             [requestId, actorId, status, reason ?? null],
@@ -326,12 +348,16 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
           // TASK-038: the count stored at submission — never recounted at decision time.
           const days = row.days;
           let balanceAfter: number | null = null;
-          if (decision === "approve" && row.tracks_balance && !row.accrues) {
-            // TASK-059 (M1): a non-accruing balance (CTO) has a FLOOR — decrement only if it covers
-            // the days, in the same statement (the UPDATE row-locks the balance: no check-then-write
-            // race), with its ledger row (TASK-029). A plain UPDATE, not an upsert: an upsert's
-            // proposed insert row (0 − days) would trip the floor trigger before the conflict is
-            // seen, and no balance row means 0 available anyway.
+          const paidDays = toNumber(row.paid_days);
+          if (decision === "approve" && row.tracks_balance && paidDays > 0) {
+            // TASK-084: only the PAID days leave the balance — the unpaid part, fixed at
+            // submission, never does, so an accruing balance stays at 0 or above too. The decrement
+            // and its ledger row are ONE statement (TASK-029): the UPDATE row-locks the balance (no
+            // check-then-write race) and is guarded by `balance >= paid`. A plain UPDATE, not an
+            // upsert: an upsert's proposed insert row (0 − paid) would trip the floor before the
+            // conflict is seen, and no balance row means 0 available anyway. A request that
+            // submission reserved always finds its days; if something else spent them (a direct
+            // SQL write), the whole approval rolls back and the request stays pending (TASK-059).
             const [bal] = await tx.query<{ balance: unknown }>(
               `with updated as (
                update leave_balances set balance = balance - $3::numeric, updated_at = now()
@@ -344,31 +370,11 @@ export function createPostgresDecideStore(sql: SqlClient): DecideStore {
                     'approval:' || $4::text, $4::uuid, $5::uuid
                from updated
              returning balance_after balance`,
-              [row.user_id, row.leave_type_id, days, row.id, actorId],
+              [row.user_id, row.leave_type_id, row.paid_days, row.id, actorId],
             );
             // Not covered: undo the status update (the whole transaction) and report.
             if (!bal) throw new InsufficientBalance(row);
             balanceAfter = toNumber(bal.balance);
-          } else if (decision === "approve" && row.tracks_balance) {
-            // TASK-029: the decrement and its ledger row in ONE statement — the ledger's
-            // balance_after is exactly the balance this upsert produced.
-            const [bal] = await tx.query<{ balance: unknown }>(
-              `with upserted as (
-               insert into leave_balances (user_id, leave_type_id, balance, updated_at)
-               values ($1, $2, 0 - $3::numeric, now())
-               on conflict (user_id, leave_type_id)
-               do update set balance = leave_balances.balance - $3::numeric, updated_at = now()
-               returning user_id, leave_type_id, balance
-             )
-             insert into balance_ledger
-               (user_id, leave_type_id, delta, balance_after, source, source_key, leave_request_id, actor_id)
-             select user_id, leave_type_id, 0 - $3::numeric, balance, 'approval',
-                    'approval:' || $4::text, $4::uuid, $5::uuid
-               from upserted
-             returning balance_after balance`,
-              [row.user_id, row.leave_type_id, days, row.id, actorId],
-            );
-            balanceAfter = bal ? toNumber(bal.balance) : null;
           }
 
           await tx.query(
@@ -422,7 +428,7 @@ export function createPostgresCancelStore(sql: SqlClient): CancelStore {
               and (r.status = 'pending' or (r.status = 'approved' and r.start_date > $3::date))
            returning r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text,
                      r.reason, r.status::text, r.decided_by, r.decided_at, r.decision_reason,
-                     r.is_deleted, r.created_at, r.days, r.day_count_rule,
+                     r.is_deleted, r.created_at, r.days, r.unpaid_days, r.day_count_rule,
                      (r.decided_by is not null) was_approved`,
           [requestId, actorId, today],
         );
@@ -460,10 +466,14 @@ export function createPostgresCancelStore(sql: SqlClient): CancelStore {
         let restoredDays: number | null = null;
         if (row.was_approved && type?.tracks_balance) {
           const [credit] = await tx.query<{ delta: unknown }>(
+            // TASK-084: a request that was entirely unpaid deducted nothing, so there is nothing to
+            // credit back (no ledger row, no zero-delta row): `where credit > 0` yields no rows.
             `with approval as (
-               select coalesce(
-                 (select 0 - delta from balance_ledger where source_key = 'approval:' || $1::text),
-                 $4::numeric) credit
+               select credit from (
+                 select coalesce(
+                   (select 0 - delta from balance_ledger where source_key = 'approval:' || $1::text),
+                   $4::numeric) credit
+               ) c where credit > 0
              ), upserted as (
                insert into leave_balances (user_id, leave_type_id, balance, updated_at)
                select $2::uuid, $3::uuid, a.credit, now() from approval a
@@ -477,8 +487,8 @@ export function createPostgresCancelStore(sql: SqlClient): CancelStore {
                     'cancellation:' || $1::text, $1::uuid, $2::uuid
                from upserted u cross join approval a
              returning delta`,
-            // Fallback credit (approvals before the ledger): the STORED day count (TASK-038).
-            [row.id, row.user_id, row.leave_type_id, row.days],
+            // Fallback credit (approvals before the ledger): the stored PAID days (TASK-038 / 084).
+            [row.id, row.user_id, row.leave_type_id, addDays(row.days, -toNumber(row.unpaid_days))],
           );
           restoredDays = credit ? toNumber(credit.delta) : null;
         }

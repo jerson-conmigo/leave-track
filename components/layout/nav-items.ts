@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   ListChecks,
   type LucideIcon,
-  Scale,
   Settings,
   ScrollText,
   SlidersHorizontal,
@@ -34,7 +33,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/policies", label: "Leave policies", icon: SlidersHorizontal, group: "manage" },
   { href: "/holidays", label: "Holidays", icon: CalendarDays, group: "manage" }, // TASK-038
   { href: "/payroll", label: "Payroll", icon: Banknote, group: "manage" }, // TASK-038 Phase B
-  { href: "/resolutions", label: "Resolutions", icon: Scale, group: "manage" },
   { href: "/users", label: "Users", icon: UsersRound, group: "manage" }, // TASK-043
   { href: "/settings", label: "Settings", icon: Settings, group: "manage" }, // TASK-040
 ];

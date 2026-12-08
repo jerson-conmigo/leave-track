@@ -12,18 +12,22 @@ export type NewLeaveRequest = {
   days: number;
   dayCountRule: DayCountRule;
   /**
-   * TASK-059 (M1): the leave type is NON-ACCRUING (CTO) — the store re-checks, inside the insert
-   * transaction and under the balance row lock, that confirmed − pending (this request included)
-   * stays ≥ 0, and throws InsufficientBalanceError (nothing written) when it doesn't.
+   * How a TRACKED leave type treats a request beyond the balance. Inside the insert transaction,
+   * under the balance row lock, the store works out `available` = confirmed − the PAID days of the
+   * user's other pending requests, then:
+   *  - "floor" (TASK-059, a non-accruing type such as CTO): refuses when `days` exceeds it;
+   *  - "split" (TASK-084, an accruing type): stores the excess as `unpaidDays` on the request and
+   *    refuses only when nothing is available at all.
+   * A refusal is an InsufficientBalanceError and nothing is written. Undefined = untracked type.
    */
-  enforceFloor?: boolean;
+  balanceRule?: "floor" | "split";
 };
 
-/** TASK-059: the in-transaction floor refused a non-accruing request (nothing was written). */
+/** The in-transaction balance check refused a request (nothing was written). */
 export class InsufficientBalanceError extends Error {
-  /** Available before this request: confirmed − the OTHER pending requests. */
+  /** Available before this request: confirmed − the paid days of the OTHER pending requests. */
   constructor(readonly available: number) {
-    super("insufficient non-accruing balance");
+    super("insufficient balance");
   }
 }
 
@@ -41,7 +45,10 @@ export type Requester = {
 export type BalanceContext = {
   /** Confirmed balance (0 when no balance row exists). */
   confirmed: number;
-  /** The user's other pending, non-deleted requests of this leave type. */
+  /**
+   * The user's other pending, non-deleted requests of this leave type. TASK-084: `days` is the
+   * PAID part (days − unpaid_days) — the days the request holds back from the balance.
+   */
   pending: { days: number }[];
 };
 

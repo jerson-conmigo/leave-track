@@ -46,18 +46,6 @@ export async function runMonthlyAccrual(
     }
     for (const a of accrued) {
       logger.info({ event: "accrual.accrued", trigger, ...a }, "accrued month");
-      if (a.recoveriesApplied > 0) {
-        logger.info(
-          {
-            event: "accrual.recovery_applied",
-            trigger,
-            period: a.period,
-            recoveriesApplied: a.recoveriesApplied,
-            daysRecovered: a.daysRecovered,
-          },
-          "applied scheduled recovery deductions",
-        );
-      }
     }
   }
   return { accrued, upToDate: accrued.length === 0, catchUp: accrued.length > 1 };

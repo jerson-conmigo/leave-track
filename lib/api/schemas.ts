@@ -59,6 +59,9 @@ export const LeaveRequestViewSchema = z.object({
   startDate: isoDate,
   endDate: isoDate,
   days: z.number(),
+  unpaidDays: z
+    .number()
+    .describe("Days beyond the balance at submission, recorded as unpaid leave"),
   reason: z.string(),
   status: z.enum(REQUEST_STATUSES),
   createdAt: isoTimestamp,
@@ -96,28 +99,12 @@ export const TeamQueueSchema = z.object({
   nextCursor,
 });
 
-export const SubmitWarningSchema = z.object({
-  code: z.literal("EXCEEDS_BALANCE"),
-  message: z.string(),
-  requestedDays: z.number(),
-  availableDays: z.number(),
-});
-
 export const SubmitLeaveRequestResultSchema = z.object({
   request: LeaveRequestViewSchema,
-  warnings: z.array(SubmitWarningSchema),
-});
-
-export const DecideWarningSchema = z.object({
-  code: z.literal("NEGATIVE_BALANCE"),
-  message: z.string(),
-  leaveType: z.enum(LEAVE_TYPE_NAMES),
-  balanceAfter: z.number(),
 });
 
 export const DecideLeaveRequestResultSchema = z.object({
   request: LeaveRequestViewSchema,
-  warnings: z.array(DecideWarningSchema),
 });
 
 export const AuditEventSchema = z.object({
@@ -150,11 +137,6 @@ export const AccrualResultSchema = z.object({
       period: isoDate.describe("Month accrued, YYYY-MM-01 (UTC)"),
       usersAccrued: z.number(),
       daysAccrued: z.number(),
-      recoveriesApplied: z
-        .number()
-        .int()
-        .describe("Scheduled recovery deductions applied this month (TASK-035)"),
-      daysRecovered: z.number().describe("Total days deducted by those recoveries"),
     }),
   ),
   upToDate: z.boolean(),
@@ -185,41 +167,6 @@ export const CancelLeaveRequestResultSchema = z.object({
   restoredDays: z.number().nullable(),
 });
 
-/** POST /api/resolutions (TASK-032). Mirrors ResolutionView. */
-export const ResolutionViewSchema = z.object({
-  id: z.uuid(),
-  userId: z.uuid(),
-  userName: z.string(),
-  leaveType: z.enum(LEAVE_TYPE_NAMES),
-  status: z.enum([
-    "proposed",
-    "accepted",
-    "declined",
-    "expired",
-    "withdrawn",
-    "superseded",
-    "finalized",
-  ]),
-  deficit: z.number().describe("Days below zero when proposed"),
-  unpaidDays: z.number(),
-  recoveryDays: z.number(),
-  monthlyDeduction: z.number().nullable().describe("recoveryDays ÷ recoveryMonths, 2 decimals"),
-  recoveryStartPeriod: z.string().nullable().describe("First month of recovery (YYYY-MM-01)"),
-  recoveryMonths: z.number().int().nullable(),
-  respondBy: z.string().describe("The employee's deadline (ISO 8601), fixed at proposal"),
-  proposedByName: z.string(),
-  proposedAt: z.string(),
-  proposalNumber: z.number().int().describe("1, or 2 for HR's one re-proposal"),
-  unpaidApplied: z.number().nullable().describe("Days converted when applied (clamped)"),
-  recoveryApplied: z.number().nullable().describe("Days recovered when applied (clamped)"),
-  responseReason: z.string().nullable().describe("The employee's reason for declining"),
-  finalReason: z.string().nullable().describe("HR's reason for a final decision"),
-  expired: z.boolean().describe("The deadline has passed while still proposed"),
-});
-/** POST /api/resolutions and the TASK-033 transitions. */
-export const ProposeResolutionResultSchema = z.object({ resolution: ResolutionViewSchema });
-
-/** GET/POST /api/jobs/resolution-expiry (TASK-034). Mirrors ResolutionExpiryResult. */
 /** TASK-038 Phase B — holiday / rest day work requests and payroll records. */
 const workClassification = z.enum([
   "rest_day",
@@ -347,17 +294,7 @@ export const PolicyVersionSchema = z.object({
   withdrawnAt: z.string().nullable(),
   withdrawnBy: z.uuid().nullable(),
 });
-export const SchedulePolicyResultSchema = z.object({
-  version: PolicyVersionSchema,
-  warnings: z.array(
-    z.object({
-      code: z.literal("BELOW_RECOVERY_DEDUCTION"),
-      message: z.string(),
-      period: isoDate,
-      amount: z.number(),
-    }),
-  ),
-});
+export const SchedulePolicyResultSchema = z.object({ version: PolicyVersionSchema });
 export const WithdrawPolicyResultSchema = z.object({ version: PolicyVersionSchema });
 
 /** GET/POST /api/jobs/notifications (TASK-037). Mirrors NudgeResult. */
@@ -366,22 +303,11 @@ export const NudgeResultSchema = z.object({
     .number()
     .int()
     .describe("Reminders to current approvers of requests pending over 3 days"),
-  resolutionReminders: z
-    .number()
-    .int()
-    .describe("Reminders to employees with less than 24 hours to respond"),
   accrualAlerts: z.number().int().describe("Missed-accrual alerts to HR Admins"),
-});
-
-export const ResolutionExpiryResultSchema = z.object({
-  expired: z.number().int().describe("Proposals converted and closed in this run"),
-  convertedDays: z.number().describe("Total days converted to Unpaid in this run"),
-  skipped: z.number().int().describe("Proposals left for the next run"),
 });
 
 /** TASK-040 — HR settings. */
 const settingValues = z.object({
-  resolution_response_days: z.number().nullable(),
   session_idle_timeout_minutes: z.number().nullable(),
   max_request_days: z.number().nullable(),
   cto_hours_per_day: z

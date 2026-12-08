@@ -170,6 +170,7 @@ function expected(leaves: Leave[], people: readonly string[]) {
     const key = `${l.type}|${l.month}`;
     sums.set(key, (sums.get(key) ?? 0) + cents(l.days));
   }
+  for (const [key, v] of sums) if (v === 0) sums.delete(key); // a cancelled request nets to nothing
   return sums;
 }
 /** Days per type|month, everyone covered added together. */
@@ -220,10 +221,10 @@ describe.each<[string, () => Promise<Backend>]>([
       await Promise.all(SCOPES.map(async ([n, id, s]) => [`${n}:${s}`, await get(id, s)] as const)),
     );
     leaves = [
-      await leave(b, ana, ben, Vacation, "2027-03-01", "2027-03-02"), // 2 days
+      await leave(b, ana, ben, Sick, "2027-03-01", "2027-03-02"), // 2 days
       await leave(b, jordan, ben, Sick, "2027-03-01", "2027-03-01"), // 1 day
       await leave(b, priya, ben, Vacation, "2027-03-08", "2027-03-08", { cancel: true }), // nets 0
-      await leave(b, sam, maya, Vacation, "2027-03-01", "2027-03-01"), // 1 day (Maya's report)
+      await leave(b, sam, maya, Sick, "2027-03-01", "2027-03-01"), // 1 day (Maya's report)
       await leave(b, ben, carla, Vacation, "2027-03-15", "2027-03-15"), // 1 day (a manager)
     ];
   });

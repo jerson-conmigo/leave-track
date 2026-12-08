@@ -18,11 +18,7 @@ import {
   TeamRequestViewSchema,
   SessionTimingSchema,
   CancelLeaveRequestResultSchema,
-  ResolutionViewSchema,
-  ResolutionExpiryResultSchema,
 } from "@/lib/api/schemas";
-import type { ResolutionExpiryResult } from "@/lib/resolutions/expire";
-import type { ResolutionView } from "@/lib/resolutions/types";
 import type { SessionTiming } from "@/lib/auth/session";
 import type {
   CancelLeaveRequestResult,
@@ -137,9 +133,6 @@ describe("coverage: exactly the real routes", () => {
         "POST /api/session/heartbeat",
         "POST /api/notifications/read", // TASK-030
         "POST /api/leave-requests/{id}/cancel", // TASK-028
-        "POST /api/resolutions", // TASK-032
-        "GET /api/jobs/resolution-expiry", // TASK-034
-        "POST /api/jobs/resolution-expiry", // TASK-034
         "GET /api/jobs/notifications", // TASK-037
         "POST /api/jobs/notifications", // TASK-037
         "POST /api/policies", // TASK-039
@@ -162,10 +155,6 @@ describe("coverage: exactly the real routes", () => {
         "GET /api/work-requests/conflicts", // TASK-060
         "POST /api/work-requests/conflict-exceptions", // TASK-060
         "POST /api/policies/versions/{id}/withdraw", // TASK-039
-        "POST /api/resolutions/{id}/accept", // TASK-033
-        "POST /api/resolutions/{id}/decline", // TASK-033
-        "POST /api/resolutions/{id}/repropose", // TASK-033
-        "POST /api/resolutions/{id}/finalize", // TASK-033
         "PATCH /api/users/{id}/name", // TASK-045
         "GET /api/users/{id}/photo", // TASK-045
         "PUT /api/users/{id}/photo", // TASK-045
@@ -201,9 +190,6 @@ describe("security per operation, as the routes enforce it", () => {
     "post /api/session/heartbeat": [{ cookieAuth: [] }],
     "post /api/notifications/read": [{ cookieAuth: [] }], // TASK-030
     "post /api/leave-requests/{id}/cancel": [{ cookieAuth: [] }], // TASK-028
-    "post /api/resolutions": [{ cookieAuth: [] }], // TASK-032
-    "get /api/jobs/resolution-expiry": [{ bearerAuth: [] }], // TASK-034
-    "post /api/jobs/resolution-expiry": [{ bearerAuth: [] }], // TASK-034
     "get /api/jobs/notifications": [{ bearerAuth: [] }], // TASK-037
     "post /api/jobs/notifications": [{ bearerAuth: [] }], // TASK-037
     "post /api/policies": [{ cookieAuth: [] }], // TASK-039
@@ -226,10 +212,6 @@ describe("security per operation, as the routes enforce it", () => {
     "get /api/work-requests/conflicts": [{ cookieAuth: [] }], // TASK-060
     "post /api/work-requests/conflict-exceptions": [{ cookieAuth: [] }], // TASK-060
     "post /api/policies/versions/{id}/withdraw": [{ cookieAuth: [] }], // TASK-039
-    "post /api/resolutions/{id}/accept": [{ cookieAuth: [] }], // TASK-033
-    "post /api/resolutions/{id}/decline": [{ cookieAuth: [] }], // TASK-033
-    "post /api/resolutions/{id}/repropose": [{ cookieAuth: [] }], // TASK-033
-    "post /api/resolutions/{id}/finalize": [{ cookieAuth: [] }], // TASK-033
     "patch /api/users/{id}/name": [{ cookieAuth: [] }], // TASK-045
     "get /api/users/{id}/photo": [{ cookieAuth: [] }], // TASK-045
     "put /api/users/{id}/photo": [{ cookieAuth: [] }], // TASK-045
@@ -385,10 +367,6 @@ describe("response schemas mirror the TypeScript types (compile-time drift guard
     expectTypeOf<Inferred<typeof SessionTimingSchema>>().toEqualTypeOf<Simplify<SessionTiming>>();
     expectTypeOf<Inferred<typeof CancelLeaveRequestResultSchema>>().toEqualTypeOf<
       Simplify<CancelLeaveRequestResult>
-    >();
-    expectTypeOf<Inferred<typeof ResolutionViewSchema>>().toEqualTypeOf<Simplify<ResolutionView>>();
-    expectTypeOf<Inferred<typeof ResolutionExpiryResultSchema>>().toEqualTypeOf<
-      Simplify<ResolutionExpiryResult>
     >();
   });
 });

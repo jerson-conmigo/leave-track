@@ -12,7 +12,6 @@ export const ROUTE_ACCESS: readonly { prefix: string; roles: readonly Role[] }[]
   { prefix: "/policies", roles: ["hr_admin"] },
   { prefix: "/holidays", roles: ["hr_admin"] }, // TASK-038
   { prefix: "/payroll", roles: ["hr_admin"] }, // TASK-038 Phase B (D-8)
-  { prefix: "/resolutions", roles: ["hr_admin"] }, // TASK-032
   { prefix: "/settings", roles: ["hr_admin"] }, // TASK-040
   { prefix: "/users", roles: ["hr_admin"] }, // TASK-043
 ];
@@ -34,7 +33,6 @@ export const PUBLIC_PATHS: readonly string[] = [
   "/api/health",
   "/api/test/reset",
   "/api/jobs/accrual",
-  "/api/jobs/resolution-expiry", // TASK-034: same Bearer CRON_SECRET (lib/jobs/cron-auth.ts)
   "/api/jobs/notifications", // TASK-037: same Bearer CRON_SECRET
   // TASK-057 API docs: development only — each route answers 404 in every deployed stage.
   "/api/openapi.json",

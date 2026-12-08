@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { LEAVE_TYPE_IDS, USER_IDS } from "@/lib/data/mock/fixtures";
+import { USER_IDS } from "@/lib/data/mock/fixtures";
 import { mockDb, resetMockDb } from "@/lib/data/mock/store";
 import { runNotificationNudges, type NudgeStore } from "@/lib/notifications/nudges";
 import { memoryNudgeStore } from "@/lib/notifications/nudges-memory";
@@ -17,7 +17,6 @@ import { closeAfterEachTest, createTestDb } from "../db/helpers";
  */
 const { sam, maya, ben, carla } = USER_IDS;
 const SAM_REQUEST = "20000000-0000-4000-8000-000000000007";
-const RES = "71000000-0000-4000-8000-000000000001";
 const NOV_25 = new Date("2026-11-25T04:00:00.000Z");
 const H = 3_600_000;
 const D = 24 * H;
@@ -29,16 +28,14 @@ type Backend = {
   /** Keep only Sam's pending request live, submitted at `createdAt`. */
   onlySamPending(createdAt: Date): Promise<void>;
   setManager(userId: string, managerId: string): Promise<void>;
-  seedProposal(respondBy: Date): Promise<void>;
   claimAccrual(period: string): Promise<void>;
   /** Nudge notifications joined to their outbox row (key = dedupe key = idempotency key). */
   nudges(): Promise<Row[]>;
-  reminderEvents(): Promise<{ resolutionId: string; actorId: string | null }[]>;
 };
 
 let db: PGlite;
 const track = closeAfterEachTest(); // B30
-const NUDGE_TYPES = ["request.reminder", "resolution.reminder", "accrual.missed"];
+const NUDGE_TYPES = ["request.reminder", "accrual.missed"];
 
 async function postgres(): Promise<Backend> {
   const made = await createTestDb();
@@ -57,15 +54,6 @@ async function postgres(): Promise<Backend> {
     },
     async setManager(userId, managerId) {
       await db.query(`update users set manager_id = $2 where id = $1`, [userId, managerId]);
-    },
-    async seedProposal(respondBy) {
-      await db.query(
-        `insert into balance_resolutions
-           (id, user_id, leave_type_id, status, deficit_at_proposal, unpaid_days_proposed,
-            respond_by, proposed_by)
-         values ($1, $2, $3, 'proposed', 1.25, 1.25, $4, $5)`,
-        [RES, sam, LEAVE_TYPE_IDS.Vacation, respondBy, carla],
-      );
     },
     async claimAccrual(period) {
       await db.query(`insert into accrual_runs (period, trigger) values ($1::date, 'manual')`, [
@@ -100,14 +88,6 @@ async function postgres(): Promise<Backend> {
         };
       });
     },
-    async reminderEvents() {
-      return (
-        await db.query<{ resolution_id: string; actor_id: string | null }>(
-          `select resolution_id, actor_id from balance_resolution_events
-            where action = 'reminder_sent'`,
-        )
-      ).rows.map((e) => ({ resolutionId: e.resolution_id, actorId: e.actor_id }));
-    },
   };
 }
 
@@ -123,31 +103,6 @@ async function memory(): Promise<Backend> {
     },
     async setManager(userId, managerId) {
       mockDb.users.find((u) => u.id === userId)!.managerId = managerId;
-    },
-    async seedProposal(respondBy) {
-      const now = new Date().toISOString();
-      mockDb.balanceResolutions.push({
-        id: RES,
-        userId: sam,
-        leaveTypeId: LEAVE_TYPE_IDS.Vacation,
-        status: "proposed",
-        deficitAtProposal: 1.25,
-        unpaidDaysProposed: 1.25,
-        recoveryDaysProposed: 0,
-        recoveryStartPeriod: null,
-        recoveryMonths: null,
-        respondBy: respondBy.toISOString(),
-        proposalNumber: 1,
-        proposedBy: carla,
-        proposedAt: now,
-        closedAt: null,
-        supersedesId: null,
-        unpaidDaysApplied: null,
-        recoveryDaysApplied: null,
-        responseReason: null,
-        decidedBy: null,
-        finalReason: null,
-      });
     },
     async claimAccrual(period) {
       mockDb.accrualRuns.push({
@@ -173,11 +128,6 @@ async function memory(): Promise<Backend> {
           };
         })
         .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-    },
-    async reminderEvents() {
-      return mockDb.balanceResolutionEvents
-        .filter((e) => e.action === "reminder_sent")
-        .map((e) => ({ resolutionId: e.resolutionId, actorId: e.actorId }));
     },
   };
 }
@@ -231,35 +181,6 @@ describe.each<[string, () => Promise<Backend>]>([
       await b.setManager(sam, ben); // the org chart changed after Sam submitted
       await run(NOV_25);
       expect((await b.nudges()).map((n) => n.recipientId)).toEqual([ben]);
-    });
-  });
-
-  describe("resolution reminders (AC2)", () => {
-    beforeEach(async () => {
-      await b.onlySamPending(NOV_25); // not due, so only resolutions count here
-    });
-
-    it("UTC boundary: exactly 24 hours left is reminded, once, with a system reminder_sent event", async () => {
-      await b.seedProposal(at(NOV_25, 24 * H));
-      expect((await run(NOV_25)).resolutionReminders).toBe(1);
-      expect((await run(at(NOV_25, H))).resolutionReminders).toBe(0); // once per resolution
-      expect(await b.nudges()).toMatchObject([
-        {
-          type: "resolution.reminder",
-          recipientId: sam,
-          key: `resolution.reminder:${RES}`,
-          status: "pending",
-          payload: { resolutionId: RES, leaveType: "Vacation", deficit: 1.25 },
-        },
-      ]);
-      expect(await b.reminderEvents()).toEqual([{ resolutionId: RES, actorId: null }]);
-    });
-
-    it("24 hours + 1 second left is too early; a passed deadline is never reminded", async () => {
-      await b.seedProposal(at(NOV_25, 24 * H + 1000));
-      expect((await run(NOV_25)).resolutionReminders).toBe(0);
-      expect((await run(at(NOV_25, 25 * H))).resolutionReminders).toBe(0); // deadline passed
-      expect(await b.reminderEvents()).toEqual([]);
     });
   });
 
@@ -342,41 +263,37 @@ describe("postgres only — database-enforced dedupe, concurrency and retries", 
     // PGlite serialises transactions (B42): this proves the ON CONFLICT logic, not row locking.
     const b = await postgres();
     await b.onlySamPending(at(NOV_25, -5 * D));
-    await b.seedProposal(at(NOV_25, 2 * H));
     const store = b.store;
     const results = await Promise.allSettled(
       [0, 1, 2].map(() => runNotificationNudges({ store }, { now: NOV_25 })),
     );
     expect(results.every((r) => r.status === "fulfilled")).toBe(true);
-    expect(await b.nudges()).toHaveLength(2);
-    expect(await b.reminderEvents()).toHaveLength(1);
+    expect(await b.nudges()).toHaveLength(1);
   });
 
   it("break-and-restore: a failing run writes nothing; the retry writes everything once", async () => {
     const b = await postgres();
     await b.onlySamPending(at(NOV_25, -5 * D));
-    await b.seedProposal(at(NOV_25, 2 * H));
     await db.exec(`
       create function test_break_reminder() returns trigger language plpgsql as $$
       begin raise exception 'probe: reminder refused'; end $$;
-      create trigger test_break_reminder before insert on balance_resolution_events
-        for each row when (new.action = 'reminder_sent') execute function test_break_reminder();
+      create trigger test_break_reminder before insert on notification_outbox
+        for each row execute function test_break_reminder();
     `);
     await expect(runNotificationNudges({ store: b.store }, { now: NOV_25 })).rejects.toThrow(
       /probe: reminder refused/,
     );
-    expect(await b.nudges()).toEqual([]); // the approval reminder rolled back too
+    expect(await b.nudges()).toEqual([]); // the notification rolled back with its outbox row
     const outbox = await db.query<{ n: number }>(
       `select count(*)::int n from notification_outbox where idempotency_key like '%.reminder:%'`,
     );
     expect(outbox.rows[0]!.n).toBe(0);
 
-    await db.exec(`drop trigger test_break_reminder on balance_resolution_events`);
+    await db.exec(`drop trigger test_break_reminder on notification_outbox`);
     const res = await runNotificationNudges({ store: b.store }, { now: NOV_25 });
-    expect(res).toEqual({ approvalReminders: 1, resolutionReminders: 1, accrualAlerts: 0 });
+    expect(res).toEqual({ approvalReminders: 1, accrualAlerts: 0 });
     expect(await runNotificationNudges({ store: b.store }, { now: NOV_25 })).toEqual({
       approvalReminders: 0,
-      resolutionReminders: 0,
       accrualAlerts: 0,
     });
   });
@@ -399,12 +316,11 @@ describe("parity — memory vs Postgres", () => {
   it("same counts, recipients, keys and payloads for one script", async () => {
     const script = async (b: Backend) => {
       await b.onlySamPending(at(NOV_25, -5 * D));
-      await b.seedProposal(at(NOV_25, 2 * H));
       const out = [];
       for (const now of [NOV_25, NOV_25, new Date("2026-12-02T04:00:00.000Z")]) {
         out.push(await runNotificationNudges({ store: b.store }, { now }));
       }
-      return { out, nudges: await b.nudges(), events: await b.reminderEvents() };
+      return { out, nudges: await b.nudges() };
     };
     const pg = await script(await postgres());
     const mem = await script(await memory());

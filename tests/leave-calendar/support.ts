@@ -154,6 +154,7 @@ export function memoryBackend(): Backend {
         createdAt: new Date().toISOString(),
         days: Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1,
         dayCountRule: "calendar",
+        unpaidDays: 0,
       });
       return id;
     },

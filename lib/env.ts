@@ -109,7 +109,7 @@ const EnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: optionalSecret,
 
   // Bearer token Vercel Cron sends to /api/jobs/accrual (TASK-017) and
-  // /api/jobs/resolution-expiry (TASK-034) and /api/jobs/notifications (TASK-037); checked in
+  // /api/jobs/notifications (TASK-037); checked in
   // lib/jobs/cron-auth.ts.
   CRON_SECRET: optionalSecret,
   // Sign-in adapter (ADR-LeaveTrack-E004). "supabase" = Supabase Auth (TASK-024), required

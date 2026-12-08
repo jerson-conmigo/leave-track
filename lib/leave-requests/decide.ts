@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
-import type { DecideLeaveRequestResult, DecideWarning } from "@/lib/data/types";
+import type { DecideLeaveRequestResult } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
-import { formatDayNumber, formatDays } from "@/lib/format";
+import { formatDays } from "@/lib/format";
 import type { ActionLimiter } from "@/lib/rate-limit/action-limits";
 import type { Notifier } from "@/lib/leave-requests/notifier";
 import type { DecideStore } from "@/lib/leave-requests/store";
@@ -25,8 +25,8 @@ const RequestIdSchema = z.uuid({ error: "Invalid leave request id." });
  *  - Managers only; the manager is ALWAYS the session user.
  *  - Scope (direct reports) and the pending guard are enforced in the store's SQL.
  *  - Outcomes: 404 unknown/soft-deleted · 403 not your report (AC3) · 409 already decided.
- *  - Approve decrements that request's own leave type (tracked types only); a
- *    negative result is ALLOWED and returned as a NEGATIVE_BALANCE warning.
+ *  - Approve decrements that request's own leave type (tracked types only) by its PAID days
+ *    (days − unpaidDays, TASK-084); the balance never goes below zero.
  *  - The employee is notified after commit; a notification failure is logged and
  *    never affects the decision.
  */
@@ -78,22 +78,7 @@ export async function decideLeaveRequest(
     throw new AppError("CONFLICT", "This request has already been decided.");
   }
 
-  const { request, leaveType, employee, decidedBy, days, balanceAfter } = outcome;
-  const warnings: DecideWarning[] = [];
-  if (balanceAfter !== null && balanceAfter < 0) {
-    warnings.push({
-      code: "NEGATIVE_BALANCE",
-      // TASK-062: plain words — what happened and who follows up (was "(HR override)").
-      message: `Approved. ${employee.name}'s ${leaveType.name} balance is now ${formatDayNumber(balanceAfter)} days — below zero, so HR will follow up.`,
-      leaveType: leaveType.name,
-      balanceAfter,
-    });
-    logger.warn(
-      { requestId: request.id, employeeId: employee.id, leaveType: leaveType.name, balanceAfter },
-      "approval left a negative balance",
-    );
-  }
-
+  const { request, leaveType, employee, decidedBy, days } = outcome;
   logger.info(
     { requestId: request.id, actorId: session.userId, decision: request.status, days },
     "leave request decided",
@@ -110,6 +95,7 @@ export async function decideLeaveRequest(
       startDate: request.startDate,
       endDate: request.endDate,
       days,
+      unpaidDays: request.unpaidDays,
       reason: request.decisionReason,
     });
   } catch (error) {
@@ -119,5 +105,5 @@ export async function decideLeaveRequest(
     );
   }
 
-  return { request: toRequestView(request, leaveType.name, decidedBy.name, null), warnings };
+  return { request: toRequestView(request, leaveType.name, decidedBy.name, null) };
 }

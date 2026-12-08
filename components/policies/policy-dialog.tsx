@@ -1,11 +1,11 @@
 "use client";
 
-import { CircleAlert, Loader2, TriangleAlert } from "lucide-react";
+import { CircleAlert, Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { schedulePolicyAction } from "@/app/(app)/policies/actions";
 import { LeaveTypeBadge } from "@/components/leave/leave-type-badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -53,8 +53,7 @@ type PolicyDialogProps = {
 
 /**
  * TASK-039 — schedule a rate: change one (user, type), or add a first policy. UX only; the
- * server re-validates and the database refuses an already-accrued or duplicate month. A rate
- * below an agreed upcoming recovery deduction shows a warning but can still be saved.
+ * server re-validates and the database refuses an already-accrued or duplicate month.
  */
 export function PolicyDialog({
   open,
@@ -80,9 +79,6 @@ export function PolicyDialog({
   const adding = !row;
   const freeTypes = types.filter((t) => !existing.has(`${userId}:${t.id}`));
   const rateN = rate.trim() === "" ? NaN : Number(rate);
-  const below = (row?.upcomingRecoveries ?? []).filter(
-    (r) => r.period >= month && Number.isFinite(rateN) && r.amount > rateN,
-  );
 
   function handleOpenChange(next: boolean) {
     if (pending) return;
@@ -110,7 +106,6 @@ export function PolicyDialog({
       return;
     }
     toast.success(adding ? "Policy added" : "Rate scheduled");
-    for (const w of result.warnings) toast.warning(w.message);
     onOpenChange(false);
   }
 
@@ -237,20 +232,6 @@ export function PolicyDialog({
             ) : null}
           </div>
         </div>
-
-        {below.length > 0 ? (
-          <Alert role="status">
-            <TriangleAlert aria-hidden />
-            <AlertTitle>Below an agreed recovery</AlertTitle>
-            <AlertDescription>
-              {below
-                .map((r) => `${formatDays(r.amount)} is deducted in ${formatMonth(r.period)}`)
-                .join("; ")}
-              . The agreed amounts still apply, so the balance will go down in those months. You can
-              still save this rate.
-            </AlertDescription>
-          </Alert>
-        ) : null}
 
         {error ? (
           <Alert variant="destructive">

@@ -61,8 +61,6 @@ describe("AC1 — one run increases each balance by exactly the policy's accrual
           period: "2026-12-01",
           usersAccrued: 9,
           daysAccrued: 20.25,
-          recoveriesApplied: 0,
-          daysRecovered: 0,
         },
       ],
       upToDate: false,

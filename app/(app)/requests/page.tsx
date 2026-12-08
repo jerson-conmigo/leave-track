@@ -36,9 +36,8 @@ export default async function MyRequestsPage({ searchParams }: PageProps<"/reque
   const raw = await searchParams;
   const { filter, rangeError } = parseMyRequestParams(raw);
   const request = parseTableParams(raw, "mine");
-  const [result, overdrawn, types] = await Promise.all([
+  const [result, types] = await Promise.all([
     rangeError ? null : repository.listMyRequestsTable(session.userId, filter, request),
-    repository.listOverdrawnRequestIds(session.userId), // TASK-036: own rows only
     repository.listLeaveTypes(),
   ]);
   const filtered = Object.keys(filter).length > 0;
@@ -87,7 +86,6 @@ export default async function MyRequestsPage({ searchParams }: PageProps<"/reque
             <RequestList
               requests={result.items}
               onCancel={cancelLeaveRequestAction}
-              overdrawnIds={new Set(overdrawn)}
               nav={nav}
               {...(filtered
                 ? {

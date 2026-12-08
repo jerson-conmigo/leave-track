@@ -27,14 +27,9 @@ export async function decideLeaveRequestAction(
   }
 
   try {
-    const { warnings } = await decideLeaveRequest(
-      session,
-      requestId,
-      { decision, reason },
-      getDecideDeps(),
-    );
+    await decideLeaveRequest(session, requestId, { decision, reason }, getDecideDeps());
     for (const path of ["/approvals", "/dashboard", "/balance", "/requests"]) revalidatePath(path);
-    return { success: true, warnings };
+    return { success: true };
   } catch (error) {
     // AppErrors and known database constraint violations (lib/db/errors.ts) → 4xx result.
     const known = isAppError(error) ? error : toAppError(error);

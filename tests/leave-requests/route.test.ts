@@ -45,14 +45,14 @@ beforeEach(() => {
 });
 
 describe("POST /api/leave-requests", () => {
-  it("201 with { success: true, data: { request, warnings } } and persists to the active store", async () => {
+  it("201 with { success: true, data: { request } } and persists to the active store", async () => {
     const before = mockDb.leaveRequests.length;
     const res = await post(validBody);
     expect(res.status).toBe(201);
     const json = await res.json();
     expect(json).toMatchObject({
       success: true,
-      data: { request: { status: "pending", leaveType: "Sick", days: 2 }, warnings: [] },
+      data: { request: { status: "pending", leaveType: "Sick", days: 2, unpaidDays: 0 } },
     });
     expect(mockDb.leaveRequests).toHaveLength(before + 1);
     expect(mockDb.leaveRequests.at(-1)).toMatchObject({
@@ -96,7 +96,7 @@ describe("POST /api/leave-requests", () => {
     expect(mockDb.leaveRequests).toHaveLength(before);
   });
 
-  it("201 with an EXCEEDS_BALANCE warning when over balance (AC3)", async () => {
+  it("201 and the days beyond the balance are unpaid (TASK-084)", async () => {
     const res = await post(
       JSON.stringify({
         leaveTypeId: LEAVE_TYPE_IDS.Vacation,
@@ -106,7 +106,8 @@ describe("POST /api/leave-requests", () => {
       }),
     );
     expect(res.status).toBe(201);
-    expect((await res.json()).data.warnings[0]).toMatchObject({ code: "EXCEEDS_BALANCE" });
+    // Ana: 11.25 confirmed − 11 pending = 0.25 available of the 5 asked for.
+    expect((await res.json()).data.request).toMatchObject({ days: 5, unpaidDays: 4.75 });
   });
 });
 

@@ -139,7 +139,6 @@ describe.runIf(process.env.BENCH === "1")("table pages benchmark", () => {
         );
         await run("audit", (r) => repo.listAuditTable({}, r), TABLE_SORTS.audit);
         await run("audit old range", (r) => repo.listAuditTable({ to: old }, r), TABLE_SORTS.audit);
-        await run("resolutions", (r) => repo.listResolutionEventsTable({}, r), TABLE_SORTS.res);
         throw ROLLBACK;
       });
     } catch (error) {

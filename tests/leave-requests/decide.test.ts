@@ -98,7 +98,7 @@ const snapshot = async (id: string, userId: string) => ({
 
 describe("AC1 — approving a direct report's pending request", () => {
   it("sets approved, decrements only that leave type, writes an audit row, notifies the employee", async () => {
-    const { request, warnings } = await decide(BEN, R.jordanVacation, { decision: "approve" });
+    const { request } = await decide(BEN, R.jordanVacation, { decision: "approve" });
 
     expect(await requestRow(R.jordanVacation)).toMatchObject({
       status: "approved",
@@ -113,7 +113,6 @@ describe("AC1 — approving a direct report's pending request", () => {
       { action: "approved", actor_id: USER_IDS.ben },
     ]);
     expect(request).toMatchObject({ status: "approved", decidedByName: "Ben Ortiz", days: 5 });
-    expect(warnings).toEqual([]);
     expect(notifier.leaveRequestDecided).toHaveBeenCalledWith(
       expect.objectContaining({
         requestId: R.jordanVacation,
@@ -152,7 +151,7 @@ describe("AC1 — approving a direct report's pending request", () => {
 
 describe("AC2 — rejecting with a reason", () => {
   it("sets rejected, stores the reason, leaves the balance unchanged, writes an audit row", async () => {
-    const { warnings } = await decide(BEN, R.anaVacation, {
+    await decide(BEN, R.anaVacation, {
       decision: "reject",
       reason: "Release freeze",
     });
@@ -166,7 +165,6 @@ describe("AC2 — rejecting with a reason", () => {
       action: "rejected",
       actor_id: USER_IDS.ben,
     });
-    expect(warnings).toEqual([]);
   });
 
   it.each([
@@ -289,42 +287,42 @@ describe("duplicate-deduction safeguards", () => {
   });
 });
 
-describe("negative balances — allowed, but warned", () => {
-  it("over-balance approval succeeds with a NEGATIVE_BALANCE warning (Sam: 3.75 − 5)", async () => {
-    const warn = vi.spyOn(logger, "warn");
-    const { warnings } = await decide(MAYA, R.samVacation, { decision: "approve" });
-    expect(await balance(USER_IDS.sam, Vacation)).toBe(-1.25);
-    expect(warnings).toEqual([
-      {
-        code: "NEGATIVE_BALANCE",
-        message:
-          "Approved. Sam Okafor's Vacation balance is now -1.25 days — below zero, so HR will follow up.",
-        leaveType: "Vacation",
-        balanceAfter: -1.25,
-      },
-    ]);
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ requestId: R.samVacation, balanceAfter: -1.25 }),
-      "approval left a negative balance",
-    );
+describe("TASK-084 — a balance never goes below zero", () => {
+  it("approval deducts only the PAID days; the unpaid part never leaves the balance (Sam: 3.75 of 5)", async () => {
+    // Sam asked for 5 days with 3.75 left: the seed records 1.25 of them as unpaid.
+    await decide(MAYA, R.samVacation, { decision: "approve" });
+    expect(await balance(USER_IDS.sam, Vacation)).toBe(0);
   });
 
-  it("a missing balance row is created at −days (upsert) and warned", async () => {
+  it("a request that needs more than the balance holds is refused and stays pending", async () => {
+    // Sam's balance dropped to 1 since the request was made: its 3.75 paid days no longer fit.
+    await db.query(
+      `update leave_balances set balance = 1 where user_id = $1 and leave_type_id = $2`,
+      [USER_IDS.sam, Vacation],
+    );
+    await expect(decide(MAYA, R.samVacation, { decision: "approve" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect(await balance(USER_IDS.sam, Vacation)).toBe(1);
+    expect((await requestRow(R.samVacation)).status).toBe("pending");
+  });
+
+  it("a missing balance row refuses a paid approval — it is never created below zero", async () => {
     await db.query(`delete from leave_balances where user_id = $1 and leave_type_id = $2`, [
       USER_IDS.jordan,
       Vacation,
     ]);
-    const { warnings } = await decide(BEN, R.jordanVacation, { decision: "approve" });
-    expect(await balance(USER_IDS.jordan, Vacation)).toBe(-5);
-    expect(warnings[0]).toMatchObject({ code: "NEGATIVE_BALANCE", balanceAfter: -5 });
+    await expect(decide(BEN, R.jordanVacation, { decision: "approve" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
   });
 
   it.each([
     ["in-balance approval", BEN, R.jordanVacation, { decision: "approve" }],
     ["rejection", BEN, R.anaVacation, { decision: "reject", reason: "Not this week" }],
     ["Unpaid approval", BEN, R.jordanUnpaid, { decision: "approve" }],
-  ])("no warning for %s", async (_l, session, id, body) => {
-    expect((await decide(session, id, body)).warnings).toEqual([]);
+  ])("%s succeeds", async (_l, session, id, body) => {
+    expect((await decide(session, id, body)).request.status).toMatch(/approved|rejected/);
   });
 });
 

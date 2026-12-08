@@ -24,16 +24,6 @@ type Props = {
 };
 
 function openLabel(n: Notification): string {
-  if (n.type === "resolution.proposed" || n.type === "resolution.finalized")
-    return "Open my balance";
-  if (
-    n.type === "resolution.accepted" ||
-    n.type === "resolution.declined" ||
-    (n.type === "resolution.expired" && n.recipientId !== n.payload.employeeId)
-  ) {
-    return "Open resolutions";
-  }
-  if (n.type === "resolution.expired") return "Open my balance";
   if (n.type === "request.decided") return "Open my requests";
   return "Open approvals";
 }

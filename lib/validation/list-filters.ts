@@ -5,7 +5,6 @@ import {
   type MyRequestFilter,
   type QueueFilter,
   REQUEST_STATUSES,
-  type ResolutionEventFilter,
 } from "@/lib/data/types";
 import { isQueryableDate, screenPageSize } from "@/lib/pagination/page";
 
@@ -80,27 +79,18 @@ export function parseQueueParams(raw: Raw): ParsedFilters<QueueFilter> {
   );
 }
 
-/**
- * /audit has two paged lists sharing employee, type and dates: the event log (also filtered by
- * Action; cursor `cursor`) and the resolution events (cursor `rcursor`).
- */
-export function parseAuditParams(raw: Raw): {
-  events: ParsedFilters<AuditEventFilter>;
-  resolutions: ParsedFilters<ResolutionEventFilter>;
-} {
-  const shared = {
-    employeeId: uuid.parse(pick(raw, "employee")), // the old "all" value is dropped too
-    leaveTypeId: uuid.parse(pick(raw, "type")),
-    from: date.parse(pick(raw, "from")),
-    to: date.parse(pick(raw, "to")),
-  };
-  return {
-    events: parsed(
-      compact<AuditEventFilter>({ ...shared, action: action.parse(pick(raw, "action")) }),
-      raw,
-    ),
-    resolutions: parsed(compact<ResolutionEventFilter>(shared), raw, "rcursor", "rper"),
-  };
+/** /audit's event log: employee, type, action and dates (cursor `cursor`). */
+export function parseAuditParams(raw: Raw): ParsedFilters<AuditEventFilter> {
+  return parsed(
+    compact<AuditEventFilter>({
+      employeeId: uuid.parse(pick(raw, "employee")), // the old "all" value is dropped too
+      leaveTypeId: uuid.parse(pick(raw, "type")),
+      from: date.parse(pick(raw, "from")),
+      to: date.parse(pick(raw, "to")),
+      action: action.parse(pick(raw, "action")),
+    }),
+    raw,
+  );
 }
 
 export { filterRecord } from "@/lib/pagination/page";

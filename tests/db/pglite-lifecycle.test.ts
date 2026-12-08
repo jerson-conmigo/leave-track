@@ -135,14 +135,11 @@ describe("structure: every test file that creates databases is reviewed and clos
   // A new database per test → must use closeAfterEachTest (B30).
   const PER_TEST = [
     "tests/accrual/concurrency.test.ts",
-    "tests/accrual/recovery.test.ts", // TASK-035
     "tests/accrual/run.test.ts",
     "tests/data/audit.test.ts",
     "tests/data/balance-ledger.test.ts",
     "tests/data/postgres-repository.test.ts",
-    "tests/data/resolution-visibility.test.ts", // TASK-036
     "tests/db/pglite-lifecycle.test.ts",
-    "tests/db/resolutions.test.ts",
     "tests/db/users-auth-link.test.ts",
     "tests/leave-requests/approval-routing.test.ts",
     "tests/leave-requests/cancel.test.ts",
@@ -173,11 +170,9 @@ describe("structure: every test file that creates databases is reviewed and clos
     "tests/time/pht-business-rules.test.ts", // TASK-065
     "tests/identity-changes/identity-changes.test.ts", // TASK-045
     "tests/photos/photos.test.ts", // TASK-045
-    "tests/resolutions/propose.test.ts",
-    "tests/resolutions/expire.test.ts",
-    "tests/resolutions/respond.test.ts",
     "tests/pagination/repository-paging.test.ts", // TASK-050
     "tests/pagination/reference-lists.test.ts", // TASK-073
+    "tests/db/auto-unpaid.test.ts", // TASK-084
   ];
   // One database for the whole file, created in beforeAll and closed in afterAll.
   const PER_FILE = [

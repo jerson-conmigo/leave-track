@@ -1,6 +1,6 @@
 import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
-import type { SubmitLeaveRequestResult, SubmitWarning } from "@/lib/data/types";
+import type { SubmitLeaveRequestResult } from "@/lib/data/types";
 import { daysBefore } from "@/lib/data/dates";
 import { phtToday } from "@/lib/time";
 import type { ActionLimiter } from "@/lib/rate-limit/action-limits";
@@ -32,8 +32,8 @@ export const NO_APPROVER_MESSAGE =
  * Submit a leave request (US-01). Shared by POST /api/leave-requests and the
  * form's server action.
  *  - Validates with the same schema as the form; nothing is written on failure (AC2).
- *  - Over-balance is a WARNING, never a block (AC3); untracked types (Unpaid)
- *    are never balance-checked (US-08 AC2).
+ *  - Days beyond the available balance become unpaid on the request (TASK-084) — the balance
+ *    never goes below zero; untracked types (Unpaid) are never balance-checked (US-08 AC2).
  *  - The request and its `submitted` audit row are written atomically.
  *  - The manager is notified after commit (AC1); a notification failure never
  *    undoes a submitted request.
@@ -99,21 +99,27 @@ export async function submitLeaveRequest(
       "VALIDATION_ERROR",
       `You're requesting ${formatDays(days)} but have ${formatDays(Math.max(available, 0))} of ${leaveType.name} available. ${leaveType.name} can't go below zero.`,
     );
-  const warnings: SubmitWarning[] = [];
+  // TASK-084: nothing left of an accruing type — there is nothing to split, so ask for Unpaid.
+  const nothingLeftError = () =>
+    new AppError(
+      "VALIDATION_ERROR",
+      `You have no ${leaveType.name} leave available. Choose Unpaid leave for these days instead.`,
+    );
+  let balanceRule: "floor" | "split" | undefined;
   if (leaveType.tracksBalance) {
     const { confirmed, pending } = await store.getBalanceContext(session.userId, leaveType.id);
+    // `pending` holds only each request's PAID days (TASK-084): its unpaid part reserves nothing.
     const available = confirmed - pending.reduce((sum, p) => sum + p.days, 0);
     // TASK-038 (D-6): a non-accruing balance (CTO) only holds credits already earned by approved
-    // holiday / rest day work, so it can't be overdrawn — blocked, not warned. Keyed on the
-    // attribute, never the name.
-    if (!leaveType.accrues && days > available) throw floorError(available);
-    if (days > available) {
-      warnings.push({
-        code: "EXCEEDS_BALANCE",
-        message: `You're requesting ${formatDays(days)} but have ${formatDays(Math.max(available, 0))} of ${leaveType.name} available. HR will review it for an override.`,
-        requestedDays: days,
-        availableDays: available,
-      });
+    // holiday / rest day work, so it can't be overdrawn — blocked. Keyed on the attribute, never
+    // the name. TASK-084: an accruing balance never goes below zero either — the days beyond it
+    // are recorded as unpaid on the request instead (the store works out how many, under the lock).
+    if (!leaveType.accrues) {
+      if (days > available) throw floorError(available);
+      balanceRule = "floor";
+    } else {
+      if (available <= 0) throw nothingLeftError();
+      balanceRule = "split";
     }
   }
 
@@ -127,11 +133,14 @@ export async function submitLeaveRequest(
       reason: input.reason,
       days,
       dayCountRule: "business",
-      // TASK-059 (M1): the atomic re-check — a concurrent submission can't spend the same days.
-      enforceFloor: leaveType.tracksBalance && !leaveType.accrues,
+      // TASK-059 (M1) / TASK-084: the atomic re-check and split — a concurrent submission can't
+      // spend the same days.
+      balanceRule,
     });
   } catch (e) {
-    if (e instanceof InsufficientBalanceError) throw floorError(e.available);
+    if (e instanceof InsufficientBalanceError) {
+      throw leaveType.accrues ? nothingLeftError() : floorError(e.available);
+    }
     throw e;
   }
   // The approver vanished between the check and the insert (org-chart change): nothing written.
@@ -146,6 +155,7 @@ export async function submitLeaveRequest(
       startDate: request.startDate,
       endDate: request.endDate,
       days,
+      unpaidDays: request.unpaidDays,
     });
   } catch (error) {
     logger.error({ err: error, requestId: request.id }, "approver notification failed");
@@ -157,11 +167,11 @@ export async function submitLeaveRequest(
       userId: session.userId,
       leaveType: leaveType.name,
       days,
-      warnings: warnings.length,
+      unpaidDays: request.unpaidDays,
     },
     "leave request submitted",
   );
 
   const awaiting = approver.kind === "manager" ? approver.name : "HR";
-  return { request: toRequestView(request, leaveType.name, null, awaiting), warnings };
+  return { request: toRequestView(request, leaveType.name, null, awaiting) };
 }

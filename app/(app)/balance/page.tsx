@@ -3,12 +3,10 @@ import { NoApproverNotice } from "@/components/leave/no-approver-notice";
 import { Info } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { BalanceCard } from "@/components/leave/balance-card";
-import { RecoverySchedule } from "@/components/resolutions/recovery-schedule";
-import { ResolutionCard } from "@/components/resolutions/resolution-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { requireSession } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
-import { formatTimeLeft, formatTimestampDate } from "@/lib/format";
+import { formatTimestampDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Balance" };
 
@@ -18,20 +16,7 @@ export default async function BalancePage() {
   if (!(await repository.canBeApproved(session.userId))) {
     return <NoApproverNotice title="Balance" />;
   }
-  const [balances, resolution, schedule] = await Promise.all([
-    repository.getBalances(session.userId),
-    repository.getMyResolution(session.userId), // TASK-033: own rows only, scoped in SQL
-    repository.getMyRecoverySchedule(session.userId), // TASK-036: own rows only, scoped in SQL
-  ]);
-  // TASK-036: the card shows its own resolution's months; any OTHER resolution still being
-  // recovered (closed more than 30 days ago, so no card) keeps its upcoming months visible.
-  const cardSchedule = schedule.filter((s) => s.resolutionId === resolution?.id);
-  const otherOpen = new Set(
-    schedule
-      .filter((s) => s.resolutionId !== resolution?.id && s.appliedAt === null)
-      .map((s) => s.resolutionId),
-  );
-  const otherSchedule = schedule.filter((s) => otherOpen.has(s.resolutionId));
+  const balances = await repository.getBalances(session.userId);
   // One accrual run covers every tracked type (US-02 AC1).
   const asOf = balances.find((b) => b.asOf)?.asOf ?? null;
 
@@ -45,19 +30,6 @@ export default async function BalancePage() {
             : "No monthly leave added yet. Each leave type is tracked separately."
         }
       />
-      {resolution ? (
-        <ResolutionCard
-          resolution={resolution}
-          // Rendered on the server at request time (no hydration drift).
-          timeLeft={formatTimeLeft(resolution.respondBy)}
-          schedule={cardSchedule}
-        />
-      ) : null}
-      {otherSchedule.length > 0 ? (
-        <section className="mb-6 rounded-lg border bg-card p-4 shadow-xs">
-          <RecoverySchedule rows={otherSchedule} />
-        </section>
-      ) : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {balances.map((b) => (
           <BalanceCard key={b.leaveType.id} balance={b} />
@@ -67,7 +39,8 @@ export default async function BalancePage() {
         <Info aria-hidden />
         <AlertDescription>
           Balances update on the 1st of each month. Pending requests are shown separately and are
-          only deducted once your manager approves them.
+          only deducted once your manager approves them. Days beyond what you have available are
+          recorded as unpaid leave, so a balance never goes below zero.
         </AlertDescription>
       </Alert>
     </>

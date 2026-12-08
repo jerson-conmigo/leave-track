@@ -4,13 +4,12 @@ import {
   APPROVAL_NUDGE_AFTER_DAYS,
   nudgeClock,
   type NudgeStore,
-  RESOLUTION_NUDGE_WITHIN_HOURS,
 } from "@/lib/notifications/nudges";
 
 /**
  * TASK-037 — NudgeStore over Postgres. ONE transaction per run; each category is ONE statement
  * that inserts the notifications `ON CONFLICT (dedupe_key) DO NOTHING` and writes the outbox row
- * (and, for resolutions, the `reminder_sent` event) only for rows it actually inserted — so a
+ * only for rows it actually inserted — so a
  * reminder, its outbox row and its event exist together or not at all, exactly once per key.
  * Recipients come from public.can_decide at run time (the current approver, TASK-026).
  */
@@ -49,39 +48,6 @@ export function createPostgresNudgeStore(sql: SqlClient): NudgeStore {
           [now, day, APPROVAL_NUDGE_AFTER_DAYS],
         );
 
-        const resolutions = await tx.query<{ id: string }>(
-          `with due as (
-             select r.id, r.user_id, t.name type_name, r.deficit_at_proposal, r.respond_by
-               from balance_resolutions r
-               join leave_types t on t.id = r.leave_type_id
-              where r.status = 'proposed'
-                and r.respond_by > $1::timestamptz
-                and r.respond_by <= $1::timestamptz + make_interval(hours => $2::int)
-           ), n as (
-             insert into notifications (recipient_id, type, payload, dedupe_key, created_at)
-             select user_id, 'resolution.reminder',
-                    jsonb_build_object(
-                      'resolutionId', id, 'leaveType', type_name, 'deficit', deficit_at_proposal,
-                      'respondBy', to_char(respond_by at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
-                    'resolution.reminder:' || id,
-                    $1::timestamptz
-               from due
-             on conflict (dedupe_key) do nothing
-             returning id, recipient_id, payload, dedupe_key
-           ), o as (
-             insert into notification_outbox (notification_id, recipient_id, idempotency_key, payload)
-             select id, recipient_id, dedupe_key, payload from n
-             returning notification_id
-           )
-           insert into balance_resolution_events (resolution_id, action, actor_id, details)
-           select (n.payload->>'resolutionId')::uuid, 'reminder_sent', null,
-                  jsonb_build_object('notificationId', n.id, 'respondBy', n.payload->>'respondBy')
-             from n
-             join o on o.notification_id = n.id
-           returning id`,
-          [now, RESOLUTION_NUDGE_WITHIN_HOURS],
-        );
-
         let accrualAlerts = 0;
         if (nudgeClock(now).dayOfMonth >= ACCRUAL_DUE_BY_DAY) {
           const alerts = await tx.query<{ id: string }>(
@@ -111,7 +77,6 @@ export function createPostgresNudgeStore(sql: SqlClient): NudgeStore {
 
         return {
           approvalReminders: approvals.length,
-          resolutionReminders: resolutions.length,
           accrualAlerts,
         };
       });

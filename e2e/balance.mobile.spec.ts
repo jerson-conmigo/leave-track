@@ -108,57 +108,29 @@ test.describe("balance page on mobile", () => {
 });
 
 /**
- * TASK-036 AC3 — every new resolution state at 375 / 320 / landscape: the deficit note and
- * banner, the open proposal with its countdown, and the accepted recovery schedule (also at
- * 200% text). Driven through the real API (approve → propose → accept).
+ * TASK-084 — over-balance days are unpaid, never a negative balance, and the old resolution
+ * pages are gone. Driven through the real API (Sam asked for 5 days with 3.75 left: the seed
+ * records 1.25 as unpaid; approving takes only the 3.75).
  */
-test("resolution states: no overflow, 44px targets, no serious axe (TASK-036)", async ({
+test("over-balance leave: unpaid part, balance 0, no resolution pages (TASK-084)", async ({
   context,
   page,
 }) => {
   const SAM = "00000000-0000-4000-8000-000000000104";
-  const check = async (path: string) => {
-    await page.goto(path);
-    await expectNoHorizontalOverflow(page);
-    await expectTapTargets(page);
-    expect(await seriousA11yViolations(page), path).toEqual([]);
-  };
   await signInAs(context, "manager", "00000000-0000-4000-8000-000000000012"); // Maya
   const approve = await page.request.post(
     "/api/leave-requests/20000000-0000-4000-8000-000000000007/decision",
     { data: { decision: "approve" } },
   );
   expect(approve.status()).toBe(200);
+  expect((await approve.json()).data.request).toMatchObject({ days: 5, unpaidDays: 1.25 });
 
   await signInAs(context, "employee", SAM);
-  for (const path of ["/dashboard", "/balance", "/requests"]) await check(path);
-
-  await signInAs(context, "hr_admin", USERS.carla);
-  const d = new Date();
-  const res = await page.request.post("/api/resolutions", {
-    data: {
-      userId: SAM,
-      leaveTypeId: "10000000-0000-4000-8000-000000000001",
-      unpaidDays: 0.25,
-      recoveryDays: 1,
-      recoveryStartPeriod: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))
-        .toISOString()
-        .slice(0, 10),
-      recoveryMonths: 1,
-    },
-  });
-  expect(res.status()).toBe(201);
-  const { data } = (await res.json()) as { data: { resolution: { id: string } } };
-
-  await signInAs(context, "employee", SAM);
-  for (const path of ["/dashboard", "/balance"]) await check(path);
-  const accept = await page.request.post(`/api/resolutions/${data.resolution.id}/accept`);
-  expect(accept.status()).toBe(200);
-  await check("/balance");
-  await expect(page.getByRole("list", { name: "Recovery schedule" })).toBeVisible();
-  await enlargeText(page);
+  await page.goto("/balance");
+  await expect(page.getByText(/(^|\s)-\d+(\.\d+)? days?/)).toHaveCount(0); // never a negative figure
   await expectNoHorizontalOverflow(page);
+  expect(await seriousA11yViolations(page)).toEqual([]);
 
-  await signInAs(context, "hr_admin", USERS.carla);
-  await check("/audit");
+  const gone = await page.goto("/resolutions");
+  expect(gone?.status()).toBe(404);
 });

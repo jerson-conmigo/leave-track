@@ -1,6 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { earliestRecoveryStart } from "@/lib/resolutions/validation";
 import { currentPeriod } from "@/lib/accrual/periods";
 import { LEAVE_TYPE_IDS, USER_IDS } from "@/lib/data/mock/fixtures";
 import { resetMockDb } from "@/lib/data/mock/store";
@@ -87,12 +86,6 @@ describe("rules 3 and 5 — accrual month and nudges move together", () => {
       day: "2026-12-02",
       dayOfMonth: 2,
     });
-  });
-
-  it("the earliest recovery start follows the same Manila month (3b)", () => {
-    expect(earliestRecoveryStart(new Date(`2026-12-31${BEFORE}`))).toBe("2027-01-01");
-    expect(earliestRecoveryStart(new Date(`2026-12-31${AFTER}`))).toBe("2027-02-01");
-    expect(earliestRecoveryStart(new Date(`2026-11-30${AFTER}`))).toBe("2027-01-01");
   });
 });
 

@@ -1,10 +1,9 @@
 /**
  * TASK-040 (US-18, ADR-LeaveTrack-E011) — HR-editable operational settings. Each applies to NEW
- * things only: proposals store their own deadline, sessions carry their idle timeout from
+ * things only: sessions carry their idle timeout from
  * sign-in, requests are checked against the maximum when created. Wording: docs/ui-glossary.md.
  */
 export const SETTING_KEYS = [
-  "resolution_response_days",
   "session_idle_timeout_minutes",
   "max_request_days",
   "cto_hours_per_day",
@@ -29,17 +28,6 @@ export type SettingDefinition = {
 };
 
 export const SETTING_DEFINITIONS: Record<SettingKey, SettingDefinition> = {
-  resolution_response_days: {
-    key: "resolution_response_days",
-    kind: "number",
-    label: "Days to respond to a proposal",
-    help: "How long an employee has to accept or decline HR's proposal for a balance below zero.",
-    appliesTo: "New proposals only — open proposals keep their deadline.",
-    unit: "days",
-    min: 1,
-    max: 14,
-    integer: true,
-  },
   session_idle_timeout_minutes: {
     key: "session_idle_timeout_minutes",
     kind: "number",

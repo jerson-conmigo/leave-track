@@ -16,10 +16,8 @@ const OPERATIONS = [
   "POST /api/jobs/accrual",
   "POST /api/session/heartbeat", // TASK-025
   "POST /api/notifications/read", // TASK-030
+  "POST /api/users/{id}/mfa-reset", // TASK-064
   "POST /api/leave-requests/{id}/cancel", // TASK-028
-  "POST /api/resolutions", // TASK-032
-  "GET /api/jobs/resolution-expiry", // TASK-034
-  "POST /api/jobs/resolution-expiry", // TASK-034
   "GET /api/jobs/notifications", // TASK-037
   "POST /api/jobs/notifications", // TASK-037
   "POST /api/policies", // TASK-039
@@ -41,10 +39,6 @@ const OPERATIONS = [
   "GET /api/work-requests/conflicts", // TASK-060
   "POST /api/work-requests/conflict-exceptions", // TASK-060
   "POST /api/policies/versions/{id}/withdraw", // TASK-039
-  "POST /api/resolutions/{id}/accept", // TASK-033
-  "POST /api/resolutions/{id}/decline", // TASK-033
-  "POST /api/resolutions/{id}/repropose", // TASK-033
-  "POST /api/resolutions/{id}/finalize", // TASK-033
   "PATCH /api/users/{id}/name", // TASK-045
   "GET /api/users/{id}/photo", // TASK-045
   "PUT /api/users/{id}/photo", // TASK-045

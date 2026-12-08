@@ -9,14 +9,8 @@ export const NOTIFICATION_TYPES = [
   "request.submitted",
   "request.decided",
   "request.cancelled",
-  "resolution.proposed",
-  "resolution.accepted",
-  "resolution.declined",
-  "resolution.finalized",
-  "resolution.expired",
   // TASK-037: in-app nudges and alerts (deduplicated by notifications.dedupe_key)
   "request.reminder",
-  "resolution.reminder",
   "accrual.missed",
   // TASK-038 Phase B: holiday / rest day work requests
   "work_request.submitted",
@@ -41,6 +35,8 @@ export type RequestSubmittedPayload = {
   startDate: string;
   endDate: string;
   days: number;
+  /** TASK-084: of `days`, the part beyond the balance (recorded as unpaid). Absent = none. */
+  unpaidDays?: number;
 };
 
 /** To the requester: their request was decided. */
@@ -71,13 +67,7 @@ export type Notification =
   | NotificationBase<"request.submitted", RequestSubmittedPayload>
   | NotificationBase<"request.decided", RequestDecidedPayload>
   | NotificationBase<"request.cancelled", RequestCancelledPayload>
-  | NotificationBase<"resolution.proposed", ResolutionProposedPayload>
-  | NotificationBase<"resolution.accepted", ResolutionAcceptedPayload>
-  | NotificationBase<"resolution.declined", ResolutionDeclinedPayload>
-  | NotificationBase<"resolution.finalized", ResolutionFinalizedPayload>
-  | NotificationBase<"resolution.expired", ResolutionExpiredPayload>
   | NotificationBase<"request.reminder", RequestReminderPayload>
-  | NotificationBase<"resolution.reminder", ResolutionReminderPayload>
   | NotificationBase<"accrual.missed", AccrualMissedPayload>
   | NotificationBase<"work_request.submitted", WorkRequestSubmittedPayload>
   | NotificationBase<"work_request.decided", WorkRequestDecidedPayload>
@@ -157,67 +147,10 @@ export type RequestReminderPayload = RequestSubmittedPayload & {
   pendingDays: number;
 };
 
-/** TASK-037 — to the employee: less than 24 hours left to answer HR's proposal. */
-export type ResolutionReminderPayload = {
-  resolutionId: string;
-  leaveType: LeaveTypeName;
-  deficit: number;
-  respondBy: string;
-};
-
 /** TASK-037 — to every HR Admin: this month's accrual hasn't run by the 2nd (B23). */
 export type AccrualMissedPayload = {
   period: string; // YYYY-MM-01, the missing month
   lastPeriod: string | null; // the latest month accrued
-};
-
-/** TASK-034 — to the employee AND HR: nobody answered by the deadline; converted to Unpaid. */
-export type ResolutionExpiredPayload = {
-  resolutionId: string;
-  employeeId: string;
-  employeeName: string;
-  leaveType: LeaveTypeName;
-  unpaidApplied: number;
-};
-
-/** TASK-033 — to HR (every HR Admin but the employee): the employee accepted. */
-export type ResolutionAcceptedPayload = {
-  resolutionId: string;
-  employeeName: string;
-  leaveType: LeaveTypeName;
-  unpaidApplied: number;
-  recoveryApplied: number;
-};
-
-/** TASK-033 — to HR: the employee declined (with their reason); HR re-proposes or decides. */
-export type ResolutionDeclinedPayload = {
-  resolutionId: string;
-  employeeName: string;
-  leaveType: LeaveTypeName;
-  reason: string;
-  proposalNumber: number;
-};
-
-/** TASK-033 — to the employee: HR's binding final decision after a second decline (D6). */
-export type ResolutionFinalizedPayload = {
-  resolutionId: string;
-  leaveType: LeaveTypeName;
-  unpaidApplied: number;
-  recoveryApplied: number;
-  reason: string;
-};
-
-/** TASK-032 — to the employee: HR proposes how a negative balance is resolved. */
-export type ResolutionProposedPayload = {
-  resolutionId: string;
-  leaveType: LeaveTypeName;
-  deficit: number;
-  unpaidDays: number;
-  recoveryDays: number;
-  monthlyDeduction: number | null;
-  recoveryStartPeriod: string | null;
-  recoveryMonths: number | null;
-  respondBy: string;
 };
 
 type NotificationBase<T extends NotificationType, P> = {
@@ -256,8 +189,6 @@ export const cancelledKey = (requestId: string, recipientId: string) =>
  */
 export const requestReminderKey = (requestId: string, approverId: string, day: string) =>
   `request.reminder:${requestId}:${approverId}:${day}`;
-export const resolutionReminderKey = (resolutionId: string) =>
-  `resolution.reminder:${resolutionId}`;
 /** Once per HR Admin per UTC month: a new month gets a new key (TASK-037 correction). */
 export const accrualMissedKey = (period: string, hrId: string) =>
   `accrual.missed:${period.slice(0, 7)}:${hrId}`;

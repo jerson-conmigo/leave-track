@@ -5,20 +5,15 @@ import {
   APPROVAL_NUDGE_AFTER_DAYS,
   nudgeClock,
   type NudgeStore,
-  RESOLUTION_NUDGE_WITHIN_HOURS,
 } from "@/lib/notifications/nudges";
 import {
   accrualMissedKey,
   type Notification,
   type OutboxEntry,
   requestReminderKey,
-  resolutionReminderKey,
 } from "@/lib/notifications/types";
 
 const DAY_MS = 86_400_000;
-/** Same text as the SQL to_char(... 'YYYY-MM-DD"T"HH24:MI:SS"Z"') — whole seconds. */
-const isoSeconds = (iso: string) => new Date(iso).toISOString().replace(/\.\d{3}Z$/, "Z");
-
 /**
  * TASK-037 — NudgeStore over the in-memory mock DB, mirroring nudges-postgres.ts (parity-tested).
  * Every write is computed first and applied in ONE synchronous step, so a run is all-or-nothing;
@@ -28,11 +23,11 @@ export const memoryNudgeStore: NudgeStore = {
   async runNudges({ now, day, period }) {
     const at = now.toISOString();
     const taken = new Set(mockDb.notificationDedupeKeys);
-    const pending: { notification: Notification; key: string; resolutionId?: string }[] = [];
-    const add = (notification: Notification, key: string, resolutionId?: string) => {
+    const pending: { notification: Notification; key: string }[] = [];
+    const add = (notification: Notification, key: string) => {
       if (taken.has(key)) return;
       taken.add(key);
-      pending.push({ notification, key, resolutionId });
+      pending.push({ notification, key });
     };
 
     // 1. Requests pending more than 3 days → whoever may decide them NOW (canDecide).
@@ -66,32 +61,7 @@ export const memoryNudgeStore: NudgeStore = {
     }
     const approvalReminders = pending.length;
 
-    // 2. Proposals whose deadline is at most 24 hours away → the employee, once per resolution.
-    const horizon = now.getTime() + RESOLUTION_NUDGE_WITHIN_HOURS * 3_600_000;
-    for (const r of mockDb.balanceResolutions) {
-      const deadline = Date.parse(r.respondBy);
-      if (r.status !== "proposed" || deadline <= now.getTime() || deadline > horizon) continue;
-      add(
-        {
-          id: crypto.randomUUID(),
-          recipientId: r.userId,
-          type: "resolution.reminder",
-          payload: {
-            resolutionId: r.id,
-            leaveType: mockDb.leaveTypes.find((t) => t.id === r.leaveTypeId)!.name,
-            deficit: r.deficitAtProposal,
-            respondBy: isoSeconds(r.respondBy),
-          },
-          readAt: null,
-          createdAt: at,
-        },
-        resolutionReminderKey(r.id),
-        r.id,
-      );
-    }
-    const resolutionReminders = pending.length - approvalReminders;
-
-    // 3. From the 2nd (PHT), a month with no accrual run → every HR Admin, once per month.
+    // 2. From the 2nd (PHT), a month with no accrual run → every HR Admin, once per month.
     if (
       nudgeClock(now).dayOfMonth >= ACCRUAL_DUE_BY_DAY &&
       !mockDb.accrualRuns.some((r) => r.period === period)
@@ -114,10 +84,10 @@ export const memoryNudgeStore: NudgeStore = {
         );
       }
     }
-    const accrualAlerts = pending.length - approvalReminders - resolutionReminders;
+    const accrualAlerts = pending.length - approvalReminders;
 
     // Apply everything at once (no await between here and the return).
-    for (const { notification, key, resolutionId } of pending) {
+    for (const { notification, key } of pending) {
       const outbox: OutboxEntry = {
         id: crypto.randomUUID(),
         notificationId: notification.id,
@@ -134,22 +104,7 @@ export const memoryNudgeStore: NudgeStore = {
       mockDb.notifications.push(notification);
       mockDb.notificationOutbox.push(outbox);
       mockDb.notificationDedupeKeys.push(key);
-      if (resolutionId) {
-        mockDb.balanceResolutionEvents.push({
-          id: crypto.randomUUID(),
-          resolutionId,
-          action: "reminder_sent",
-          actorId: null,
-          balanceBefore: null,
-          balanceAfter: null,
-          details: {
-            notificationId: notification.id,
-            respondBy: (notification.payload as { respondBy: string }).respondBy,
-          },
-          occurredAt: at,
-        });
-      }
     }
-    return { approvalReminders, resolutionReminders, accrualAlerts };
+    return { approvalReminders, accrualAlerts };
   },
 };

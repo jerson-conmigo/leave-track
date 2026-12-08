@@ -16,7 +16,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult, Decision, TeamRequestView } from "@/lib/data/types";
-import { formatDateRange, formatDayNumber, formatDays } from "@/lib/format";
+import { addDays } from "@/lib/data/decimal";
+import { formatDateRange, formatDays } from "@/lib/format";
 import { RejectReasonSchema } from "@/lib/validation/leave-request";
 
 export type { Decision } from "@/lib/data/types";
@@ -102,7 +103,9 @@ export function DecisionDialog({
           <DialogDescription>
             {isReject
               ? `${request.employee.name} will be notified. Their balance won't change.`
-              : `${request.employee.name}'s balance will be reduced by ${formatDays(request.days)}.`}
+              : request.balanceAvailable !== null
+                ? `${request.employee.name}'s balance will be reduced by ${formatDays(addDays(request.days, -request.unpaidDays))}.`
+                : `${request.employee.name}'s balance won't change.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -117,19 +120,17 @@ export function DecisionDialog({
           <p className="mt-2 break-words text-muted-foreground">&ldquo;{request.reason}&rdquo;</p>
         </div>
 
-        {!isReject &&
-        request.balanceAvailable !== null &&
-        request.days > request.balanceAvailable ? (
+        {!isReject && request.unpaidDays > 0 ? (
           <Alert
             role="status"
             className="border-status-pending-foreground/30 bg-status-pending text-status-pending-foreground"
           >
             <TriangleAlert aria-hidden />
-            <AlertTitle>This approval exceeds the available balance</AlertTitle>
+            <AlertTitle>Part of this request is unpaid</AlertTitle>
             <AlertDescription className="text-status-pending-foreground">
-              Approving takes {request.employee.name}&apos;s {request.leaveType} balance to{" "}
-              {formatDayNumber(request.balanceAvailable - request.days)} days. HR will need to
-              review the override.
+              {request.employee.name} asked for more {request.leaveType} than they have, so{" "}
+              {formatDays(request.unpaidDays)} of the {formatDays(request.days)} are recorded as
+              unpaid leave.
             </AlertDescription>
           </Alert>
         ) : null}

@@ -1,14 +1,5 @@
 import { availableForRequest, buildBalanceSummaries } from "@/lib/data/balance";
 import { phtMonthBounds } from "@/lib/time";
-import { RESOLUTION_GROUP_STATUSES, type ResolutionEventAction } from "@/lib/resolutions/types";
-import {
-  RESOLUTION_VIEW_COLUMNS,
-  RESOLUTION_VIEW_FROM,
-  RESOLUTION_VIEW_SQL,
-  type ResolutionViewRow,
-  toResolutionEventView,
-  toResolutionView,
-} from "@/lib/resolutions/views";
 import type { Notification } from "@/lib/notifications/types";
 import { currentPeriod } from "@/lib/accrual/periods";
 
@@ -80,6 +71,7 @@ type RequestRow = {
   start_date: string;
   end_date: string;
   days: number; // TASK-038: stored at submission
+  unpaid_days: number; // TASK-084
   reason: string;
   status: RequestStatus;
   created_at: unknown;
@@ -102,6 +94,7 @@ type QueuePendingRow = {
   start_date: string;
   end_date: string;
   days: number;
+  unpaid_days: number;
 };
 type AuditRow = {
   id: string;
@@ -116,20 +109,6 @@ type AuditRow = {
   occurred_at: unknown;
   request_decided: boolean;
 };
-type ResolutionEventRow = {
-  id: string;
-  resolution_id: string;
-  employee_name: string;
-  type_name: LeaveTypeName;
-  action: ResolutionEventAction;
-  actor_name: string | null;
-  balance_before: unknown;
-  balance_after: unknown;
-  details: Record<string, unknown>;
-  reason: string | null;
-  occurred_at: unknown;
-};
-
 const requestViewOf = (r: RequestRow) =>
   toRequestView(
     {
@@ -137,6 +116,7 @@ const requestViewOf = (r: RequestRow) =>
       startDate: r.start_date,
       endDate: r.end_date,
       days: r.days,
+      unpaidDays: toNumber(r.unpaid_days),
       reason: r.reason,
       status: r.status,
       createdAt: toIso(r.created_at),
@@ -172,6 +152,7 @@ function teamViewOf(
           startDate: p.start_date,
           endDate: p.end_date,
           days: p.days,
+          unpaidDays: toNumber(p.unpaid_days),
         })),
       request: { id: r.id, leaveTypeId: r.leave_type_id },
     }),
@@ -191,23 +172,6 @@ const auditViewOf = (r: AuditRow): AuditEntryView => ({
   occurredAt: toIso(r.occurred_at),
   requestDecided: r.request_decided,
 });
-
-const resolutionEventOf = (e: ResolutionEventRow) => {
-  const n = (v: unknown) => (v === null ? null : toNumber(v));
-  return toResolutionEventView({
-    id: e.id,
-    resolutionId: e.resolution_id,
-    employeeName: e.employee_name,
-    leaveType: e.type_name,
-    action: e.action,
-    actorName: e.actor_name,
-    balanceBefore: n(e.balance_before),
-    balanceAfter: n(e.balance_after),
-    details: e.details ?? {},
-    reason: e.reason,
-    occurredAt: toIso(e.occurred_at),
-  });
-};
 
 // ── TASK-050 keyset pagination (ADR-LeaveTrack-E017) ──────────────────────────
 
@@ -231,7 +195,6 @@ type PolicyRow = {
   next_id: string | null;
   next_rate: unknown;
   next_from: string | null;
-  recoveries: { period: string; amount: number }[];
 };
 
 const policyViewOf = (r: PolicyRow) => ({
@@ -250,24 +213,12 @@ const policyViewOf = (r: PolicyRow) => ({
           accrualPerMonth: toNumber(r.next_rate),
           effectiveFrom: r.next_from!,
         },
-  upcomingRecoveries: r.recoveries.map((x) => ({
-    period: x.period,
-    amount: toNumber(x.amount),
-  })),
 });
 
 /** TASK-039 / TASK-073: one row per (user, type); `$1` is the current period. */
 const POLICY_COLUMNS = `u.id user_id, u.name user_name, u.role::text, t.id leave_type_id,
               t.name type_name, cur.accrual_per_month current_rate,
-              nxt.id next_id, nxt.accrual_per_month next_rate, nxt.effective_from::text next_from,
-              coalesce((
-                select jsonb_agg(jsonb_build_object('period', rc.period::text, 'amount', rc.amount)
-                                 order by rc.period, rc.resolution_id)
-                  from balance_recoveries rc
-                  join balance_resolutions r on r.id = rc.resolution_id
-                 where r.user_id = pairs.user_id and r.leave_type_id = pairs.leave_type_id
-                   and r.status in ('accepted', 'finalized') and rc.applied_at is null
-              ), '[]'::jsonb) recoveries`;
+              nxt.id next_id, nxt.accrual_per_month next_rate, nxt.effective_from::text next_from`;
 const POLICY_JOINS = `
          join users u on u.id = pairs.user_id
          join leave_types t on t.id = pairs.leave_type_id
@@ -311,37 +262,6 @@ const holidayViewOf = (h: HolidayRow) => ({
   removedBy: h.removed_by,
   createdByName: h.created_by_name,
   removedByName: h.removed_by_name,
-});
-
-type QueueRow = {
-  user_id: string;
-  user_name: string;
-  leave_type_id: string;
-  type_name: LeaveTypeName;
-  balance: unknown;
-  accrual: unknown;
-};
-const QUEUE_COLUMNS = `u.id user_id, u.name user_name, t.id leave_type_id, t.name type_name,
-  b.balance, coalesce(p.accrual_per_month, 0) accrual`;
-/** `$1` is the current period. */
-const QUEUE_FROM = `leave_balances b
-  join users u on u.id = b.user_id
-  join leave_types t on t.id = b.leave_type_id
-  left join public.policy_rates_at($1::date) p
-    on p.user_id = b.user_id and p.leave_type_id = b.leave_type_id`;
-// TASK-038: never CTO (D-6).
-const QUEUE_WHERE = `t.tracks_balance and t.accrues and b.balance < 0 and $1::date is not null
-  and not exists (select 1 from balance_resolutions r
-                   where r.user_id = b.user_id and r.leave_type_id = b.leave_type_id
-                     and r.status in ('proposed', 'declined'))`;
-const queueRowOf = (r: QueueRow) => ({
-  userId: r.user_id,
-  userName: r.user_name,
-  leaveTypeId: r.leave_type_id,
-  leaveType: r.type_name,
-  balance: toNumber(r.balance),
-  deficit: -toNumber(r.balance),
-  accrualPerMonth: toNumber(r.accrual),
 });
 
 type WorkRow = WorkRequestRow & {
@@ -510,7 +430,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
               [approverId, people],
             ),
             sql.query<QueuePendingRow>(
-              `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text, r.days
+              `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text, r.days, r.unpaid_days
                  from leave_requests r
                 where public.can_decide($1, r.user_id) and r.status = 'pending'
                   and not r.is_deleted and r.user_id = any($2::uuid[])`,
@@ -562,8 +482,14 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
             where user_id = $1`,
           [userId, currentPeriod(new Date())],
         ),
-        sql.query<{ leave_type_id: string; start_date: string; end_date: string; days: number }>(
-          `select leave_type_id, start_date::text, end_date::text, days from leave_requests
+        sql.query<{
+          leave_type_id: string;
+          start_date: string;
+          end_date: string;
+          days: number;
+          unpaid_days: number;
+        }>(
+          `select leave_type_id, start_date::text, end_date::text, days, unpaid_days from leave_requests
            where user_id = $1 and status = 'pending' and not is_deleted`,
           [userId],
         ),
@@ -586,6 +512,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           startDate: p.start_date,
           endDate: p.end_date,
           days: p.days,
+          unpaidDays: toNumber(p.unpaid_days),
         })),
         lastAccrualAt: accrual?.ran_at == null ? null : toIso(accrual.ran_at),
       });
@@ -594,7 +521,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     async listMyRequests(userId) {
       // Served by leave_requests_user_created_idx (user_id, created_at desc).
       const rows = await sql.query<RequestRow>(
-        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
+        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.unpaid_days, r.reason,
                 r.status::text, r.created_at, r.decided_at, d.name decided_by_name,
                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting
          from leave_requests r
@@ -620,7 +547,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       const [rows, balances, pending] = await Promise.all([
         sql.query<TeamRow>(
           `select r.id, r.user_id, r.leave_type_id, t.name type_name, t.tracks_balance,
-                  r.start_date::text, r.end_date::text, r.days, r.reason, r.status::text,
+                  r.start_date::text, r.end_date::text, r.days, r.unpaid_days, r.reason, r.status::text,
                   r.created_at, r.decided_at, d.name decided_by_name,
                   u.name employee_name, u.email employee_email,
                   case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting
@@ -640,7 +567,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
           [approverId],
         ),
         sql.query<QueuePendingRow>(
-          `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text, r.days
+          `select r.id, r.user_id, r.leave_type_id, r.start_date::text, r.end_date::text, r.days, r.unpaid_days
            from leave_requests r
            where public.can_decide($1, r.user_id) and r.status = 'pending' and not r.is_deleted`,
           [approverId],
@@ -687,6 +614,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         start_date: string;
         end_date: string;
         days: number; // TASK-038: stored at submission
+        unpaid_days: number; // TASK-084
         reason: string;
         status: RequestStatus;
         created_at: unknown;
@@ -696,7 +624,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         decision_reason: string | null;
         awaiting: string | null;
       }>(
-        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
+        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.unpaid_days, r.reason,
                 r.status::text, r.created_at, r.decided_at, r.decided_by,
                 d.name decided_by_name, r.decision_reason,
                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting
@@ -741,6 +669,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
               startDate: r.start_date,
               endDate: r.end_date,
               days: r.days,
+              unpaidDays: toNumber(r.unpaid_days),
               reason: r.reason,
               status: r.status,
               createdAt: toIso(r.created_at),
@@ -958,142 +887,11 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       return { currentPeriod: period, currentMonthAccrued: row?.accrued ?? false };
     },
 
-    // TASK-032 (AC1): the queue is filtered in SQL — tracked types, balance < 0, no open resolution.
-    async listResolutionQueue() {
-      const rows = await sql.query<QueueRow>(
-        `select ${QUEUE_COLUMNS} from ${QUEUE_FROM}
-          where ${QUEUE_WHERE}
-          order by b.balance, u.name`,
-        [currentPeriod(new Date())],
-      );
-      return rows.map(queueRowOf);
-    },
-
-    async listResolutionQueueTable(request) {
-      const page = await numbered<QueueRow, SortOf<"resolutionQueue">>(sql, request, {
-        select: QUEUE_COLUMNS,
-        from: QUEUE_FROM,
-        where: QUEUE_WHERE,
-        params: [currentPeriod(new Date())],
-        ts: "'epoch'::timestamptz", // computed from current balances: nothing is "newer"
-        id: "b.user_id, b.leave_type_id",
-        sorts: {
-          deficit: "-b.balance",
-          employee: "lower(u.name)",
-          type: "t.name",
-          accrual: "coalesce(p.accrual_per_month, 0)",
-        },
-        tie: { deficit: "lower(u.name)", type: "lower(u.name)", accrual: "lower(u.name)" },
-      });
-      return { ...page, items: page.items.map(queueRowOf) };
-    },
-
-    async listResolutionsTable(group, request) {
-      const page = await numbered<ResolutionViewRow, SortOf<"resolutions">>(sql, request, {
-        select: RESOLUTION_VIEW_COLUMNS,
-        from: RESOLUTION_VIEW_FROM,
-        where: `r.status = any(string_to_array($1::text, ','))`,
-        params: [RESOLUTION_GROUP_STATUSES[group].join(",")],
-        ts: "r.proposed_at",
-        id: "r.id",
-        sorts: {
-          proposed: "r.proposed_at",
-          employee: "lower(u.name)",
-          type: "t.name",
-          status: "r.status::text",
-          respond: "r.respond_by",
-        },
-      });
-      return { ...page, items: page.items.map(toResolutionView) };
-    },
-
-    async listResolutions(group) {
-      const rows = await sql.query<ResolutionViewRow>(
-        `${RESOLUTION_VIEW_SQL} where r.status = any($1::text[]) order by r.proposed_at desc, r.id`,
-        [RESOLUTION_GROUP_STATUSES[group]],
-      );
-      return rows.map(toResolutionView);
-    },
-
-    // TASK-033: the employee's own latest resolution (open, or closed in the last 30 days).
-    async getMyResolution(userId) {
-      const [row] = await sql.query<ResolutionViewRow>(
-        `${RESOLUTION_VIEW_SQL}
-          where r.user_id = $1 and r.status <> 'superseded'
-            and (r.status in ('proposed', 'declined') or r.closed_at > now() - interval '30 days')
-          order by r.proposed_at desc, r.id limit 1`,
-        [userId],
-      );
-      return row ? toResolutionView(row) : null;
-    },
-
-    // TASK-036 (US-12 AC3): own rows only — scoped in SQL by the resolution's user.
-    async getMyRecoverySchedule(userId) {
-      const rows = await sql.query<{
-        resolution_id: string;
-        type_name: LeaveTypeName;
-        period: string;
-        amount: unknown;
-        applied_at: unknown;
-      }>(
-        `select rc.resolution_id, t.name type_name, rc.period::text period, rc.amount,
-                rc.applied_at
-           from balance_recoveries rc
-           join balance_resolutions r on r.id = rc.resolution_id
-           join leave_types t on t.id = r.leave_type_id
-          where r.user_id = $1 and r.status in ('accepted', 'finalized')
-          order by rc.period, rc.resolution_id`,
-        [userId],
-      );
-      return rows.map((r) => ({
-        resolutionId: r.resolution_id,
-        leaveType: r.type_name,
-        period: r.period,
-        amount: toNumber(r.amount),
-        appliedAt: r.applied_at === null ? null : toIso(r.applied_at),
-      }));
-    },
-
-    // TASK-036: own approved requests whose approval ledger row went below zero.
-    async listOverdrawnRequestIds(userId) {
-      const rows = await sql.query<{ id: string }>(
-        `select lr.id
-           from balance_ledger l
-           join leave_requests lr on lr.id = l.leave_request_id
-          where l.user_id = $1 and l.source = 'approval' and l.balance_after < 0
-            and lr.user_id = $1 and lr.status = 'approved' and not lr.is_deleted
-          order by lr.id`,
-        [userId],
-      );
-      return rows.map((r) => r.id);
-    },
-
-    // TASK-036 (AC2): HR audit — every resolution event, same filters and cap as listAudit.
-    async listResolutionEvents(filter) {
-      const rows = await sql.query<ResolutionEventRow>(
-        `select e.id, e.resolution_id, u.name employee_name, t.name type_name, e.action,
-                act.name actor_name, e.balance_before, e.balance_after, e.details, e.reason,
-                e.occurred_at
-           from balance_resolution_events e
-           join balance_resolutions r on r.id = e.resolution_id
-           join users u on u.id = r.user_id
-           join leave_types t on t.id = r.leave_type_id
-           left join users act on act.id = e.actor_id
-          where ($1::uuid is null or r.user_id = $1::uuid)
-            and ($2::date is null or public.pht_date(e.occurred_at) >= $2::date)
-            and ($3::date is null or public.pht_date(e.occurred_at) <= $3::date)
-          order by e.occurred_at desc, e.id
-          limit $4`,
-        [filter.employeeId ?? null, filter.from ?? null, filter.to ?? null, AUDIT_LOG_LIMIT],
-      );
-      return rows.map(resolutionEventOf);
-    },
-
     // ── TASK-072: numbered pages. Each list's FROM / WHERE is written once and shared by its
     // rows, total and newer-records statements. ORDER BY comes only from the maps below. ──
     async listMyRequestsTable(userId, filter, request) {
       const page = await numbered<RequestRow, SortOf<"mine">>(sql, request, {
-        select: `r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
+        select: `r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.unpaid_days, r.reason,
                  r.status::text, r.created_at, r.decided_at, d.name decided_by_name,
                  case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting`,
         from: `leave_requests r
@@ -1127,7 +925,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     async listTeamRequestsTable(approverId, filter, request) {
       const page = await numbered<TeamRow, SortOf<"queue">>(sql, request, {
         select: `r.id, r.user_id, r.leave_type_id, t.name type_name, t.tracks_balance,
-                 r.start_date::text, r.end_date::text, r.days, r.reason, r.status::text,
+                 r.start_date::text, r.end_date::text, r.days, r.unpaid_days, r.reason, r.status::text,
                  r.created_at, r.decided_at, d.name decided_by_name,
                  u.name employee_name, u.email employee_email,
                  case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting`,
@@ -1196,43 +994,11 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       return { ...page, items: page.items.map(auditViewOf) };
     },
 
-    async listResolutionEventsTable(filter, request) {
-      const page = await numbered<ResolutionEventRow, SortOf<"res">>(sql, request, {
-        select: `e.id, e.resolution_id, u.name employee_name, t.name type_name, e.action,
-                 act.name actor_name, e.balance_before, e.balance_after, e.details, e.reason,
-                 e.occurred_at`,
-        from: `balance_resolution_events e
-               join balance_resolutions r on r.id = e.resolution_id
-               join users u on u.id = r.user_id
-               join leave_types t on t.id = r.leave_type_id
-               left join users act on act.id = e.actor_id`,
-        where: `($1::uuid is null or r.user_id = $1::uuid)
-                and ($2::date is null or public.pht_date(e.occurred_at) >= $2::date)
-                and ($3::date is null or public.pht_date(e.occurred_at) <= $3::date)
-                and ($4::uuid is null or r.leave_type_id = $4::uuid)`,
-        params: [
-          filter.employeeId ?? null,
-          filter.from ?? null,
-          filter.to ?? null,
-          filter.leaveTypeId ?? null,
-        ],
-        ts: "e.occurred_at",
-        id: "e.id",
-        sorts: {
-          when: "e.occurred_at",
-          action: "e.action",
-          employee: "lower(u.name)",
-          by: "lower(act.name)",
-        },
-      });
-      return { ...page, items: page.items.map(resolutionEventOf) };
-    },
-
     // ── TASK-050: paged, filtered lists ─────────────────────────────────────
     async listMyRequestsPage(userId, filter, { limit, after }) {
       const size = clampPageSize(limit);
       const rows = await sql.query<RequestRow & { cursor_ts: string }>(
-        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.reason,
+        `select r.id, t.name type_name, r.start_date::text, r.end_date::text, r.days, r.unpaid_days, r.reason,
                 r.status::text, r.created_at, r.decided_at, d.name decided_by_name,
                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting,
                 ${cursorTs("r.created_at")} cursor_ts
@@ -1272,7 +1038,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       const size = clampPageSize(limit);
       const rows = await sql.query<TeamRow & { cursor_ts: string }>(
         `select r.id, r.user_id, r.leave_type_id, t.name type_name, t.tracks_balance,
-                r.start_date::text, r.end_date::text, r.days, r.reason, r.status::text,
+                r.start_date::text, r.end_date::text, r.days, r.unpaid_days, r.reason, r.status::text,
                 r.created_at, r.decided_at, d.name decided_by_name,
                 u.name employee_name, u.email employee_email,
                 case when r.status = 'pending' then public.approver_label(r.user_id) end awaiting,
@@ -1357,43 +1123,6 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
         filters: filterRecord(filter),
         position: (r) => ({ t: r.cursor_ts, i: r.id }),
         item: auditViewOf,
-      });
-    },
-
-    async listResolutionEventsPage(filter, { limit, after }) {
-      const size = clampPageSize(limit);
-      const rows = await sql.query<ResolutionEventRow & { cursor_ts: string }>(
-        `select e.id, e.resolution_id, u.name employee_name, t.name type_name, e.action,
-                act.name actor_name, e.balance_before, e.balance_after, e.details, e.reason,
-                e.occurred_at, ${cursorTs("e.occurred_at")} cursor_ts
-           from balance_resolution_events e
-           join balance_resolutions r on r.id = e.resolution_id
-           join users u on u.id = r.user_id
-           join leave_types t on t.id = r.leave_type_id
-           left join users act on act.id = e.actor_id
-          where ($1::uuid is null or r.user_id = $1::uuid)
-            and ($2::date is null or public.pht_date(e.occurred_at) >= $2::date)
-            and ($3::date is null or public.pht_date(e.occurred_at) <= $3::date)
-            and ($4::uuid is null or r.leave_type_id = $4::uuid)
-            and ${afterCursor("e.occurred_at", "e.id", 5, 6)}
-          order by e.occurred_at desc, e.id
-          limit $7`,
-        [
-          filter.employeeId ?? null,
-          filter.from ?? null,
-          filter.to ?? null,
-          filter.leaveTypeId ?? null,
-          after?.t ?? null,
-          after?.i ?? null,
-          size + 1,
-        ],
-      );
-      return toPage(rows, {
-        size,
-        kind: "res",
-        filters: filterRecord(filter),
-        position: (r) => ({ t: r.cursor_ts, i: r.id }),
-        item: resolutionEventOf,
       });
     },
 

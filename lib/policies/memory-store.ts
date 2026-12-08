@@ -53,29 +53,7 @@ export const memoryPolicyStore: PolicyStore = {
       withdrawnBy: null,
     };
     mockDb.leavePolicyVersions.push(version);
-    const resolutions = new Set(
-      mockDb.balanceResolutions
-        .filter(
-          (r) =>
-            r.userId === input.userId &&
-            r.leaveTypeId === input.leaveTypeId &&
-            (r.status === "accepted" || r.status === "finalized"),
-        )
-        .map((r) => r.id),
-    );
-    const recoveriesAboveRate = mockDb.balanceRecoveries
-      .filter(
-        (rc) =>
-          resolutions.has(rc.resolutionId) &&
-          rc.appliedAt === null &&
-          rc.period >= input.effectiveFrom &&
-          rc.amount > input.accrualPerMonth,
-      )
-      .sort(
-        (a, b) => a.period.localeCompare(b.period) || a.resolutionId.localeCompare(b.resolutionId),
-      )
-      .map((rc) => ({ period: rc.period, amount: rc.amount }));
-    return { ok: true, version: { ...version }, recoveriesAboveRate };
+    return { ok: true, version: { ...version } };
   },
 
   async withdrawWithAudit({ versionId, actorId }) {

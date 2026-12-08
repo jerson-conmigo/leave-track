@@ -168,6 +168,7 @@ async function memory(): Promise<Backend> {
         createdAt: new Date().toISOString(),
         days: calendarDays(start, end),
         dayCountRule: "calendar",
+        unpaidDays: 0,
       });
       return id;
     },
@@ -239,6 +240,7 @@ describe.each<[string, () => Promise<Backend>]>([
   });
 
   it("a holiday added or removed AFTER submission never changes the stored count or the deduction", async () => {
+    await cancelLeaveRequest({ userId: ana }, ANA_YEAR_END, { store: b.cancel }); // frees Ana's Vacation (TASK-084)
     const { request } = await submit(future("2027-03-01"), future("2027-03-05")); // 5
     await holiday(future("2027-03-03"));
     expect(await b.row(request.id)).toEqual({ days: 5, rule: "business" });
@@ -355,6 +357,7 @@ describe("postgres only — the database keeps counts fixed and consistent", () 
 
   it("ledger reconciliation still holds after business-day approvals and a cancellation", async () => {
     const b = await postgres();
+    await cancelLeaveRequest({ userId: ana }, ANA_YEAR_END, { store: b.cancel }); // frees Ana's Vacation (TASK-084)
     const submit = (s: string, e: string) =>
       submitLeaveRequest(
         { userId: ana },
@@ -386,6 +389,7 @@ describe("postgres only — the database keeps counts fixed and consistent", () 
 describe("parity — memory vs Postgres", () => {
   it("same stored counts, refusals and ledger for one script", async () => {
     const script = async (b: Backend) => {
+      await cancelLeaveRequest({ userId: ana }, ANA_YEAR_END, { store: b.cancel }); // frees Ana's Vacation (TASK-084)
       await addHoliday(
         HR,
         { date: future("2027-03-03"), name: "Mid-week", kind: "company" },

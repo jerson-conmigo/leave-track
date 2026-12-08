@@ -31,7 +31,7 @@ import { future } from "../support/dates";
  * TASK-059 — CTO integrity hardening (TASK-038 audit M1 + M2), on BOTH stores:
  *  M1  a non-accruing balance (CTO) never goes below zero — not by two approvals that each fit,
  *      not by an HR Admin's approval (no override for CTO, D-6 decided), not by two submissions
- *      racing the balance check; accruing types keep the HR override + NEGATIVE_BALANCE warning.
+ *      racing the balance check; accruing types split the excess into unpaid days (TASK-084).
  *  M2  every compensation ledger row is linked to its work request (and, in Postgres, the
  *      database refuses a credit that doesn't match an approved CTO request — see the
  *      "postgres only" block).
@@ -266,11 +266,13 @@ describe.each<[string, () => Promise<Backend>]>([
     expect(await b.status(req.id)).toBe("pending");
   });
 
-  it("AC2: accruing types keep the HR override — approval below zero succeeds with NEGATIVE_BALANCE", async () => {
+  it("AC2 (TASK-084): accruing types never go below zero — the excess is unpaid", async () => {
     const { request } = await leave(ana, "2027-04-05", "2027-04-30", Vacation); // 20 working days
-    const res = await approve(ben, request.id);
-    expect(res.warnings).toEqual([expect.objectContaining({ code: "NEGATIVE_BALANCE" })]);
-    expect(await b.balance(ana, Vacation)).toBeLessThan(0);
+    expect(request.unpaidDays).toBeGreaterThan(0);
+    await approve(ben, request.id);
+    // Ana held 11 of her 11.25 in a pending request: only 0.25 was payable, the rest is unpaid.
+    expect(request.unpaidDays).toBe(19.75);
+    expect(await b.balance(ana, Vacation)).toBe(11);
   });
 
   it("AC1/AC3: two CTO submissions racing the balance check — exactly one is accepted", async () => {
@@ -393,7 +395,7 @@ describe("postgres only — the database enforces it (application checks bypasse
     expect(rows).toEqual([{ w: W.approved }]);
   });
 
-  it("AC1: the floor trigger refuses a negative CTO balance from any writer; accruing types may still go negative", async () => {
+  it("AC1: the floor trigger refuses a negative CTO balance from any writer; accruing types can't go negative either", async () => {
     const floor = { code: "23514", constraint: "leave_balances_non_accruing_floor" };
     await db.query(
       `insert into leave_balances (user_id, leave_type_id, balance) values ($1, $2, 1)`,
@@ -421,9 +423,12 @@ describe("postgres only — the database enforces it (application checks bypasse
         )
       ).rows[0]!.b,
     ).toBe("1.00");
-    await db.query(
-      `update leave_balances set balance = -3 where user_id = $1 and leave_type_id = $2`,
-      [ana, Vacation],
-    );
+    // TASK-084: no accruing balance goes below zero either.
+    await expect(
+      db.query(`update leave_balances set balance = -3 where user_id = $1 and leave_type_id = $2`, [
+        ana,
+        Vacation,
+      ]),
+    ).rejects.toMatchObject({ code: "23514", constraint: "leave_balances_non_negative" });
   });
 });

@@ -24,7 +24,7 @@ const json = (body: unknown) => ({
 });
 
 describe("Unpaid over HTTP", () => {
-  it("POST /api/leave-requests: 90 days of Unpaid (the maximum) → 201 with no warnings; approval → 200, no balance change", async () => {
+  it("POST /api/leave-requests: 90 days of Unpaid (the maximum) → 201 with no unpaid split; approval → 200, no balance change", async () => {
     const balancesBefore = structuredClone(mockDb.leaveBalances);
     getSession.mockResolvedValue(session(USER_IDS.ana, "employee"));
     const [from, to] = [future("2027-05-01"), future("2027-07-29")]; // 90 calendar days
@@ -48,7 +48,7 @@ describe("Unpaid over HTTP", () => {
       days: workingDays(from, to),
       status: "pending",
     });
-    expect(data.warnings).toEqual([]);
+    expect(data.request.unpaidDays).toBe(0);
 
     getSession.mockResolvedValue(session(USER_IDS.ben, "manager"));
     const id = data.request.id as string;
@@ -60,7 +60,6 @@ describe("Unpaid over HTTP", () => {
       { params: Promise.resolve({ id }) },
     );
     expect(dec.status).toBe(200);
-    expect((await dec.json()).data.warnings).toEqual([]);
     expect(mockDb.leaveBalances).toEqual(balancesBefore);
   });
 });
