@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796715936.9635415,
-    "seen": 1796715945.1463308,
-    "ast_hash": "e00c0f7edd75222b45b976d1dd902232",
+    "mtime": 1796732999.1918645,
+    "seen": 1796733008.326045,
+    "ast_hash": "62b9cbafeb422912e098d070fe6f7700",
     "semantic_hash": ""
   },
   ".claude/settings.json": {
@@ -4239,6 +4239,12 @@
     "mtime": 1796730595.5100303,
     "seen": 1796730611.602483,
     "ast_hash": "be43eef88cf18734dbdf4fee913b04f4",
+    "semantic_hash": ""
+  },
+  "scripts/hosted-migrate.mjs": {
+    "mtime": 1796733011.5094411,
+    "seen": 1796733022.0160398,
+    "ast_hash": "e3ec5ad43a70666481842be9767d6519",
     "semantic_hash": ""
   }
 }
