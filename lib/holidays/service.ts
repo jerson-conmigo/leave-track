@@ -1,6 +1,6 @@
 import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
-import { todayUtc } from "@/lib/data/dates";
+import { phtToday } from "@/lib/time";
 import type { Holiday } from "@/lib/data/types";
 import type { HolidayStore } from "@/lib/holidays/store";
 import { AddHolidaySchema, RemoveHolidaySchema } from "@/lib/holidays/validation";
@@ -55,7 +55,7 @@ export async function removeHoliday(
   const outcome = await store.remove({
     id: parsed.data.id,
     actorId: session.userId,
-    today: todayUtc(now),
+    today: phtToday(now),
   });
   if (!outcome.ok) {
     if (outcome.reason === "not_found")

@@ -174,15 +174,15 @@ describe("AC2 — soft-deleted records are excluded, but still exist (no purge)"
   });
 });
 
-describe("date filters — identical UTC semantics in Postgres and mock", () => {
-  it("listAudit from/to are inclusive on the UTC date of occurredAt", async () => {
+describe("date filters — identical Philippine-date semantics in Postgres and mock", () => {
+  it("listAudit from/to are inclusive on the Philippine date of occurredAt", async () => {
     // Seed events on 2026-11-19: Lena 06:55 + 08:10 (submitted/approved), Jordan 11:05.
     const day = await repo.listAudit({ from: "2026-11-19", to: "2026-11-19" });
     expect(day.length).toBeGreaterThan(0);
     expect(day.every((e) => e.occurredAt.startsWith("2026-11-19"))).toBe(true);
   });
 
-  it("a timestamp at 23:30 UTC belongs to that UTC day, not the next (boundary)", async () => {
+  it("a timestamp at 23:30 UTC belongs to the NEXT Philippine day (07:30 PHT, boundary, TASK-065)", async () => {
     await db.query(`set time zone 'Pacific/Auckland'`); // session TZ must not matter
     // A fixture row with a fixed historical created_at (TASK-027: via the seed's escape hatch).
     const [fresh] = await asHistorical(db, async (tx) => {
@@ -206,15 +206,15 @@ describe("date filters — identical UTC semantics in Postgres and mock", () => 
     const on26 = (await repo.listAudit({ from: "2026-11-26", to: "2026-11-26" })).map(
       (e) => e.requestId,
     );
-    expect(on25).toContain(fresh!.id);
-    expect(on26).not.toContain(fresh!.id);
+    expect(on26).toContain(fresh!.id);
+    expect(on25).not.toContain(fresh!.id);
     const hist25 = await repo.getEmployeeAuditHistory(USER_IDS.diego, {
       from: "2026-11-25",
       to: "2026-11-25",
     });
     const hist26 = await repo.getEmployeeAuditHistory(USER_IDS.diego, { from: "2026-11-26" });
-    expect(hist25!.requests.map((r) => r.id)).toEqual([fresh!.id]);
-    expect(hist26!.requests.map((r) => r.id)).not.toContain(fresh!.id);
+    expect(hist26!.requests.map((r) => r.id)).toContain(fresh!.id);
+    expect(hist25!.requests.map((r) => r.id)).not.toContain(fresh!.id);
   });
 
   it.each([
@@ -266,11 +266,11 @@ describe("policies and org stats (B13 closed)", () => {
   it.each([
     ["Nov 2026 (Lena, Nov 19)", new Date("2026-11-26T12:00:00Z"), 1],
     ["Oct 2026 (Ana, Oct 6)", new Date("2026-10-15T00:00:00Z"), 1],
-    ["Jul 2026 (Summer trip, Jul 21)", new Date("2026-07-31T23:59:59Z"), 1],
-    ["Aug 2026 (none — Jul 21 is outside)", new Date("2026-08-01T00:00:00Z"), 0],
+    ["Jul 2026 (Summer trip, Jul 21)", new Date("2026-07-31T15:59:59Z"), 1], // 23:59:59 PHT
+    ["Aug 2026 (none — Jul 21 is outside)", new Date("2026-07-31T16:00:00Z"), 0], // 00:00 PHT, 1 Aug
     ["Jan 2027 (none)", new Date("2027-01-10T00:00:00Z"), 0],
   ])(
-    "getOrgStats uses the real UTC month of `now` — %s, parity with mock",
+    "getOrgStats uses the Philippine month of `now` — %s, parity with mock",
     async (_l, now, approved) => {
       const pg = await repo.getOrgStats(now);
       expect(pg).toEqual(await mockRepository.getOrgStats(now));

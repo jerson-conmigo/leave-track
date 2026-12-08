@@ -210,13 +210,13 @@ describe.each<[string, () => Promise<Backend>]>([
       });
     });
 
-    it("at most once per UTC day: a re-run the same day writes nothing; the next UTC day writes one", async () => {
+    it("at most once per Philippine day: a re-run the same day writes nothing; the next PHT day writes one", async () => {
       await b.onlySamPending(at(NOV_25, -10 * D));
-      const lateNight = new Date("2026-11-25T23:59:59.000Z");
+      const lateNight = new Date("2026-11-25T15:59:59.000Z"); // 23:59:59 PHT
       expect((await run(NOV_25)).approvalReminders).toBe(1);
-      expect((await run(lateNight)).approvalReminders).toBe(0); // still 2026-11-25 in UTC
+      expect((await run(lateNight)).approvalReminders).toBe(0); // still 2026-11-25 in PHT
       expect(await b.nudges()).toHaveLength(1);
-      expect((await run(new Date("2026-11-26T00:00:00.000Z"))).approvalReminders).toBe(1);
+      expect((await run(new Date("2026-11-25T16:00:00.000Z"))).approvalReminders).toBe(1); // 00:00 PHT, 26 Nov
       expect((await b.nudges()).map((n) => n.key.slice(-10))).toEqual(["2026-11-25", "2026-11-26"]);
     });
 
@@ -269,9 +269,9 @@ describe.each<[string, () => Promise<Backend>]>([
       await b.onlySamPending(new Date("2026-12-01T00:00:00.000Z")); // never due in these runs
     });
 
-    it("UTC boundary: not on the 1st (23:59:59); from the 2nd (00:00) every HR Admin, with a monthly key", async () => {
-      expect((await run(new Date("2026-12-01T23:59:59.000Z"))).accrualAlerts).toBe(0);
-      expect((await run(new Date("2026-12-02T00:00:00.000Z"))).accrualAlerts).toBe(1);
+    it("PHT boundary: not on the 1st (23:59:59 PHT); from the 2nd (00:00 PHT) every HR Admin, with a monthly key", async () => {
+      expect((await run(new Date("2026-12-01T15:59:59.000Z"))).accrualAlerts).toBe(0);
+      expect((await run(new Date("2026-12-01T16:00:00.000Z"))).accrualAlerts).toBe(1);
       expect(await b.nudges()).toMatchObject([
         {
           type: "accrual.missed",
@@ -283,7 +283,7 @@ describe.each<[string, () => Promise<Backend>]>([
       ]);
     });
 
-    it("once per UTC month: daily re-runs for the rest of the month add nothing", async () => {
+    it("once per PHT month: daily re-runs for the rest of the month add nothing", async () => {
       expect((await run(new Date("2026-12-02T04:00:00.000Z"))).accrualAlerts).toBe(1);
       for (const day of ["02T20", "03T04", "15T04", "31T23"]) {
         const [d, h] = day.split("T");

@@ -1,34 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { utcDay, utcMonthBounds, withinUtcDays } from "@/lib/data/dates";
+import { daysBefore } from "@/lib/data/dates";
+import { phtMonthBounds, withinPhtDays } from "@/lib/time";
 
-/** UTC calendar-date semantics shared by the mock and (in SQL) the Postgres repository. */
-describe("lib/data/dates", () => {
-  it("utcDay normalises any offset to the UTC calendar date", () => {
-    expect(utcDay("2026-11-25T23:30:00.000Z")).toBe("2026-11-25");
-    expect(utcDay("2026-11-26T08:30:00+13:00")).toBe("2026-11-25"); // Auckland morning = UTC evening
-    expect(utcDay("2026-11-25T20:00:00-05:00")).toBe("2026-11-26"); // New York evening = next UTC day
+/** Philippine calendar-date semantics shared by the mock and (in SQL) `public.pht_date` (TASK-065). */
+describe("business-rule dates", () => {
+  it("daysBefore is plain calendar arithmetic across month and year ends", () => {
+    expect(daysBefore("2027-01-02", 3)).toBe("2026-12-30");
+    expect(daysBefore("2028-03-01", 1)).toBe("2028-02-29");
   });
 
-  it("withinUtcDays is inclusive and open-ended", () => {
-    const t = "2026-11-19T23:59:59.999Z";
-    expect(withinUtcDays(t, "2026-11-19", "2026-11-19")).toBe(true);
-    expect(withinUtcDays(t, "2026-11-20")).toBe(false);
-    expect(withinUtcDays(t, undefined, "2026-11-18")).toBe(false);
-    expect(withinUtcDays(t)).toBe(true);
+  it("withinPhtDays is inclusive, open-ended and uses the Manila date", () => {
+    const t = "2026-11-19T16:00:00.000Z"; // 00:00 on 20 Nov in Manila
+    expect(withinPhtDays(t, "2026-11-20", "2026-11-20")).toBe(true);
+    expect(withinPhtDays(t, undefined, "2026-11-19")).toBe(false);
+    expect(withinPhtDays("2026-11-19T15:59:59.999Z", "2026-11-19", "2026-11-19")).toBe(true);
+    expect(withinPhtDays(t)).toBe(true);
   });
 
-  it("utcMonthBounds returns [start, next start) and rolls over the year", () => {
-    expect(utcMonthBounds(new Date("2026-11-26T12:00:00Z"))).toEqual([
-      "2026-11-01T00:00:00.000Z",
-      "2026-12-01T00:00:00.000Z",
+  it("phtMonthBounds returns [start, next start) as UTC instants and rolls over the year", () => {
+    expect(phtMonthBounds(new Date("2026-11-26T12:00:00Z"))).toEqual([
+      "2026-10-31T16:00:00.000Z",
+      "2026-11-30T16:00:00.000Z",
     ]);
-    expect(utcMonthBounds(new Date("2026-12-31T23:59:59Z"))).toEqual([
-      "2026-12-01T00:00:00.000Z",
-      "2027-01-01T00:00:00.000Z",
+    expect(phtMonthBounds(new Date("2026-12-31T15:59:59Z"))).toEqual([
+      "2026-11-30T16:00:00.000Z",
+      "2026-12-31T16:00:00.000Z",
     ]);
-    // A local-time "Dec 1" that is still Nov 30 in UTC belongs to November.
-    expect(utcMonthBounds(new Date("2026-12-01T05:00:00+13:00"))[0]).toBe(
-      "2026-11-01T00:00:00.000Z",
-    );
+    // 16:00:00Z on the 31st is already January in Manila.
+    expect(phtMonthBounds(new Date("2026-12-31T16:00:00Z"))).toEqual([
+      "2026-12-31T16:00:00.000Z",
+      "2027-01-31T16:00:00.000Z",
+    ]);
   });
 });

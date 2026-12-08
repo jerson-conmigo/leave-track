@@ -112,7 +112,7 @@ TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
     (`/api-docs`, `/api/openapi.json`) are development only: 404 when deployed.
 12. **Request integrity is enforced in the database** (TASK-027, BR-13, ARCH D10): no overlapping
     pending/approved requests per person (`leave_requests_no_overlap`, an exclusion constraint),
-    at most 90 days (`leave_requests_max_length`, `MAX_REQUEST_DAYS`), no start before today (UTC)
+    at most 90 days (`leave_requests_max_length`, `MAX_REQUEST_DAYS`), no start before today (PHT)
     minus the type's allowance (`leave_requests_backdate_window` trigger). The submit service
     checks first for friendly 400s; the constraints are the backstop for races, mapped by
     `toAppError`. Only `supabase/seed.sql` and test fixtures (`asHistorical`) may load historical
@@ -128,7 +128,7 @@ TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
     channel only.
 14. **Withdraw / cancel** (TASK-028, US-16): only the requester (`user_id = :session_user` in the
     UPDATE itself); pending → withdrawn, approved → cancellable only while `start_date > today`
-    (UTC). Approved leave of a tracked type gets back exactly the approval's ledger delta
+    (PHT). Approved leave of a tracked type gets back exactly the approval's ledger delta
     (`cancellation:<request>` row, same statement as the balance credit). Status, balance,
     ledger, the `cancelled` audit row and the approvers' notification are one transaction.
     `cancelled_by` / `cancelled_at` record it; the approval's `decided_*` stay. A cancelled
@@ -140,7 +140,7 @@ TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
     CHECK, not enums. Every new constraint is mapped in `toAppError` (test-pinned). Proposing (TASK-032,
     `lib/resolutions/`): HR only and never their own balance; the store locks and RE-READS the
     balance and checks unpaid + recovery = the current deficit and monthly recovery ≤ the accrual
-    rate (start ≥ next month, UTC) inside the transaction; `respond_by` comes from `app_settings`
+    rate (start ≥ next month, PHT) inside the transaction; `respond_by` comes from `app_settings`
     in SQL, never from the client; resolution + event + notification are one transaction. Responding
     (TASK-033): every transition locks the row and re-checks status AND `respond_by > now()` in
     SQL, then runs a guarded `UPDATE … WHERE status = <expected> … RETURNING` whose empty result
@@ -247,8 +247,10 @@ TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
   lib/format.ts → lib/time.ts — never `formatDate` on a timestamp, which reads the UTC date; never `toLocale*`, `Intl.DateTimeFormat` or a zone
   name anywhere else (a structural test enforces it). Date-only values (`YYYY-MM-DD`) are calendar
   dates and are never converted. The business-rule clocks (past-start, cancel-before-start, accrual
-  months, audit date filters, nudges, Analytics ledger cutoffs) stay on UTC until TASK-065: between
-  00:00 and 08:00 PHT the UTC date is one day behind.
+  months, audit date filters, nudges, Analytics ledger cutoffs) are Philippine dates too (TASK-065):
+  `phtToday` / `phtDateOf` / `phtMonthOf` / `phtMonthBounds` in lib/time.ts, `public.pht_date()` in SQL
+  — never `now() at time zone 'utc'` or `toISOString().slice(0, 10)` for "today". Tests build "today"
+  with `phtToday` (tests/support/dates.ts).
 - Two-step verification (TASK-046, ADR-LeaveTrack-E014): `getSession()` refuses a session whose
   provider session isn't `aal2` when the users row is an HR Admin or the identity has a verified
   authenticator app (`lib/auth/mfa-policy.ts`) — on every request, never from token claims. Sign-in

@@ -36,6 +36,7 @@ import { businessDays } from "@/lib/calendar/business-days";
 import { leaveTypeLabel } from "@/lib/leave-types/labels";
 import type { CalendarHoliday } from "@/lib/calendar/day-kind";
 import { formatDayNumber, formatDays } from "@/lib/format";
+import { phtToday } from "@/lib/time";
 import {
   leaveRequestSchema,
   MAX_REQUEST_DAYS,
@@ -130,7 +131,7 @@ export function RequestForm({
   // TASK-027: date-picker hints only (the form is noValidate; the server decides). Earliest start =
   // today minus the selected type's allowance; latest end = start + 89 days (90 inclusive).
   const selectedType = leaveTypes.find((t) => t.id === leaveTypeId);
-  const earliestStart = shiftLocalDate(localToday(), -(selectedType?.maxBackdateDays ?? 0));
+  const earliestStart = shiftLocalDate(phtToday(), -(selectedType?.maxBackdateDays ?? 0));
   // Capped at the last date the page accepts (TASK-077).
   const latestEnd = startDate ? latestEndFor(startDate, maxRequestDays) || undefined : undefined;
   // Untracked types (Unpaid) are never balance-checked (US-08 AC2).
@@ -363,12 +364,6 @@ export function RequestForm({
       </form>
     </Form>
   );
-}
-
-/** The browser's local date, YYYY-MM-DD (a picker hint; the server uses UTC). */
-function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /** YYYY-MM-DD shifted by `days` calendar days. */

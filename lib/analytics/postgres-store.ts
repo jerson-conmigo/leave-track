@@ -47,7 +47,7 @@ export function createPostgresAnalyticsStore(sql: SqlClient): AnalyticsStore {
         `with ${ALLOWED_PEOPLE}
          select min(y)::int as first_year, max(y)::int as last_year
            from (
-             select extract(year from l.occurred_at at time zone 'UTC') as y
+             select extract(year from public.pht_date(l.occurred_at)) as y
                from balance_ledger l join allowed a on a.id = l.user_id
              union all
              select extract(year from r.start_date)
@@ -86,7 +86,7 @@ export function createPostgresAnalyticsStore(sql: SqlClient): AnalyticsStore {
         `with ${ALLOWED_PEOPLE},
          months as (
            select to_char(make_date($4::int, m, 1), 'YYYY-MM') as month,
-                  ((make_date($4::int, m, 1) + interval '1 month') at time zone 'UTC') as cutoff
+                  (((make_date($4::int, m, 1) + interval '1 month')::timestamp - interval '8 hours') at time zone 'UTC') as cutoff
              from generate_series(1, 12) m
          )
          select l.leave_type_id as type_id, mo.month, sum(l.delta)::text as balance

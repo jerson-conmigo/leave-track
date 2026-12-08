@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { currentPeriod, monthsToAccrue } from "@/lib/accrual/periods";
 
-describe("accrual periods (UTC months)", () => {
-  it("currentPeriod is the first of the UTC month", () => {
-    expect(currentPeriod(new Date("2026-12-31T23:59:59Z"))).toBe("2026-12-01");
-    expect(currentPeriod(new Date("2027-01-01T05:00:00+13:00"))).toBe("2026-12-01"); // still Dec in UTC
+describe("accrual periods (Philippine months, TASK-065)", () => {
+  it("currentPeriod is the first of the Philippine month", () => {
+    expect(currentPeriod(new Date("2026-12-31T15:59:59Z"))).toBe("2026-12-01");
+    // 16:00:00Z on the 31st is 00:00 on 1 Jan in Manila: the month turns there, not at 08:00 PHT.
+    expect(currentPeriod(new Date("2026-12-31T16:00:00Z"))).toBe("2027-01-01");
+    expect(currentPeriod(new Date("2026-11-30T16:00:00Z"))).toBe("2026-12-01");
+    expect(currentPeriod(new Date("2027-01-01T05:00:00+13:00"))).toBe("2027-01-01"); // = 16:00Z, 00:00 PHT
   });
 
   it("no run yet → only the current month", () => {

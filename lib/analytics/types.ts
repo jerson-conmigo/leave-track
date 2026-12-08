@@ -25,7 +25,7 @@ export type AnalyticsRaw = {
   /** First and last calendar year with activity in scope (null = none). */
   firstYear: number | null;
   lastYear: number | null;
-  /** Days of leave taken: approvals net of cancellations, per person, by the month the LEAVE starts (UTC). */
+  /** Days of leave taken: approvals net of cancellations, per person, by the month the LEAVE starts (a date, no zone). */
   usage: { userId: string; typeId: string; month: string; days: number }[];
   /** Balance at the END of each month = the sum of every ledger delta up to then (everyone covered). */
   balance: { typeId: string; month: string; balance: number }[];

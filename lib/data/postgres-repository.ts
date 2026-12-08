@@ -1,4 +1,5 @@
 import { availableForRequest, buildBalanceSummaries } from "@/lib/data/balance";
+import { phtMonthBounds } from "@/lib/time";
 import { RESOLUTION_GROUP_STATUSES, type ResolutionEventAction } from "@/lib/resolutions/types";
 import {
   RESOLUTION_VIEW_COLUMNS,
@@ -10,7 +11,7 @@ import {
 } from "@/lib/resolutions/views";
 import type { Notification } from "@/lib/notifications/types";
 import { currentPeriod } from "@/lib/accrual/periods";
-import { utcMonthBounds } from "@/lib/data/dates";
+
 import type { LeaveRepository } from "@/lib/data/repositories";
 import {
   AUDIT_LOG_LIMIT,
@@ -439,7 +440,7 @@ const notificationOf = (r: NotificationRow) =>
  * Postgres (migration completed in TASK-015 — backlog B13 closed).
  * All SQL is parameterised; enums are sent and read as text; soft-deleted
  * requests are excluded from every read (rows themselves are never deleted).
- * Date filters use `(ts at time zone 'UTC')::date` — identical to lib/data/dates.ts.
+ * Date filters use `public.pht_date(ts)` (Philippine date, TASK-065) — identical to lib/time.ts phtDateOf.
  */
 export function createPostgresRepository(sql: SqlClient): LeaveRepository {
   async function listLeaveTypes(): Promise<LeaveType[]> {
@@ -661,8 +662,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            join users act on act.id = a.actor_id
           where not r.is_deleted
             and ($1::uuid is null or r.user_id = $1::uuid)
-            and ($2::date is null or (a.occurred_at at time zone 'UTC')::date >= $2::date)
-            and ($3::date is null or (a.occurred_at at time zone 'UTC')::date <= $3::date)
+            and ($2::date is null or public.pht_date(a.occurred_at) >= $2::date)
+            and ($3::date is null or public.pht_date(a.occurred_at) <= $3::date)
           order by a.occurred_at desc, a.id
           limit $4`,
         [filter.employeeId ?? null, filter.from ?? null, filter.to ?? null, AUDIT_LOG_LIMIT],
@@ -703,8 +704,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            join leave_types t on t.id = r.leave_type_id
            left join users d on d.id = r.decided_by
           where r.user_id = $1 and not r.is_deleted
-            and ($2::date is null or (r.created_at at time zone 'UTC')::date >= $2::date)
-            and ($3::date is null or (r.created_at at time zone 'UTC')::date <= $3::date)
+            and ($2::date is null or public.pht_date(r.created_at) >= $2::date)
+            and ($3::date is null or public.pht_date(r.created_at) <= $3::date)
           order by r.created_at desc, r.id`,
         [userId, filter.from ?? null, filter.to ?? null],
       );
@@ -1079,8 +1080,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            join leave_types t on t.id = r.leave_type_id
            left join users act on act.id = e.actor_id
           where ($1::uuid is null or r.user_id = $1::uuid)
-            and ($2::date is null or (e.occurred_at at time zone 'UTC')::date >= $2::date)
-            and ($3::date is null or (e.occurred_at at time zone 'UTC')::date <= $3::date)
+            and ($2::date is null or public.pht_date(e.occurred_at) >= $2::date)
+            and ($3::date is null or public.pht_date(e.occurred_at) <= $3::date)
           order by e.occurred_at desc, e.id
           limit $4`,
         [filter.employeeId ?? null, filter.from ?? null, filter.to ?? null, AUDIT_LOG_LIMIT],
@@ -1171,8 +1172,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
                join users act on act.id = a.actor_id`,
         where: `not r.is_deleted
                 and ($1::uuid is null or r.user_id = $1::uuid)
-                and ($2::date is null or (a.occurred_at at time zone 'UTC')::date >= $2::date)
-                and ($3::date is null or (a.occurred_at at time zone 'UTC')::date <= $3::date)
+                and ($2::date is null or public.pht_date(a.occurred_at) >= $2::date)
+                and ($3::date is null or public.pht_date(a.occurred_at) <= $3::date)
                 and ($4::uuid is null or r.leave_type_id = $4::uuid)
                 and ($5::text is null or a.action::text = $5::text)`,
         params: [
@@ -1206,8 +1207,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
                join leave_types t on t.id = r.leave_type_id
                left join users act on act.id = e.actor_id`,
         where: `($1::uuid is null or r.user_id = $1::uuid)
-                and ($2::date is null or (e.occurred_at at time zone 'UTC')::date >= $2::date)
-                and ($3::date is null or (e.occurred_at at time zone 'UTC')::date <= $3::date)
+                and ($2::date is null or public.pht_date(e.occurred_at) >= $2::date)
+                and ($3::date is null or public.pht_date(e.occurred_at) <= $3::date)
                 and ($4::uuid is null or r.leave_type_id = $4::uuid)`,
         params: [
           filter.employeeId ?? null,
@@ -1332,8 +1333,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            join users act on act.id = a.actor_id
           where not r.is_deleted
             and ($1::uuid is null or r.user_id = $1::uuid)
-            and ($2::date is null or (a.occurred_at at time zone 'UTC')::date >= $2::date)
-            and ($3::date is null or (a.occurred_at at time zone 'UTC')::date <= $3::date)
+            and ($2::date is null or public.pht_date(a.occurred_at) >= $2::date)
+            and ($3::date is null or public.pht_date(a.occurred_at) <= $3::date)
             and ($4::uuid is null or r.leave_type_id = $4::uuid)
             and ($5::text is null or a.action::text = $5::text)
             and ${afterCursor("a.occurred_at", "a.id", 6, 7)}
@@ -1371,8 +1372,8 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
            join leave_types t on t.id = r.leave_type_id
            left join users act on act.id = e.actor_id
           where ($1::uuid is null or r.user_id = $1::uuid)
-            and ($2::date is null or (e.occurred_at at time zone 'UTC')::date >= $2::date)
-            and ($3::date is null or (e.occurred_at at time zone 'UTC')::date <= $3::date)
+            and ($2::date is null or public.pht_date(e.occurred_at) >= $2::date)
+            and ($3::date is null or public.pht_date(e.occurred_at) <= $3::date)
             and ($4::uuid is null or r.leave_type_id = $4::uuid)
             and ${afterCursor("e.occurred_at", "e.id", 5, 6)}
           order by e.occurred_at desc, e.id
@@ -1431,7 +1432,7 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
     },
 
     async getOrgStats(now = new Date()) {
-      const [monthStart, nextMonth] = utcMonthBounds(now);
+      const [monthStart, nextMonth] = phtMonthBounds(now);
       const [row] = await sql.query<{ pending: number; approved: number; with_policy: number }>(
         `select
            (select count(*)::int from leave_requests where status = 'pending' and not is_deleted) pending,

@@ -30,7 +30,7 @@ import { isWeekend } from "@/lib/calendar/business-days";
 
 /**
  * TASK-028 (US-16 AC3–AC4, BR-13) — withdraw a pending request / cancel approved leave, on BOTH
- * stores with one case table. Only the requester; approved leave only before its first day (UTC);
+ * stores with one case table. Only the requester; approved leave only before its first day (PHT);
  * the debit comes back exactly (reversing the approval's ledger row); status, balance, ledger,
  * audit row and the approvers' notification in one transaction. Dates are relative to today.
  */

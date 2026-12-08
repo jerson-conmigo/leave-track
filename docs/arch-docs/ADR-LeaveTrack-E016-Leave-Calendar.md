@@ -51,15 +51,34 @@ though its users work in Philippine Time.
   and client render the same text whatever the host or browser zone (tested under several host zones
   and in the browser under three zones, with no hydration errors). The calendar's default month,
   Today, Previous/Next and day boundaries are Philippine dates.
-- **Business-rule clocks stay on UTC in this task** (decision D2): past-start validation,
-  cancellation-before-start, accrual periods, audit date filters, nudges and Analytics' ledger
-  cutoffs. **Known inconsistency window:** between 00:00 and 08:00 PHT (16:00–24:00 UTC the previous
-  day) the UTC date is one day behind the Philippine date, so there the calendar and displayed
-  timestamps already say "tomorrow" while those rules still count "yesterday". Concretely: a start date
-  that has just ended in PHT is still accepted; leave starting "today" in PHT can still be cancelled until
-  08:00; the accrual month turns at 08:00 PHT on the 1st; audit "today" and month totals lag by up to 8
-  hours; nudges fire on UTC days; and a ledger row late on the last day PHT falls in the next month's
-  Analytics balance. **TASK-065** evaluates and aligns these (depends on this task).
+- **Business-rule clocks (TASK-065, 2026-12-08): moved to Philippine Time.** TASK-049 left them on
+  UTC (decision D2), so between 00:00 and 08:00 PHT (16:00–24:00 UTC the previous day) the calendar
+  and displayed timestamps said "tomorrow" while these rules still counted "yesterday". TASK-065
+  reviewed every rule; the Product Owner approved the recommended table below (a bare `/apply` on the
+  recommended plan, 2026-12-08), so **the window is removed, not accepted**. SQL and TypeScript use
+  the same fixed +08:00 shift: `public.pht_date(timestamptz)` (migration `20261228000000`) and
+  `lib/time.ts` (`phtToday`, `phtDateOf`, `phtMonthOf`, `phtMonthBounds`, `withinPhtDays`); the old
+  `todayUtc` / `utcMonthBounds` / `withinUtcDays` / `utcDay` were deleted so the compiler found every
+  caller.
+
+  | Rule | Decision | Where |
+  |---|---|---|
+  | Past-start validation | Moved | `leave_requests_backdate_guard` trigger, `submit.ts`, memory store, work requests' "no future work" check |
+  | Holiday "already started" (found while reviewing) | Moved | `holidays_append_only` trigger, `holidays/service.ts`, the Holidays page |
+  | Cancel before start | Moved | `cancel.ts`, the `cancellable` flag in `lib/data/views.ts` |
+  | Accrual month and period | Moved (with nudges) | `currentPeriod`; the recovery earliest start (`earliestRecoveryStart`) and the policy schedule's "this month" follow it |
+  | Audit date filters, org month stats | Moved | `public.pht_date(ts)` in the repository SQL, `withinPhtDays`, `phtMonthBounds` |
+  | Nudges (day, month) | Moved (with accrual) | `nudgeClock` |
+  | Analytics ledger cutoffs and years | Moved | `lib/analytics/*` (SQL cutoff = first instant of the next PHT month) |
+
+  **Stays on UTC (not a business-rule clock):** ISO "…Z" wire formats (`to_char(… at time zone 'UTC'
+  …)` in `lib/data/numbered.ts` and the notification payloads); instant-to-instant comparisons
+  (`respond_by` against `now()`, `sessions_valid_after`, idle timeouts); date arithmetic on date-only
+  values (`daysBefore`, `lib/calendar/*`, `policies/validation.ts`, `resolutions/apply.ts`), which
+  has no time zone. The scheduled jobs run at 02:00–04:00 UTC (10:00–12:00 PHT), the same date on
+  both clocks, so only manual runs inside the old window change. Migrations are forward-only: rows
+  already saved keep the decision they were made under. Pinned at 15:59:59Z / 16:00:00Z and at
+  month and year ends, memory and Postgres, in `tests/time/pht-business-rules.test.ts`.
 - **Layouts and accessibility.** The grid is a real table (caption, scoped Monday-first weekday
   headers, one cell per day); below `md` each cell is compact — the day number and a count that opens
   the day (single-letter weekday heads, so seven columns fit 320px even at 200% text); from `md` a cell
@@ -93,5 +112,5 @@ is_deleted` already serves. The remaining cost is the 500-row cap's per-row char
 - Positive: one scope rule for Analytics and the Calendar; no new index, table or dependency; the
   calendar cannot disagree with the stored day count; nothing private can reach the page; consistent
   Philippine-time display everywhere.
-- Negative: until TASK-065, a few rules still use UTC dates (the window above); a month with more
+- Negative: a month with more
   than 500 leave requests shows the first 500 (the person and team filters narrow it).

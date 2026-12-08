@@ -4,6 +4,7 @@ import type { AnalyticsView } from "@/lib/analytics/types";
 import { SCOPES_FOR_ROLE } from "@/lib/scope/types";
 import { parseAnalyticsParams } from "@/lib/analytics/validation";
 import { LEAVE_TYPE_NAMES } from "@/lib/data/types";
+import { phtMonthOf } from "@/lib/time";
 
 export { SCOPES_FOR_ROLE } from "@/lib/scope/types";
 
@@ -44,8 +45,8 @@ export async function loadAnalytics(
   deps: AnalyticsDeps,
 ): Promise<AnalyticsView> {
   const now = deps.now ?? new Date();
-  const currentYear = now.getUTCFullYear();
-  const currentMonth = `${currentYear}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const currentMonth = phtMonthOf(now); // Philippine month (TASK-065)
+  const currentYear = Number(currentMonth.slice(0, 4));
   const params = parseAnalyticsParams(rawParams);
   const available = [...SCOPES_FOR_ROLE[session.role]];
   const scope = params.view && available.includes(params.view) ? params.view : available[0]!;

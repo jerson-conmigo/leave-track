@@ -1,4 +1,5 @@
-import { daysBefore, todayUtc } from "@/lib/data/dates";
+import { daysBefore } from "@/lib/data/dates";
+import { phtToday } from "@/lib/time";
 import { hasKeepBothException, memoryWorkConflictFor } from "@/lib/data/mock/conflicts";
 import { appendLedger, atomically, mockDb } from "@/lib/data/mock/store";
 import { calendarDays } from "@/lib/format";
@@ -126,7 +127,7 @@ export const memorySubmitStore: SubmitStore = {
       throw dbError("23514", "leave_requests_max_length");
     }
     const type = mockDb.leaveTypes.find((t) => t.id === input.leaveTypeId);
-    if (input.startDate < daysBefore(todayUtc(), type?.maxBackdateDays ?? 0)) {
+    if (input.startDate < daysBefore(phtToday(), type?.maxBackdateDays ?? 0)) {
       throw dbError("23514", "leave_requests_backdate_window");
     }
     if (overlaps(input.userId, input.startDate, input.endDate)) {

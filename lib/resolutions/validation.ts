@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phtMonthOf } from "@/lib/time";
 
 /**
  * TASK-032 — a resolution proposal (shared by the dialog and the server, which re-validates).
@@ -45,11 +46,10 @@ export const ProposeResolutionSchema = splitRules(
 );
 export type ProposeResolutionInput = z.infer<typeof ProposeResolutionSchema>;
 
-/** The first day of the month after `now` (UTC) — the earliest recovery start (D-2). */
+/** The first day of the month after `now` (Philippine month, TASK-065) — the earliest recovery start (D-2). */
 export function earliestRecoveryStart(now: Date): string {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
-    .toISOString()
-    .slice(0, 10);
+  const [y, m] = phtMonthOf(now).split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10); // m is 1-based → next month
 }
 
 /** TASK-033 — why the employee declines (3–500 characters, trimmed). */

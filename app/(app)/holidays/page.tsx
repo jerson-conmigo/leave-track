@@ -5,7 +5,7 @@ import type { TableNav } from "@/components/table/table-nav";
 import { TableNotices, TablePagination } from "@/components/table/table-pagination";
 import { PageHeader } from "@/components/layout/page-header";
 import { requireRole } from "@/lib/auth/session";
-import { todayUtc } from "@/lib/data/dates";
+import { phtToday } from "@/lib/time";
 import { repository } from "@/lib/data/repositories";
 import { parseTableParams, tableParams } from "@/lib/pagination/offset";
 
@@ -43,7 +43,7 @@ export default async function HolidaysPage({ searchParams }: PageProps<"/holiday
       <div className="flex flex-col gap-4">
         <TableNotices nav={nav} request={request} result={result} />
         {result.total > 0 ? <SortControl nav={nav} /> : null}
-        <HolidayTable holidays={result.items} today={todayUtc()} nav={nav} />
+        <HolidayTable holidays={result.items} today={phtToday()} nav={nav} />
         {result.total > 0 ? <TablePagination nav={nav} result={result} /> : null}
       </div>
     </>

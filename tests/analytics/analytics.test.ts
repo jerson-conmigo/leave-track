@@ -310,7 +310,7 @@ describe.each<[string, () => Promise<Backend>]>([
 
     // Balance at the end of each month: every delta up to then.
     for (let m = 1; m <= 12; m++) {
-      const cutoff = Date.UTC(year, m, 1);
+      const cutoff = Date.UTC(year, m, 1) - 8 * 3_600_000; // first instant of the next PHT month (TASK-065)
       const sums = new Map<string, number>();
       for (const r of rows) {
         if (Date.parse(r.occurredAt) < cutoff) {

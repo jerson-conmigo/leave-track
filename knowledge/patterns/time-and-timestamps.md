@@ -17,9 +17,11 @@
   `TZ=America/Los_Angeles` and `TZ=Pacific/Auckland`.
 - **Boundaries to test:** 15:59:59Z vs 16:00:00Z (midnight in Manila), month ends, New Year,
   29 February.
-- **Business rules are a separate decision.** Past-start, cancel-before-start, accrual months, audit
-  filters, nudges and Analytics cutoffs still use UTC dates (TASK-065). Anything that shows a date to a
-  person already follows Philippine Time, so between 00:00 and 08:00 PHT the two disagree by a day.
+- **Business rules use Philippine dates too (TASK-065).** Past-start, cancel-before-start, accrual
+  months, audit filters, nudges and Analytics cutoffs read `phtToday` / `phtMonthOf` in TypeScript and
+  `public.pht_date(ts)` in SQL (one +08:00 shift, an argument so the boundary is testable without faking
+  `now()`). A test that builds "today" from `toISOString()` fails between 16:00 and 24:00 UTC: use
+  `phtToday`. What stays UTC is wire formats, instant comparisons and date-only arithmetic.
 - **Text built on the server for other channels** (notification emails, TASK-058) must use the same
   formatters, not `toLocale*`.
 

@@ -1,8 +1,8 @@
-import { utcMonthBounds } from "@/lib/data/dates";
+import { phtMonthOf } from "@/lib/time";
 
-/** First day (YYYY-MM-01) of the UTC month containing `now`. */
+/** First day (YYYY-MM-01) of the Philippine month containing `now` (TASK-065). */
 export function currentPeriod(now: Date): string {
-  return utcMonthBounds(now)[0].slice(0, 10);
+  return `${phtMonthOf(now)}-01`;
 }
 
 function nextPeriod(period: string): string {

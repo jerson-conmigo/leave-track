@@ -91,7 +91,7 @@ export const memoryNudgeStore: NudgeStore = {
     }
     const resolutionReminders = pending.length - approvalReminders;
 
-    // 3. From the 2nd (UTC), a month with no accrual run → every HR Admin, once per month.
+    // 3. From the 2nd (PHT), a month with no accrual run → every HR Admin, once per month.
     if (
       nudgeClock(now).dayOfMonth >= ACCRUAL_DUE_BY_DAY &&
       !mockDb.accrualRuns.some((r) => r.period === period)

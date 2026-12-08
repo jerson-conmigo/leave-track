@@ -2,11 +2,12 @@ import type { AnalyticsStore } from "@/lib/analytics/store";
 import type { AnalyticsRaw } from "@/lib/analytics/types";
 import { mockDb } from "@/lib/data/mock/store";
 import { scopePeople } from "@/lib/scope/memory";
+import { PHT_OFFSET_MS, phtDateOf } from "@/lib/time";
 
 /** Integer hundredths: sums of two-decimal days never drift (the database sums numeric exactly). */
 const cents = (n: number) => Math.round(n * 100);
 const fromCents = (c: number) => c / 100;
-const year = (iso: string) => new Date(iso).getUTCFullYear();
+const year = (iso: string) => Number(phtDateOf(iso).slice(0, 4)); // Philippine year (TASK-065)
 const monthKey = (date: string) => date.slice(0, 7);
 
 /** AnalyticsStore over the in-memory mock DB (TASK-048) — same rules, same exactness. */
@@ -58,7 +59,7 @@ export const memoryAnalyticsStore: AnalyticsStore = {
 
     const balance: AnalyticsRaw["balance"] = [];
     for (let m = 1; m <= 12; m++) {
-      const cutoff = Date.UTC(wanted, m, 1); // the first instant of the NEXT month
+      const cutoff = Date.UTC(wanted, m, 1) - PHT_OFFSET_MS; // the first instant of the NEXT PHT month
       const sums = new Map<string, number>();
       for (const l of rows) {
         if (Date.parse(l.occurredAt) < cutoff) {

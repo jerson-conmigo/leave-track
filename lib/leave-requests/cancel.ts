@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
-import { todayUtc } from "@/lib/data/dates";
+import { phtToday } from "@/lib/time";
 import type { CancelLeaveRequestResult } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
 import type { CancelStore } from "@/lib/leave-requests/store";
@@ -29,7 +29,7 @@ export async function cancelLeaveRequest(
   const outcome = await store.cancelWithAudit({
     requestId: id.data,
     actorId: session.userId,
-    today: todayUtc(now),
+    today: phtToday(now),
   });
 
   if (!outcome.ok) {

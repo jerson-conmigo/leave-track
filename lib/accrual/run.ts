@@ -9,7 +9,7 @@ export type AccrualDeps = { store: AccrualStore };
 export const MAX_CATCH_UP_MONTHS = 12;
 
 /**
- * Monthly balance accrual (US-07, BR-06). Idempotent per UTC month and safe under
+ * Monthly balance accrual (US-07, BR-06). Idempotent per Philippine month and safe under
  * duplicate/overlapping invocations; accrues every missed month (catch-up) at the
  * policy rate IN EFFECT FOR EACH MONTH (TASK-039) — each run row snapshots the rates it applied.
  */

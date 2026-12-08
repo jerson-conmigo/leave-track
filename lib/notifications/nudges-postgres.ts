@@ -92,7 +92,7 @@ export function createPostgresNudgeStore(sql: SqlClient): NudgeStore {
                insert into notifications (recipient_id, type, payload, dedupe_key, created_at)
                select h.id, 'accrual.missed',
                       jsonb_build_object('period', $1::text, 'lastPeriod', m.last_period),
-                      -- once per HR Admin per UTC month (not per day)
+                      -- once per HR Admin per Philippine month (not per day)
                       'accrual.missed:' || left($1::text, 7) || ':' || h.id,
                       $2::timestamptz
                  from missing m

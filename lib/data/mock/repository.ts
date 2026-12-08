@@ -1,7 +1,7 @@
 import type { SortOf, TableRequest } from "@/lib/pagination/offset";
 import { availableForRequest, buildBalanceSummaries } from "@/lib/data/balance";
-import { utcMonthBounds, withinUtcDays } from "@/lib/data/dates";
 import { mockDb } from "@/lib/data/mock/store";
+import { phtMonthBounds, withinPhtDays } from "@/lib/time";
 import type { LeaveRepository } from "@/lib/data/repositories";
 import {
   AUDIT_LOG_LIMIT,
@@ -128,7 +128,7 @@ function auditRows(filter: { employeeId?: string; from?: string; to?: string }) 
     .map((entry) => ({ entry, request: requests.get(entry.leaveRequestId)! }))
     .filter(({ request }) => !request.isDeleted)
     .filter(({ request }) => !filter.employeeId || request.userId === filter.employeeId)
-    .filter(({ entry }) => withinUtcDays(entry.occurredAt, filter.from, filter.to));
+    .filter(({ entry }) => withinPhtDays(entry.occurredAt, filter.from, filter.to));
 }
 
 function resolutionRows(filter: { employeeId?: string; from?: string; to?: string }) {
@@ -136,7 +136,7 @@ function resolutionRows(filter: { employeeId?: string; from?: string; to?: strin
   return mockDb.balanceResolutionEvents
     .map((e) => ({ e, r: resolutions.get(e.resolutionId)! }))
     .filter(({ r }) => !filter.employeeId || r.userId === filter.employeeId)
-    .filter(({ e }) => withinUtcDays(e.occurredAt, filter.from, filter.to));
+    .filter(({ e }) => withinPhtDays(e.occurredAt, filter.from, filter.to));
 }
 
 /** Leave-date overlap with from–to (either bound optional). */
@@ -461,7 +461,7 @@ export const mockRepository: LeaveRepository = {
     const user = byId(users, userId);
     if (!user) return null;
     const requests = active()
-      .filter((r) => r.userId === userId && withinUtcDays(r.createdAt, filter.from, filter.to))
+      .filter((r) => r.userId === userId && withinPhtDays(r.createdAt, filter.from, filter.to))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
     return {
       employee: {
@@ -816,7 +816,7 @@ export const mockRepository: LeaveRepository = {
   },
 
   async getOrgStats(now = new Date()) {
-    const [monthStart, nextMonth] = utcMonthBounds(now);
+    const [monthStart, nextMonth] = phtMonthBounds(now);
     const rows = active();
     return {
       pendingCount: rows.filter((r) => r.status === "pending").length,

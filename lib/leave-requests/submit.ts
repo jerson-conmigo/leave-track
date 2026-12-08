@@ -1,7 +1,8 @@
 import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import type { SubmitLeaveRequestResult, SubmitWarning } from "@/lib/data/types";
-import { daysBefore, todayUtc } from "@/lib/data/dates";
+import { daysBefore } from "@/lib/data/dates";
+import { phtToday } from "@/lib/time";
 import type { ActionLimiter } from "@/lib/rate-limit/action-limits";
 import { toRequestView } from "@/lib/data/views";
 import { businessDates, businessDays } from "@/lib/calendar/business-days";
@@ -59,9 +60,9 @@ export async function submitLeaveRequest(
   const { approver } = requester;
   if (!approver) throw new AppError("CONFLICT", NO_APPROVER_MESSAGE);
 
-  // TASK-027 (BR-13, ARCH D10): no start before today (UTC) minus the type's allowance — keyed on
+  // TASK-027 (BR-13, ARCH D10): no start before today (PHT, TASK-065) minus the type's allowance — keyed on
   // the attribute, never the type's name. The database trigger enforces the same window.
-  const earliest = daysBefore(todayUtc(now), leaveType.maxBackdateDays);
+  const earliest = daysBefore(phtToday(now), leaveType.maxBackdateDays);
   if (input.startDate < earliest) {
     throw new AppError(
       "VALIDATION_ERROR",

@@ -1,3 +1,4 @@
+import { phtToday } from "@/lib/time";
 import { businessDays } from "@/lib/calendar/business-days";
 import { holidays } from "@/lib/data/mock/fixtures";
 
@@ -5,7 +6,7 @@ import { holidays } from "@/lib/data/mock/fixtures";
  * TASK-027 — request dates that never go stale. Since the past-start rule (US-16), a request
  * dated "2027-03-01" in a test becomes invalid once that day passes. Tests write REQUEST dates as
  * readable reference dates and wrap them: `future("2027-03-01")` moves the date to the same place
- * relative to (today + 60–66 days, UTC, on the anchor's weekday) as it has relative to 2027-01-01. Spacing between dates is
+ * relative to (today + 60–66 days, PHT, on the anchor's weekday) as it has relative to 2027-01-01. Spacing between dates is
  * preserved exactly (day counts, overlaps), and the result always lies after the seed's fixed
  * rows (latest: 2027-01-08). Use for request start/end dates only — not timestamps, accrual months
  * or audit filters.
@@ -14,13 +15,13 @@ export const REFERENCE_ANCHOR = "2027-01-01";
 const DAY_MS = 86_400_000;
 
 /**
- * Today (UTC) plus `days`, as YYYY-MM-DD. The weekday of the result depends on the day the suite
+ * Today (Philippine date, the business rules' clock) plus `days`, as YYYY-MM-DD. The weekday of the result depends on the day the suite
  * runs, and a request needs a working day (TASK-038): never book a single day or a short range
  * straight from this — go through `mondayOffset` (or move a weekend to Monday) first, or the
  * test fails every Saturday and Sunday (TASK-081).
  */
 export function daysFromToday(days: number, now: Date = new Date()): string {
-  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+  const today = Date.parse(`${phtToday(now)}T00:00:00Z`); // the app's clock is Manila (TASK-065)
   return new Date(today + days * DAY_MS).toISOString().slice(0, 10);
 }
 
@@ -53,7 +54,7 @@ export function workingDays(start: string, end: string): number {
 }
 
 /**
- * The first offset from today, at least `min` days ahead, that lands on a MONDAY (UTC). Ranges
+ * The first offset from today, at least `min` days ahead, that lands on a MONDAY (PHT). Ranges
  * `[o, o + 2]` are then always Monday–Wednesday: three working days (none of the seeded sample
  * holidays aside), whatever weekday the suite runs on.
  */

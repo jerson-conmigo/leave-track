@@ -1,5 +1,5 @@
 import type { LeaveRequest, LeaveRequestView, LeaveTypeName } from "@/lib/data/types";
-import { todayUtc } from "@/lib/data/dates";
+import { phtToday } from "@/lib/time";
 
 /** Row → view model shared by every repository and the submit service. */
 export function toRequestView(
@@ -25,6 +25,6 @@ export function toRequestView(
     decidedByName,
     awaiting: r.status === "pending" ? awaiting : null,
     // TASK-028: pending can be withdrawn; approved can be cancelled until its first day (UTC).
-    cancellable: r.status === "pending" || (r.status === "approved" && r.startDate > todayUtc()),
+    cancellable: r.status === "pending" || (r.status === "approved" && r.startDate > phtToday()),
   };
 }

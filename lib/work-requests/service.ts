@@ -1,7 +1,8 @@
 import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import { classifyWorkDate } from "@/lib/calendar/classify";
-import { daysBefore, todayUtc } from "@/lib/data/dates";
+import { daysBefore } from "@/lib/data/dates";
+import { phtToday } from "@/lib/time";
 import { formatDateRange } from "@/lib/format";
 import { logger } from "@/lib/logger";
 import type { WorkRequestStore } from "@/lib/work-requests/store";
@@ -31,7 +32,7 @@ export async function submitWorkRequest(
   const parsed = SubmitWorkRequestSchema.safeParse(rawInput);
   if (!parsed.success) throw invalid(parsed.error.issues, "Invalid work request.");
   const input = parsed.data;
-  const today = todayUtc(now);
+  const today = phtToday(now);
   if (input.workDate > today) {
     throw new AppError("VALIDATION_ERROR", "You can only ask for work you've already done.");
   }

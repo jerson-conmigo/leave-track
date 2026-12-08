@@ -437,11 +437,11 @@ describe.each([
       expect(await ids(b.repo.listAuditPage({ ...filter, action: "approved" }, all))).toEqual([]);
     });
 
-    it("the date filter stays the UTC date, even when PHT is already the next day", async () => {
+    it("the date filter is the Philippine date (TASK-065): 23:30 UTC is already the next PHT day", async () => {
       await b.addEvent(50, "2026-11-26T23:30:00.000000Z"); // 27 Nov 07:30 PHT
       const on = (day: string) => ids(b.repo.listResolutionEventsPage({ from: day, to: day }, all));
-      expect(await on("2026-11-26")).toEqual([eventId(50)]);
-      expect(await on("2026-11-27")).toEqual([]);
+      expect(await on("2026-11-26")).toEqual([]);
+      expect(await on("2026-11-27")).toEqual([eventId(50)]);
     });
 
     it("Resolution events: employee + type", async () => {

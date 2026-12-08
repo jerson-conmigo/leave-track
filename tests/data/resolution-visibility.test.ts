@@ -22,6 +22,7 @@ import { acceptResolution, declineResolution } from "@/lib/resolutions/respond";
 import type { ResolutionEventView } from "@/lib/resolutions/types";
 import type { ResolutionStore } from "@/lib/resolutions/store";
 import { earliestRecoveryStart } from "@/lib/resolutions/validation";
+import { phtToday } from "@/lib/time";
 import { closeAfterEachTest, createTestDb } from "../db/helpers";
 
 /**
@@ -191,9 +192,9 @@ describe.each<[string, () => Promise<Backend>]>([
     });
   });
 
-  it("the employee and date filters apply (UTC dates, inclusive)", async () => {
+  it("the employee and date filters apply (Philippine dates, inclusive)", async () => {
     await propose();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = phtToday();
     expect(await b.repo.listResolutionEvents({ employeeId: sam })).toHaveLength(1);
     expect(await b.repo.listResolutionEvents({ employeeId: ana })).toEqual([]);
     expect(await b.repo.listResolutionEvents({ from: today, to: today })).toHaveLength(1);

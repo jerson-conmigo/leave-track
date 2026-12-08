@@ -4,9 +4,11 @@
  *    Philippine Time (`Asia/Manila`, UTC+8, no daylight saving since 1978), labelled "PHT".
  *  - DATE-ONLY values (start_date, end_date, holiday dates: YYYY-MM-DD) are calendar dates and are
  *    NEVER converted — lib/format.ts formatDate / formatDateRange treat them as such.
- *  - Business rules (past-start, cancel-before-start, accrual months, audit date filters, nudges,
- *    Analytics ledger cutoffs) still use UTC dates until TASK-065 aligns them. Between 00:00 and
- *    08:00 PHT the UTC date is one day behind the PHT date — see ADR-E016 for what that means.
+ *  - BUSINESS-RULE CLOCKS (TASK-065) are Philippine dates too: past-start, cancel-before-start,
+ *    accrual months, audit date filters and month stats, nudges and the Analytics ledger cutoffs
+ *    all use `phtToday` / `phtDateOf` / `phtMonthOf` / `phtMonthBounds`, and their SQL twins use
+ *    `public.pht_date(timestamptz)` — the SAME +08:00 shift. What stays UTC is wire formats
+ *    (ISO "…Z" strings) and instant-to-instant comparisons; see ADR-E016.
  *
  * Pure (no Date.now(), no host-timezone reads): PHT calendar dates are computed with a fixed
  * +08:00 shift and formatting passes an explicit time zone, so server-rendered output is the same
@@ -17,7 +19,7 @@ export const APP_TIME_ZONE = "Asia/Manila";
 export const APP_TIME_ZONE_LABEL = "PHT";
 
 /** Asia/Manila is a fixed UTC+8 (the Philippines has had no DST since 1978). */
-const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
+export const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 function instantMs(instant: Date | string): number {
   const ms = typeof instant === "string" ? Date.parse(instant) : instant.getTime();
@@ -38,6 +40,19 @@ export function phtToday(now: Date = new Date()): string {
 /** The Philippine calendar month (YYYY-MM) containing `now`. */
 export function phtMonthOf(now: Date = new Date()): string {
   return phtToday(now).slice(0, 7);
+}
+
+/** [start, end) of the PHT calendar month containing `now`, as UTC instants (ISO strings). */
+export function phtMonthBounds(now: Date = new Date()): [string, string] {
+  const [y, m] = phtMonthOf(now).split("-").map(Number) as [number, number];
+  const at = (month: number) => new Date(Date.UTC(y, month, 1) - PHT_OFFSET_MS).toISOString();
+  return [at(m - 1), at(m)];
+}
+
+/** Inclusive PHT-date range check of an instant; missing bounds are open. */
+export function withinPhtDays(instant: Date | string, from?: string, to?: string): boolean {
+  const day = phtDateOf(instant);
+  return (!from || day >= from) && (!to || day <= to);
 }
 
 /**
