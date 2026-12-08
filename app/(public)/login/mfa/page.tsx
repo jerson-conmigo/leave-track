@@ -9,7 +9,6 @@ import {
 import { MfaChallengeForm } from "@/components/auth/mfa-challenge-form";
 import { RecoveryGuidance } from "@/components/auth/recovery-guidance";
 import { TotpSetup } from "@/components/auth/totp-setup";
-import { Brand } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
 import { fromCookieJar } from "@/lib/auth/cookie-io";
 import { requiresTotp } from "@/lib/auth/mfa-policy";
@@ -53,37 +52,34 @@ export default async function MfaStepPage({ searchParams }: PageProps<"/login/mf
   const hrAdmin = user.role === "hr_admin";
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10 sm:px-8">
-      <div className="flex w-full max-w-md flex-col gap-6">
-        <Brand />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {enrol ? "Set up two-step verification" : "Two-step verification"}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {enrol
-              ? "HR Admins sign in with a password and a code from an authenticator app. Set one up now — it takes a minute."
-              : "Enter the code from your authenticator app to finish signing in."}
-          </p>
-        </div>
-        {enrol ? (
-          <TotpSetup
-            start={startSignInEnrolmentAction}
-            confirm={verifyMfaAction}
-            next={nextPath}
-            startLabel="Set up authenticator app"
-            submitLabel="Verify and sign in"
-          />
-        ) : (
-          <MfaChallengeForm next={nextPath} />
-        )}
-        <RecoveryGuidance hrAdmin={hrAdmin} />
-        <form action={cancelMfaAction}>
-          <Button type="submit" variant="link" className="h-auto min-h-11 px-0 md:min-h-0">
-            Use a different account
-          </Button>
-        </form>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {enrol ? "Set up two-step verification" : "Two-step verification"}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {enrol
+            ? "HR Admins sign in with a password and a code from an authenticator app. Set one up now — it takes a minute."
+            : "Enter the code from your authenticator app to finish signing in."}
+        </p>
       </div>
-    </main>
+      {enrol ? (
+        <TotpSetup
+          start={startSignInEnrolmentAction}
+          confirm={verifyMfaAction}
+          next={nextPath}
+          startLabel="Set up authenticator app"
+          submitLabel="Verify and sign in"
+        />
+      ) : (
+        <MfaChallengeForm next={nextPath} />
+      )}
+      <RecoveryGuidance hrAdmin={hrAdmin} />
+      <form action={cancelMfaAction}>
+        <Button type="submit" variant="link" className="h-auto min-h-11 px-0 md:min-h-0">
+          Use a different account
+        </Button>
+      </form>
+    </div>
   );
 }

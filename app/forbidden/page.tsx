@@ -10,6 +10,7 @@ export default function ForbiddenPage() {
   return (
     <StatusScreen
       icon={ShieldX}
+      brand
       code="403"
       title="You don't have access to this page"
       description="This area is limited to a different role. If you think this is a mistake, contact HR."

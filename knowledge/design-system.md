@@ -160,7 +160,7 @@ passes server actions.
 
 | Route           | Roles    | Purpose (story)                                |
 | --------------- | -------- | ---------------------------------------------- |
-| `/login`        | public   | Mock sign-in (ADR-E001)                        |
+| `/login`        | public   | Sign in (password / emailed code / mock)       |
 | `/dashboard`    | all      | Balances, recent requests, role-specific stats |
 | `/requests/new` | all      | Submit request (US-01, US-06)                  |
 | `/requests`     | all      | My request history (US-02)                     |
@@ -169,6 +169,22 @@ passes server actions.
 | `/audit`        | hr_admin | Decision history with filters (US-05)          |
 | `/policies`     | hr_admin | Accrual policies (read-only)                   |
 | `/forbidden`    | public   | 403 target for role-gate redirects             |
+
+### Public pages (TASK-082)
+
+`/login`, `/forgot-password`, `/auth/set-password` and `/login/mfa` share `app/(public)/layout.tsx`,
+which renders `components/auth/auth-shell.tsx`: one centered card (`max-w-md`, `rounded-2xl`,
+`bg-card`, `shadow-lg`) holding the `Brand` logo and the page's content, over
+`components/auth/auth-backdrop.tsx`. Pages supply only their `<h1>`, copy and form — never their
+own `<main>`, `Brand` or width.
+
+- The backdrop is a blurred, faded sketch of the app (sidebar, three balance cards, a request
+  list) built from existing tokens. It is `aria-hidden`, static, and has no real data or `Date`
+  use. It is hidden below `md`, where only the tint shows.
+- The tint is `from-accent via-background to-background`; no new tokens.
+- The logo links to `/login` here (the dashboard would just bounce a signed-out visitor).
+- 404 / 403 use `StatusScreen brand` (a `Brand` header on the same tint). `StatusScreen` without
+  `brand` is unchanged and stays inside the app shell (route errors).
 
 ## Backlog
 
