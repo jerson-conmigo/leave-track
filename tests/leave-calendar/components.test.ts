@@ -1,12 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CalendarNav } from "@/components/leave-calendar/calendar-nav";
 import { DayDetail } from "@/components/leave-calendar/day-detail";
 import { LeaveEntry } from "@/components/leave-calendar/leave-entry";
-import { MonthGrid } from "@/components/leave-calendar/month-grid";
-import { MonthList } from "@/components/leave-calendar/month-list";
 import { USER_IDS } from "@/lib/data/mock/fixtures";
+import { holidaysByDate, toCalendarEvents } from "@/lib/leave-calendar/fullcalendar";
 import { calendarHref, hrefFor } from "@/lib/leave-calendar/links";
 import { loadCalendar } from "@/lib/leave-calendar/service";
 import type { CalendarEntry } from "@/lib/leave-calendar/types";
@@ -77,110 +75,53 @@ async function viewOf(_unused: object = {}, params: Record<string, unknown> = {}
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const view = await viewOf();
 
-describe("the grid is a real table", () => {
-  const out = html(createElement(MonthGrid, { view }));
+describe("what FullCalendar draws (TASK-083)", () => {
+  const events = toCalendarEvents(view);
 
-  it("has a caption, Monday-first scoped column headers, and a cell per day", () => {
-    expect(out).toMatch(/<caption class="sr-only">Leave in December 2026/);
-    const heads = [...out.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g)].map((m) =>
-      m[1]!
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
-    );
-    expect(heads).toEqual([
-      "M Mon Monday",
-      "T Tue Tuesday",
-      "W Wed Wednesday",
-      "T Thu Thursday",
-      "F Fri Friday",
-      "S Sat Saturday",
-      "S Sun Sunday",
-    ]);
-    // December 2026: 5 weeks × 7 = 35 cells, 31 of them real days
-    expect([...out.matchAll(/<tr>/g)]).toHaveLength(1 + 5);
-    expect([...out.matchAll(/aria-hidden="true" class="border bg-muted\/30"/g)]).toHaveLength(4);
+  it("is one all-day event per person per CHARGED day, as plain YYYY-MM-DD strings", () => {
+    expect(events.every((e) => e.allDay && /^\d{4}-\d{2}-\d{2}$/.test(e.start))).toBe(true);
+    const byDay = (d: string) => events.filter((e) => e.start === d).map((e) => e.title);
+    expect(byDay("2026-12-07")).toEqual(["Ana Reyes"]);
+    expect(byDay("2026-12-08").sort()).toEqual(["Ana Reyes", "Jordan Lee"]);
+    expect(byDay("2026-12-10").sort()).toEqual(["Ann", "Bea", "Cy", "Dee"]);
+    // 3 + 1 charged days of the first two requests, plus four people on the 10th
+    expect(events).toHaveLength(3 + 1 + 4);
+    expect(new Set(events.map((e) => e.id)).size).toBe(events.length);
   });
 
-  it("weekends and holidays are WORDS for screen readers and a visible Holiday label — not colour only", () => {
-    expect(out).toContain(", Weekend, not counted as a leave day");
-    expect(out).toContain("Holiday: Christmas Day");
-    expect(out).toMatch(/, Holiday: Christmas Day, not counted as a leave day/);
+  it("carries status and type for the words next to the colour, in the day's own order", () => {
+    const day = events.filter((e) => e.start === "2026-12-08");
+    expect(day.map((e) => e.extendedProps.order)).toEqual([0, 1]);
+    expect(day.find((e) => e.title === "Jordan Lee")!.extendedProps).toMatchObject({
+      status: "pending",
+      leaveType: "Sick",
+    });
+    // approved first, then pending
+    expect(day[0]!.extendedProps.status).toBe("approved");
   });
 
-  it("today is a filled number AND announced; only the real today", () => {
-    expect([...out.matchAll(/aria-current="date"/g)]).toHaveLength(1);
-    expect(out).toMatch(/aria-current="date"[^>]*>2<span class="sr-only">, today/);
-  });
-
-  it("wide cells list up to three people and offer '+N more' with a name that contains it", () => {
-    // 10 Dec has four people: three shown, then "+1 more"
-    expect(out).toContain("+1 more");
-    expect(out).toMatch(
-      /\+1 more<span class="sr-only"> on Thursday 10 December 2026 \(4 people out\)/,
-    );
-    const day = out.slice(out.indexOf("Leave on Thursday 10 December 2026"));
-    expect(day.match(/<li /g)!.length).toBeGreaterThanOrEqual(3);
-  });
-
-  it("the compact (mobile) link says how many are out, and its name contains its visible count", () => {
-    expect(out).toMatch(
-      /<a [^>]*href="[^"]*day=2026-12-10[^"]*#day-detail"[^>]*>(?:<svg.*?<\/svg>)?4<span class="sr-only"> 4 people out on Thursday 10 December 2026/,
-    );
-  });
-
-  it("days without leave have no link (fewer tab stops)", () => {
-    const links = [...out.matchAll(/<a [^>]*href="[^"]*day=(\d{4}-\d{2}-\d{2})/g)].map((m) => m[1]);
-    expect(new Set(links)).toEqual(
-      new Set(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"]),
-    );
+  it("marks holidays by date (words in the day cell), and weekends carry no events", () => {
+    expect(holidaysByDate(view)["2026-12-25"]).toMatchObject({ name: "Christmas Day" });
+    const days = new Map(view.days.map((d) => [d.date, d]));
+    expect(
+      events.every(
+        (e) => days.get(e.start)!.kind !== "weekend" && days.get(e.start)!.kind !== "holiday",
+      ),
+    ).toBe(true);
   });
 });
 
-describe("the list shows the same leave", () => {
-  const out = html(createElement(MonthList, { view }));
-
-  it("is an ordered list of headed days, only days with leave", () => {
-    expect(out).toMatch(/<ol aria-label="Leave by day, December 2026"/);
-    const heads = [...out.matchAll(/<h3[^>]*><time[^>]*>(.*?)<\/time>/g)].map((m) => m[1]);
-    expect(heads).toEqual([
-      "Monday 7 December 2026",
-      "Tuesday 8 December 2026",
-      "Wednesday 9 December 2026",
-      "Thursday 10 December 2026",
-    ]);
-  });
-
-  it("every grid entry is in the list, and the other way round", () => {
-    const names = (s: string) =>
-      new Set([...s.matchAll(/(Ana Reyes|Jordan Lee|Ann|Bea|Cy|Dee)/g)].map((m) => m[1]));
-    const grid = html(
+describe("the day detail", () => {
+  it("lists everyone out that day, in full", () => {
+    const out = html(
       createElement(DayDetail, {
         view: { ...view, selectedDay: view.days.find((d) => d.date === "2026-12-10")! },
       }),
     );
-    expect(names(grid)).toEqual(new Set(["Ann", "Bea", "Cy", "Dee"]));
-    expect(names(out)).toEqual(new Set(["Ana Reyes", "Jordan Lee", "Ann", "Bea", "Cy", "Dee"]));
-  });
-
-  it("an empty month is an empty state, not a blank page", async () => {
-    const empty = await loadCalendar(
-      { userId: USER_IDS.ben, role: "manager" },
-      { month: "2027-03" },
-      {
-        now: NOW,
-        store: {
-          get: async () => ({
-            people: 3,
-            members: [],
-            entries: [],
-            truncated: false,
-            holidays: [],
-          }),
-        },
-      },
+    const names = new Set(
+      [...out.matchAll(/(Ana Reyes|Jordan Lee|Ann|Bea|Cy|Dee)/g)].map((m) => m[1]),
     );
-    expect(html(createElement(MonthList, { view: empty }))).toContain("No leave this month");
+    expect(names).toEqual(new Set(["Ann", "Bea", "Cy", "Dee"]));
   });
 });
 
@@ -254,23 +195,7 @@ describe("an entry", () => {
 });
 
 describe("navigation links", () => {
-  it("Previous / Next / Today carry the month in their names, and keep view, person and layout", async () => {
-    const v = await viewOf({}, { person: USER_IDS.ana, layout: "grid" });
-    const out = html(createElement(CalendarNav, { view: v }));
-    expect(out).toContain('Previous<span class="sr-only"> month, November 2026</span>');
-    expect(out).toContain('Next<span class="sr-only"> month, January 2027</span>');
-    expect(out).toContain(`person=${USER_IDS.ana}`);
-    expect(out).toContain("layout=grid");
-    expect(out).toMatch(/aria-current="page"[^>]*>Month grid</);
-  });
-
-  it("Today appears only away from the current Philippine month", async () => {
-    expect(html(createElement(CalendarNav, { view }))).not.toContain(">Today<");
-    const away = await viewOf({}, { month: "2027-03" });
-    expect(html(createElement(CalendarNav, { view: away }))).toContain("month=2026-12");
-  });
-
-  it("switching view drops the person (they belong to one view only)", () => {
+  it("switching view drops the person", () => {
     expect(hrefFor(view, { scope: "me", personId: null })).not.toContain("person=");
     expect(
       calendarHref({
@@ -287,9 +212,7 @@ describe("navigation links", () => {
 describe("nothing private reaches the HTML", () => {
   it("no reason, decision note, balance or email is rendered anywhere", async () => {
     const v = await viewOf({}, { day: "2026-12-10" });
-    const out = [MonthGrid, MonthList, DayDetail]
-      .map((c) => html(createElement(c, { view: v })))
-      .join("");
+    const out = html(createElement(DayDetail, { view: v })) + JSON.stringify(toCalendarEvents(v));
     expect(out).not.toMatch(/reason|decision|balance|@leavetrack\.test|SECRET/i);
   });
 });

@@ -34,9 +34,9 @@ test("HR proposes by keyboard; the row moves to Awaiting employee; Sam is notifi
   await samInDeficit(context, page);
   await signInAs(context, "hr_admin", USERS.carla);
   await page.goto("/resolutions");
-  await expect(page.getByRole("link", { name: /Needs proposal/ })).toHaveAttribute(
-    "aria-current",
-    "page",
+  await expect(page.getByRole("tab", { name: /Needs proposal/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
   );
   const propose = page
     .getByRole("button", { name: /Propose a resolution for Sam .*, Vacation/ })
@@ -51,7 +51,7 @@ test("HR proposes by keyboard; the row moves to Awaiting employee; Sam is notifi
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: /Propose a resolution for Sam/ })).toHaveCount(0);
 
-  await page.getByRole("link", { name: /Awaiting employee/ }).click();
+  await page.getByRole("tab", { name: /Awaiting employee/ }).click();
   await expect(page.getByText("1.25 days unpaid").first()).toBeVisible();
 
   await signInAs(context, "employee", SAM);
@@ -323,7 +323,7 @@ test("HR audit lists resolution events with actor, amounts and reason (AC2)", as
   expect(decline.status()).toBe(200);
 
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/audit");
+  await page.goto("/audit?tab=resolutions");
   const section = page.getByRole("region", { name: "Resolution events" });
   await expect(section).toContainText("Proposed");
   await expect(section).toContainText("Declined");

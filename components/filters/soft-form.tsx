@@ -1,9 +1,16 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createContext, useContext, useLayoutEffect, useTransition } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useTransition,
+} from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -31,11 +38,17 @@ export function SoftForm({
   label,
   values,
   className,
+  auto = false,
   children,
 }: {
   action: string;
   /** Accessible name of the form. */
   label: string;
+  /**
+   * TASK-083: apply on change instead of on submit — no Apply button. Debounced; a date applies
+   * only once it is complete (or cleared), and an unchanged address is not navigated to again.
+   */
+  auto?: boolean;
   /** What the URL currently says, one entry per field ("" = not set). */
   values: Record<string, string>;
   className?: string;
@@ -48,6 +61,9 @@ export function SoftForm({
   // unchanged (Back after a page-size change) or the server ignored one: edits that were never
   // applied don't linger beside results they didn't produce.
   const search = useSearchParams().toString();
+  const pathname = usePathname();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const { reset } = form;
   const current = JSON.stringify(values);
   useLayoutEffect(() => {
@@ -60,8 +76,25 @@ export function SoftForm({
         action={action}
         aria-label={label}
         className={className}
+        onChange={
+          auto
+            ? (event) => {
+                const target = event.target as unknown as HTMLInputElement;
+                // A half-typed date reads as empty: wait until it is complete.
+                if (target.type === "date" && target.validity?.badInput) return;
+                const formEl = event.currentTarget;
+                clearTimeout(timer.current);
+                timer.current = setTimeout(() => {
+                  const href = getHref(action, new FormData(formEl));
+                  if (href === `${pathname}?${search}`) return;
+                  startTransition(() => router.replace(href, { scroll: false }));
+                }, 300);
+              }
+            : undefined
+        }
         onSubmit={(event) => {
           event.preventDefault();
+          clearTimeout(timer.current);
           const data = new FormData(event.currentTarget);
           startTransition(() => router.push(getHref(action, data)));
         }}
@@ -69,6 +102,11 @@ export function SoftForm({
         <ReadyFieldset>
           <Pending value={pending}>{children}</Pending>
         </ReadyFieldset>
+        {auto ? (
+          <span role="status" className="sr-only">
+            {pending ? "Updating results…" : ""}
+          </span>
+        ) : null}
       </form>
     </FormProvider>
   );

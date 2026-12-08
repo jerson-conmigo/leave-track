@@ -15,6 +15,15 @@ describe("mock repository — scoping contract the Day 1 SQL must keep", () => {
     expect(maya.some((r) => r.employee.id === USER_IDS.ana)).toBe(false);
   });
 
+  it("TASK-083: counts the pending leave and work a decider can decide — nobody else's", async () => {
+    const pending = await mockRepository.listTeamRequests(USER_IDS.ben, { status: "pending" });
+    expect((await mockRepository.countPendingApprovals(USER_IDS.ben)).leave).toBe(pending.length);
+    expect(await mockRepository.countPendingApprovals(USER_IDS.ana)).toEqual({
+      leave: 0,
+      work: 0,
+    });
+  });
+
   it("filters to pending when asked", async () => {
     const pending = await mockRepository.listTeamRequests(USER_IDS.ben, { status: "pending" });
     expect(pending.every((r) => r.status === "pending")).toBe(true);

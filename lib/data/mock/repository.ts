@@ -815,6 +815,17 @@ export const mockRepository: LeaveRepository = {
       .length;
   },
 
+  async countPendingApprovals(approverId) {
+    return {
+      leave: active().filter(
+        (r) => r.status === "pending" && canDecide(users, approverId, r.userId),
+      ).length,
+      work: workRequestViews(
+        (w) => canDecide(users, approverId, w.userId) && w.status === "pending",
+      ).length,
+    };
+  },
+
   async getOrgStats(now = new Date()) {
     const [monthStart, nextMonth] = phtMonthBounds(now);
     const rows = active();

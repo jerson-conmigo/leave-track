@@ -135,6 +135,12 @@ export interface LeaveRepository {
   listNotifications(recipientId: string, opts?: { limit?: number }): Promise<Notification[]>;
   /** TASK-030: how many of the user's own notifications are unread (the header bell). */
   countUnreadNotifications(recipientId: string): Promise<number>;
+  /**
+   * TASK-083: how many leave and weekend/holiday work requests wait for this approver's decision
+   * (the header's Approvals badge and the Approvals tabs). MUST be scoped in SQL by
+   * `public.can_decide(:approverId, <requester>)`, like `listTeamRequests`.
+   */
+  countPendingApprovals(approverId: string): Promise<{ leave: number; work: number }>;
   /** TASK-032 (HR only): tracked balances below 0 with no open resolution — "Needs proposal". */
   listResolutionQueue(): Promise<ResolutionQueueRow[]>;
   /** TASK-032 (HR only): resolutions by tab — awaiting (proposed), declined, history (closed). */

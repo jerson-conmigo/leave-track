@@ -38,13 +38,17 @@ test("HR turns two-step verification on and off; it is off by default and every 
   await page.reload();
   await expect(page.getByRole("switch", { name: /Allow two-step verification/ })).toBeChecked();
 
+  await page.goto("/settings?tab=history"); // TASK-083: the history is its own tab
   const history = page.getByRole("list", { name: "Recent setting changes" });
   await expect(history.getByRole("listitem").first()).toContainText("Allow two-step verification");
   await expect(history.getByRole("listitem").first()).toContainText("Off → On");
   await expect(history.getByRole("listitem").first()).toContainText("Carla Diaz");
 
+  await page.goto("/settings");
   await page.getByRole("switch", { name: /Allow two-step verification/ }).uncheck();
   await page.getByRole("button", { name: "Save Allow two-step verification" }).click();
+  await expect(page.locator("[data-sonner-toast]").first()).toContainText("saved");
+  await page.goto("/settings?tab=history");
   await expect(history.getByRole("listitem").first()).toContainText("On → Off");
 });
 

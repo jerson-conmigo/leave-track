@@ -40,6 +40,7 @@ test("HR changes the longest leave request; out-of-range is refused; the change 
   );
   await page.reload();
   await expect(page.getByLabel("Longest leave request (calendar days, 1–365)")).toHaveValue("60");
+  await page.goto("/settings?tab=history"); // TASK-083: the history is its own tab
   const history = page.getByRole("list", { name: "Recent setting changes" });
   await expect(history.getByRole("listitem").first()).toContainText("Longest leave request");
   await expect(history.getByRole("listitem").first()).toContainText("not set → 60");
@@ -49,7 +50,7 @@ test("HR changes the longest leave request; out-of-range is refused; the change 
   await expectTapTargets(page);
   expect(await seriousA11yViolations(page)).toEqual([]);
 
-  await page.goto("/audit");
+  await page.goto("/audit?tab=history");
   await expect(page.getByRole("heading", { name: "Settings changes" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Recent setting changes" })).toContainText(
     "Longest leave request",

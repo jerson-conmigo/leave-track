@@ -11,7 +11,8 @@ import { RequestFilters } from "@/components/leave/request-filters";
 
 // TASK-070: the forms navigate with the app router, which a static render doesn't mount.
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -52,6 +53,13 @@ describe("filter forms", () => {
     expect(forms.audit).toContain(">Action</label>");
     for (const a of ["Submitted", "Approved", "Rejected", "Cancelled"]) {
       expect(forms.audit).toContain(`>${a}</option>`);
+    }
+  });
+
+  it("TASK-083: every filter form applies as you choose — no Apply button, Clear stays", () => {
+    for (const page of ["requests", "approvals", "audit"] as const) {
+      expect(forms[page]).not.toContain("Apply filters");
+      expect(forms[page]).toContain("Clear filters");
     }
   });
 

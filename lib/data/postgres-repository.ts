@@ -1431,6 +1431,19 @@ export function createPostgresRepository(sql: SqlClient): LeaveRepository {
       return row?.n ?? 0;
     },
 
+    async countPendingApprovals(approverId) {
+      const [row] = await sql.query<{ leave: number; work: number }>(
+        `select
+           (select count(*)::int from leave_requests r
+             where r.status = 'pending' and not r.is_deleted
+               and public.can_decide($1, r.user_id)) leave,
+           (select count(*)::int from work_requests w
+             where w.status = 'pending' and public.can_decide($1, w.user_id)) work`,
+        [approverId],
+      );
+      return { leave: row?.leave ?? 0, work: row?.work ?? 0 };
+    },
+
     async getOrgStats(now = new Date()) {
       const [monthStart, nextMonth] = phtMonthBounds(now);
       const [row] = await sql.query<{ pending: number; approved: number; with_policy: number }>(

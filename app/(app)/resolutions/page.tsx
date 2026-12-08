@@ -2,15 +2,12 @@ import type { Metadata } from "next";
 import { SortControl } from "@/components/table/table-choice";
 import type { TableNav } from "@/components/table/table-nav";
 import { TableNotices, TablePagination } from "@/components/table/table-pagination";
+import { UrlTabs } from "@/components/ui/url-tabs";
 import { PageHeader } from "@/components/layout/page-header";
 import { type DeclinedItem, DeclinedReview } from "@/components/resolutions/declined-review";
 import { ResolutionQueue } from "@/components/resolutions/resolution-queue";
 import { ResolutionTable } from "@/components/resolutions/resolution-table";
-import {
-  parseResolutionTab,
-  RESOLUTION_TABS,
-  ResolutionTabs,
-} from "@/components/resolutions/resolution-tabs";
+import { parseResolutionTab, RESOLUTION_TABS } from "@/components/resolutions/resolution-tabs";
 import { requireRole } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { parseTableParams, tableParams } from "@/lib/pagination/offset";
@@ -110,33 +107,43 @@ export default async function ResolutionsPage({ searchParams }: PageProps<"/reso
         title="Resolutions"
         description="Propose how negative balances are resolved: counted as unpaid leave, taken from future monthly leave, or both."
       />
-      <ResolutionTabs
+      <UrlTabs
+        path="/resolutions"
+        tabs={RESOLUTION_TABS.map((t) => {
+          const n = { needs: queue.total, awaiting: count(awaiting), declined: count(declined) }[
+            t.id as "needs" | "awaiting" | "declined"
+          ];
+          return n === undefined ? t : { ...t, label: `${t.label} (${n})` };
+        })}
         current={tab}
-        counts={{ needs: queue.total, awaiting: count(awaiting), declined: count(declined) }}
-      />
-      <section aria-label={label} className="flex flex-col gap-4">
-        <TableNotices nav={nav} request={asked} result={result} />
-        {/* Declined proposals are cards to review, newest first: no sorting. */}
-        {tab !== "declined" && result.total > 0 ? <SortControl nav={nav} /> : null}
-        {tab === "needs" ? (
-          <ResolutionQueue rows={queue.items} currentUserId={session.userId} nav={nav} />
-        ) : tab === "declined" ? (
-          <DeclinedReview
-            items={await declinedItems(declined.items)}
-            currentUserId={session.userId}
-          />
-        ) : (
-          <ResolutionTable
-            resolutions={shown!.items}
-            label={label}
-            empty={
-              tab === "awaiting" ? "No proposals awaiting a response" : "No closed resolutions yet"
-            }
-            nav={nav}
-          />
-        )}
-        {result.total > 0 ? <TablePagination nav={nav} result={result} /> : null}
-      </section>
+        label="Resolution queues"
+      >
+        <section aria-label={label} className="flex flex-col gap-4">
+          <TableNotices nav={nav} request={asked} result={result} />
+          {/* Declined proposals are cards to review, newest first: no sorting. */}
+          {tab !== "declined" && result.total > 0 ? <SortControl nav={nav} /> : null}
+          {tab === "needs" ? (
+            <ResolutionQueue rows={queue.items} currentUserId={session.userId} nav={nav} />
+          ) : tab === "declined" ? (
+            <DeclinedReview
+              items={await declinedItems(declined.items)}
+              currentUserId={session.userId}
+            />
+          ) : (
+            <ResolutionTable
+              resolutions={shown!.items}
+              label={label}
+              empty={
+                tab === "awaiting"
+                  ? "No proposals awaiting a response"
+                  : "No closed resolutions yet"
+              }
+              nav={nav}
+            />
+          )}
+          {result.total > 0 ? <TablePagination nav={nav} result={result} /> : null}
+        </section>
+      </UrlTabs>
     </>
   );
 }

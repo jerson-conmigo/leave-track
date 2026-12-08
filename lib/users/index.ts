@@ -10,6 +10,7 @@ export {
   listUsersForAdmin,
   listUserEvents,
   listUsersForScreen,
+  listUsersPage,
   reactivateUser,
   updateUser,
 } from "@/lib/users/service";

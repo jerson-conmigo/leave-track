@@ -26,14 +26,11 @@ test("filters: no reload, the same address, Back restores page and fields, focus
   await page.goto("/requests");
   const filters = form(page, "Filter my requests");
   const status = filters.getByLabel("Status");
-  const apply = filters.getByRole("button", { name: "Apply filters" });
-  await expect(apply).toBeEnabled();
   await stamp(page);
-  await status.selectOption("approved");
-  await apply.focus();
-  await page.keyboard.press("Enter");
+  await status.focus();
+  await status.selectOption("approved"); // applies on its own (TASK-083)
   await expect(page).toHaveURL(/\/requests\?status=approved&type=&from=&to=$/);
-  await expect(apply).toBeFocused();
+  await expect(status).toBeFocused();
   await expect(status).toHaveValue("approved");
 
   await filters.getByRole("link", { name: "Clear filters" }).click();
@@ -63,10 +60,7 @@ test("while it loads: the old rows stay, a spinner shows, no loading screen", as
     await route.continue();
   });
   await filters.getByLabel("Status").selectOption("approved");
-  await filters.getByRole("button", { name: "Apply filters" }).click();
   await expect(filters.getByText("Updating results")).toBeAttached();
-  await expect(filters.locator("button[type=submit] svg.animate-spin")).toBeVisible();
-  await expect(filters.locator("button[type=submit] svg")).toHaveCount(1); // replaces the icon
   await page.waitForTimeout(600);
   await expect(rows).toHaveCount(before);
   await expect(page.getByText("Loading…")).toHaveCount(0);
@@ -172,7 +166,6 @@ test("the fields always show what the address says: Back, Clear and ignored valu
 
   // A value the server ignores is not left in the box.
   await from.fill("20271-01-01");
-  await filters.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/from=20271-01-01/);
   await expect(from).toHaveValue("");
 });

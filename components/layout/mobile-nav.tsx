@@ -28,7 +28,7 @@ export function MobileNav({ role, canRequest = true }: { role: Role; canRequest?
         <SheetHeader className="border-b p-4">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Main navigation</SheetDescription>
-          <Brand />
+          <Brand themed />
         </SheetHeader>
         <SidebarNav
           role={role}

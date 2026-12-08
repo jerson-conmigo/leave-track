@@ -321,3 +321,9 @@ export function future(reference: string): string {
   const shift = (new Date("2027-01-01T00:00:00Z").getUTCDay() - base + 7) % 7;
   return daysFromToday(60 + shift + offset);
 }
+
+/** TASK-083: a person's row actions live in a menu — open it and choose an item. */
+export async function userAction(page: Page, person: string, item: string) {
+  await page.getByRole("button", { name: `Actions for ${person}` }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+}

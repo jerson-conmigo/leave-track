@@ -64,7 +64,6 @@ test("My requests: filters combine, live in the URL, and survive reload and Back
   await form.getByLabel("Leave type").selectOption({ label: "Vacation" });
   await form.getByLabel("Leave from").fill("2026-08-01");
   await form.getByLabel("Leave to").fill("2026-08-31");
-  await form.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/status=approved&type=[0-9a-f-]+&from=2026-08-01&to=2026-08-31$/);
   await expect(page.getByRole("list", { name: "My leave requests" }).locator("> li")).toHaveCount(
     1,
@@ -82,7 +81,6 @@ test("My requests: filters combine, live in the URL, and survive reload and Back
 
   await form.getByLabel("Leave from").fill("2031-01-01");
   await form.getByLabel("Leave to").fill("");
-  await form.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("heading", { name: "No matches for these filters" })).toBeVisible();
 
   await page.goto("/requests?from=2027-02-01&to=2027-01-01");
@@ -134,7 +132,6 @@ test("numbered pages: size applied on choice, Go to page, sorting; a new request
   // Filtering keeps the size and sorting, and starts again on page 1 with a new anchor.
   const form = page.getByRole("form", { name: "Filter my requests" });
   await form.getByLabel("Status").selectOption("pending");
-  await form.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/per=5&sort=start/);
   await expect(page).not.toHaveURL(/anchor=/);
 
@@ -145,15 +142,49 @@ test("numbered pages: size applied on choice, Go to page, sorting; a new request
     .getByRole("navigation", { name: "Pending leave requests pages" })
     .getByRole("link", { name: "Next" })
     .click();
-  await expect(page).toHaveURL(/\/approvals\?anchor=[^&]+&wanchor=[^&]+&page=2$/);
+  await expect(page).toHaveURL(/\/approvals\?anchor=[^&]+&page=2$/);
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/audit?action=submitted&rper=5");
+  await page.goto("/audit?action=submitted&per=5");
   await page
     .getByRole("navigation", { name: "Event log pages" })
     .getByRole("link", { name: "Page 2" })
     .click();
-  await expect(page).toHaveURL(
-    /action=submitted&anchor=[^&]+&rper=5&ranchor=[^&]+&hanchor=[^&]+&page=2$/,
+  await expect(page).toHaveURL(/action=submitted&per=5&anchor=[^&]+&page=2$/);
+});
+
+test("TASK-083: the audit filters apply as you choose; Clear filters resets them", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "hr_admin", USERS.carla);
+  await page.goto("/audit");
+  const form = page.getByRole("form", { name: "Filter audit report", exact: true });
+  await expect(form.getByRole("button", { name: "Apply filters" })).toHaveCount(0);
+
+  await form.getByLabel("Action").selectOption("submitted"); // no button to press
+  await expect(page).toHaveURL(/action=submitted/);
+  await form.getByLabel("From").fill("2026-01-01");
+  await expect(page).toHaveURL(/action=submitted.*from=2026-01-01/);
+  await expect(form.getByLabel("Action")).toHaveValue("submitted");
+
+  await page.reload(); // the URL is the state
+  await expect(form.getByLabel("From")).toHaveValue("2026-01-01");
+
+  await form.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/audit$/);
+  await expect(form.getByLabel("Action")).toHaveValue("");
+  await expect(form.getByLabel("From")).toHaveValue("");
+
+  // Filters survive a tab change, and the tab survives a refresh.
+  await form.getByLabel("Action").selectOption("approved");
+  await expect(page).toHaveURL(/action=approved/);
+  await page.getByRole("tab", { name: "Resolution events" }).click();
+  await expect(page).toHaveURL(/tab=resolutions/);
+  await expect(page).toHaveURL(/action=approved/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Resolution events" })).toHaveAttribute(
+    "aria-selected",
+    "true",
   );
 });
 
@@ -168,7 +199,6 @@ test("the approvals person filter offers only the queue and can't reach outside 
   await expect(person.locator("option", { hasText: "Sam" })).toHaveCount(0);
 
   await person.selectOption({ label: "Ana Reyes" });
-  await page.getByRole("button", { name: "Apply filters" }).click();
   const queue = page.getByRole("list", { name: "Pending requests awaiting you" });
   await expect(queue).toContainText("Ana Reyes");
   await expect(queue).not.toContainText("Jordan Lee");
@@ -201,7 +231,8 @@ test("no overflow (filters also at 200% text), 44px targets, keyboard and axe on
       expect(await seriousA11yViolations(page), `${path} ${theme}`).toEqual([]);
     }
     await page.emulateMedia({ colorScheme: "light" });
-    const apply = form.getByRole("button", { name: "Apply filters" });
+    // TASK-083: the filters apply as you choose — no Apply button; Clear stays.
+    const apply = form.getByRole("link", { name: "Clear filters" });
     await tabUntil(page, apply);
     await expectVisibleFocus(apply);
     // 200% text: what TASK-050 adds must stay inside the viewport. The whole page is not asserted:

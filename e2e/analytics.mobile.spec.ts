@@ -66,7 +66,7 @@ test("an employee sees only their own leave — and ?view=org changes nothing", 
   await page.goto("/analytics");
   await expect(page.getByRole("heading", { name: "Analytics", level: 1 })).toBeVisible();
   await expect(page.getByText(`My leave: ${people(1)}.`)).toBeVisible();
-  await expect(page.getByRole("link", { name: "My team" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "My team" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Organisation" })).toHaveCount(0);
 
   await page.goto("/analytics?view=org&year=2026");
@@ -78,9 +78,9 @@ test("a manager sees their direct reports, or just themselves", async ({ context
   await signInAs(context, "manager", USERS.ben);
   await page.goto("/analytics");
   await expect(page.getByText(`My team: ${people(3)}.`)).toBeVisible(); // Ana, Jordan, Priya
-  const view = page.getByRole("navigation", { name: "View" });
-  await expect(view.getByRole("link", { name: "My team" })).toHaveAttribute("aria-current", "page");
-  await view.getByRole("link", { name: "My leave" }).click();
+  const view = page.getByRole("tablist", { name: "Analytics view" });
+  await expect(view.getByRole("tab", { name: "My team" })).toHaveAttribute("aria-selected", "true");
+  await view.getByRole("tab", { name: "My leave" }).click();
   await expect(page.getByText(`My leave: ${people(1)}.`)).toBeVisible();
 
   await page.goto("/analytics?view=org"); // a manager is never the organisation
@@ -93,8 +93,8 @@ test("an HR Admin sees the organisation, or just themselves", async ({ context, 
   await page.goto("/analytics");
   await expect(page.getByText(/^Organisation: \d+ people\./)).toBeVisible();
   await page
-    .getByRole("navigation", { name: "View" })
-    .getByRole("link", { name: "My leave" })
+    .getByRole("tablist", { name: "Analytics view" })
+    .getByRole("tab", { name: "My leave" })
     .click();
   await expect(page.getByText(`My leave: ${people(1)}.`)).toBeVisible();
 });

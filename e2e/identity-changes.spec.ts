@@ -8,6 +8,7 @@ import {
   signInAs,
   test,
   USERS,
+  userAction,
 } from "./helpers";
 
 /**
@@ -51,7 +52,7 @@ test("a name change: requested with a reason, approved by HR, recorded — rejec
 
   // HR's queue (AC2): approve.
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/users");
+  await page.goto("/users?tab=identity");
   const queue = page.getByRole("list", { name: "Name and email change requests" });
   await expect(queue).toContainText("Ana Reyes");
   await expect(queue).toContainText("Reason: Married in November");
@@ -59,6 +60,7 @@ test("a name change: requested with a reason, approved by HR, recorded — rejec
   await page.getByRole("button", { name: "Approve Ana Reyes's name change" }).click();
   await expect(toast(page)).toContainText("Ana Reyes's name change approved");
   await expect(page.getByText("No requests waiting")).toBeVisible();
+  await page.goto("/users");
   await expect(page.getByRole("list", { name: "Users", exact: true })).toContainText("Ana Cruz");
 
   // The person sees the new name everywhere, and the decision.
@@ -74,7 +76,7 @@ test("a name change: requested with a reason, approved by HR, recorded — rejec
   await dialog.getByRole("button", { name: "Send to HR" }).click();
   await expect(toast(page)).toContainText("Request sent to HR");
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/users");
+  await page.goto("/users?tab=identity");
   await page.getByRole("button", { name: "Reject Ana Cruz's name change" }).click();
   await dialog.getByLabel("Reason").fill("Please send the updated ID first");
   await checkPage(page);
@@ -93,11 +95,11 @@ test("a name change: requested with a reason, approved by HR, recorded — rejec
 
   // AC7: every step on /audit.
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/audit?history=identity");
+  await page.goto("/audit?tab=history&history=identity");
   const events = page.getByRole("list", { name: "Identity changes" });
   await expect(events.getByRole("listitem")).toHaveCount(4); // requested, applied, requested, rejected
   await expect(events.getByRole("listitem").first()).toContainText("Rejected");
-  await page.getByRole("link", { name: "User changes" }).click();
+  await page.getByRole("tab", { name: "User changes" }).click();
   await expect(page.getByRole("list", { name: "User changes" })).toContainText(
     "Name: Ana Reyes → Ana Cruz",
   );
@@ -109,8 +111,12 @@ test("HR changes someone's name directly with a reason; never their own", async 
 }) => {
   await signInAs(context, "hr_admin", USERS.carla);
   await page.goto("/users");
-  await expect(page.getByRole("button", { name: "Change name: Carla Diaz" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Change name: Ben Ortiz" }).click();
+  // Your own row has no "Change name" item.
+  await page.getByRole("button", { name: "Actions for Carla Diaz" }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Change name", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await userAction(page, "Ben Ortiz", "Change name");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("First name").fill("Benjamin");
   // The exact error text: the dialog's instructions also say "Give a reason" (TASK-078).
@@ -121,6 +127,7 @@ test("HR changes someone's name directly with a reason; never their own", async 
   await dialog.getByLabel("Reason").fill("Payroll record correction");
   await dialog.getByRole("button", { name: "Change name" }).click();
   await expect(toast(page)).toContainText("Name changed");
+  await page.goto("/users?tab=changes");
   const changes = page.getByRole("list", { name: "User changes" });
   await expect(changes).toContainText("Name: Ben Ortiz → Benjamin Ortiz");
   await expect(changes).toContainText("Reason: Payroll record correction");
@@ -170,7 +177,7 @@ test("photos: your own (upload, replace, remove), HR on anyone, a fake image ref
 
   await signInAs(context, "hr_admin", USERS.carla);
   await page.goto("/users");
-  await page.getByRole("button", { name: "Photo for Jordan Lee" }).click();
+  await userAction(page, "Jordan Lee", "Photo");
   const dialog = page.getByRole("dialog");
   await choose(dialog, "Upload photo: Jordan Lee", "avatar.png");
   await expect(toast(page)).toContainText("Photo saved");
@@ -178,6 +185,7 @@ test("photos: your own (upload, replace, remove), HR on anyone, a fake image ref
   await expect(toast(page)).toHaveCount(0, { timeout: 10_000 });
   await checkPage(page);
   await dialog.getByRole("button", { name: "Done" }).click();
+  await page.goto("/users?tab=changes");
   await expect(page.getByRole("list", { name: "User changes" })).toContainText(
     "Profile photo changed",
   );

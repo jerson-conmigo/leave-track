@@ -1,7 +1,20 @@
 import Link from "next/link";
+import { LogoMark } from "@/components/layout/logo-mark";
 import { cn } from "@/lib/utils";
 
-export function Brand({ className, href = "/dashboard" }: { className?: string; href?: string }) {
+/**
+ * `themed` (TASK-083): inside the signed-in app the tile takes the user's role colour — the
+ * `primary` token the shell remaps per role (TASK-047). Public pages keep the fixed brand colour.
+ */
+export function Brand({
+  className,
+  href = "/dashboard",
+  themed = false,
+}: {
+  className?: string;
+  href?: string;
+  themed?: boolean;
+}) {
   return (
     <Link
       href={href}
@@ -12,9 +25,13 @@ export function Brand({ className, href = "/dashboard" }: { className?: string; 
     >
       <span
         aria-hidden
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground"
+        data-slot="brand-tile"
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-lg",
+          themed ? "bg-primary text-primary-foreground" : "bg-brand text-brand-foreground",
+        )}
       >
-        L
+        <LogoMark />
       </span>
       <span className="truncate">LeaveTrack</span>
     </Link>

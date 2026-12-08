@@ -155,7 +155,7 @@ test.describe("role accent across the app (TASK-047 revision)", () => {
   }) => {
     await page.goto("/login");
     const defaultPrimary = await bg(page, 'main button[type="submit"]');
-    const defaultBrand = await bg(page, ".bg-brand");
+    expect(await bg(page, ".bg-brand")).toBeTruthy(); // public pages keep the fixed brand tile
     const seen: Record<string, string> = {};
     const pendingBadge: string[] = [];
     for (const [role, id] of [
@@ -171,7 +171,10 @@ test.describe("role accent across the app (TASK-047 revision)", () => {
       seen[role] = accent;
       expect(await bg(page, 'main button[type="submit"]'), `${role} primary button`).toBe(accent);
       expect(await bg(page, 'nav a[aria-current="page"]'), `${role} active nav`).toBe(accent);
-      expect(await bg(page, ".bg-brand"), `${role} brand stays`).toBe(defaultBrand);
+      // TASK-083: inside the app the logo tile takes the role colour (public pages keep brand).
+      expect(await bg(page, '[data-slot="brand-tile"]'), `${role} logo follows the role`).toBe(
+        accent,
+      );
       await page.goto("/dashboard");
       expect(await fg(page, "main a.text-primary"), `${role} link`).toBe(accent);
       if (role !== "hr_admin") {

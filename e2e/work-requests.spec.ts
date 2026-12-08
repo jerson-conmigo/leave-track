@@ -58,7 +58,7 @@ test("employee asks for CTO for weekend work; the manager approves; the CTO bala
   await expect(page.getByRole("list", { name: "Work requests" })).toContainText("Pending");
 
   await signInAs(context, "manager", USERS.ben);
-  await page.goto("/approvals");
+  await page.goto("/approvals?tab=work");
   const approve = page.getByRole("button", { name: /^Approve work request: Ana Reyes/ }).first();
   await tabUntil(page, approve);
   await expectVisibleFocus(approve);
@@ -205,7 +205,7 @@ test("TASK-060: a leave day can't be claimed as work until HR records an excepti
   // TASK-045: the conflict queue lives on Payroll (HR-only; Weekend & holiday work is hidden
   // from people nobody can approve, like the only HR Admin).
   await signInAs(context, "hr_admin", USERS.carla);
-  await page.goto("/payroll");
+  await page.goto("/payroll?tab=conflicts");
   await expect(
     page.getByRole("heading", { name: "Leave and work-request conflicts" }),
   ).toBeVisible();
@@ -225,7 +225,7 @@ test("TASK-060: a leave day can't be claimed as work until HR records an excepti
   );
 
   await signInAs(context, "manager", USERS.ben);
-  await page.goto("/approvals");
+  await page.goto("/approvals?tab=work");
   const warning = page.getByRole("status").filter({ hasText: "Leave overlap:" }).first();
   await expect(warning).toContainText("Ana Reyes has pending Sick leave");
   await expect(warning).toContainText("HR has recorded an exception for this date.");

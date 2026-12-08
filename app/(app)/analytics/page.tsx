@@ -4,7 +4,8 @@ import { BalanceChart } from "@/components/analytics/balance-chart";
 import { PersonChart } from "@/components/analytics/person-chart";
 import { PersonPicker } from "@/components/analytics/person-picker";
 import { UsageChart } from "@/components/analytics/usage-chart";
-import { ViewLinks } from "@/components/analytics/view-links";
+import { YearLinks } from "@/components/analytics/view-links";
+import { UrlTabs } from "@/components/ui/url-tabs";
 import { EmptyState } from "@/components/leave/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,61 +38,66 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader title="Analytics" description={DESCRIPTION[view.scope]} />
-      <ViewLinks
-        scope={view.scope}
-        scopes={view.availableScopes}
-        year={view.year}
-        years={view.years}
-        personId={view.person?.id}
-      />
-      <PersonPicker view={view} />
-      {view.empty ? (
-        <EmptyState
-          icon={ChartColumn}
-          title="Nothing to chart yet"
-          description={
-            view.scope === "me"
-              ? "Once leave is approved or your balance changes, it shows up here."
-              : view.people === 0
-                ? "There is nobody in this view yet."
-                : "Once leave is approved or balances change, it shows up here."
-          }
-        />
-      ) : (
-        <>
-          <p className="text-sm wrap-anywhere text-muted-foreground">
-            {view.person ? (
-              <>
-                Showing <strong className="text-foreground">{view.person.name}</strong> (
-                {SCOPE_LABEL[view.scope]}: {view.members.length} people).
-              </>
-            ) : (
-              <>
-                {SCOPE_LABEL[view.scope]}: {view.people} {view.people === 1 ? "person" : "people"}.
-              </>
-            )}{" "}
-            Only leave types that use a balance are shown — unpaid leave doesn&apos;t change a
-            balance, so it isn&apos;t here.
-          </p>
-          <Card className="py-5">
-            <CardContent className="px-5">
-              <UsageChart view={view} />
-            </CardContent>
-          </Card>
-          {view.scope !== "me" && !view.person && view.byPerson.length > 0 ? (
+      <UrlTabs
+        path="/analytics"
+        param="view"
+        defaultInUrl
+        tabs={view.availableScopes.map((s) => ({ id: s, label: SCOPE_LABEL[s] }))}
+        current={view.scope}
+        keep={{ year: String(view.year) }}
+        label="Analytics view"
+      >
+        <YearLinks view={view} />
+        <PersonPicker view={view} />
+        {view.empty ? (
+          <EmptyState
+            icon={ChartColumn}
+            title="Nothing to chart yet"
+            description={
+              view.scope === "me"
+                ? "Once leave is approved or your balance changes, it shows up here."
+                : view.people === 0
+                  ? "There is nobody in this view yet."
+                  : "Once leave is approved or balances change, it shows up here."
+            }
+          />
+        ) : (
+          <>
+            <p className="text-sm wrap-anywhere text-muted-foreground">
+              {view.person ? (
+                <>
+                  Showing <strong className="text-foreground">{view.person.name}</strong> (
+                  {SCOPE_LABEL[view.scope]}: {view.members.length} people).
+                </>
+              ) : (
+                <>
+                  {SCOPE_LABEL[view.scope]}: {view.people} {view.people === 1 ? "person" : "people"}
+                  .
+                </>
+              )}{" "}
+              Only leave types that use a balance are shown — unpaid leave doesn&apos;t change a
+              balance, so it isn&apos;t here.
+            </p>
             <Card className="py-5">
               <CardContent className="px-5">
-                <PersonChart view={view} />
+                <UsageChart view={view} />
               </CardContent>
             </Card>
-          ) : null}
-          <Card className="py-5">
-            <CardContent className="px-5">
-              <BalanceChart view={view} />
-            </CardContent>
-          </Card>
-        </>
-      )}
+            {view.scope !== "me" && !view.person && view.byPerson.length > 0 ? (
+              <Card className="py-5">
+                <CardContent className="px-5">
+                  <PersonChart view={view} />
+                </CardContent>
+              </Card>
+            ) : null}
+            <Card className="py-5">
+              <CardContent className="px-5">
+                <BalanceChart view={view} />
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </UrlTabs>
     </div>
   );
 }

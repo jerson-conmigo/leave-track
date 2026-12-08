@@ -1,4 +1,4 @@
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import {
   daysFromToday,
   enlargeText,
@@ -17,7 +17,7 @@ import {
  * TASK-049 (US-22) in a real browser (demo sign-in, mock store), at every mobile viewport (375,
  * 320, landscape) and — for the wide layout — at desktop width:
  *  AC1 — each role sees exactly its scope; `?view=` / `?person=` can't widen it;
- *  AC2 — the grid is a real table, everything is a link (keyboard), names for screen readers;
+ *  AC2 — TASK-083: FullCalendar draws the month grid or the list; navigation is in the URL;
  *  AC3 — no horizontal overflow (also at 200% text), 44px targets, axe in light and dark.
  * Leave is created through the real API (submit, then approve as the manager).
  */
@@ -71,6 +71,9 @@ const FOUR: Who[] = [
   { userId: SAM, approver: "maya" },
 ];
 
+const cal = (page: Page) => page.getByTestId("leave-calendar");
+const chips = (page: Page) => cal(page).locator(".lt-event");
+
 test("an employee sees only their own leave — and ?view=org changes nothing", async ({
   context,
   page,
@@ -80,15 +83,16 @@ test("an employee sees only their own leave — and ?view=org changes nothing", 
   await signInAs(context, "employee", USERS.ana);
   await page.goto(`/calendar?month=${month}&layout=list`);
   await expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
-  const list = page.getByRole("list", { name: /Leave by day/ });
-  await expect(list).toContainText("Ana Reyes");
-  await expect(list).not.toContainText("Jordan Lee");
-  await expect(list).not.toContainText("Sam");
+  await expect(cal(page).locator(".fc-list")).toBeVisible();
+  await expect(cal(page)).toContainText("Ana Reyes");
+  await expect(cal(page)).not.toContainText("Jordan Lee");
+  await expect(cal(page)).not.toContainText("Sam");
   await expect(page.getByLabel("Person", { exact: true })).toHaveCount(0); // nobody to choose
-  await expect(page.getByRole("link", { name: "My team" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "My team" })).toHaveCount(0);
 
   await page.goto(`/calendar?view=org&month=${month}&layout=list`);
-  await expect(page.getByRole("list", { name: /Leave by day/ })).not.toContainText("Jordan Lee");
+  await expect(cal(page).locator(".fc-list")).toBeVisible();
+  await expect(cal(page)).not.toContainText("Jordan Lee");
 });
 
 test("a manager sees their direct reports — pending marked in words — and can pick one by name", async ({
@@ -98,12 +102,11 @@ test("a manager sees their direct reports — pending marked in words — and ca
   const month = await leaveOn(context, page.request, weekday(70), FOUR);
   await signInAs(context, "manager", USERS.ben);
   await page.goto(`/calendar?month=${month}&layout=list`);
-  const list = page.getByRole("list", { name: /Leave by day/ });
   for (const name of ["Ana Reyes", "Jordan Lee", "Priya Nair"])
-    await expect(list).toContainText(name);
-  await expect(list).not.toContainText("Sam"); // Maya's report
-  await expect(list).toContainText("Pending approval"); // Priya's request, written out
-  await expect(list).toContainText("Approved");
+    await expect(cal(page)).toContainText(name);
+  await expect(cal(page)).not.toContainText("Sam"); // Maya's report
+  await expect(chips(page).filter({ hasText: "Priya Nair" })).toContainText(/pending/i); // in words
+  await expect(chips(page).filter({ hasText: "Ana Reyes" })).toContainText(/approved/i);
 
   const picker = page.getByLabel("Person", { exact: true });
   await picker.click();
@@ -115,13 +118,13 @@ test("a manager sees their direct reports — pending marked in words — and ca
   ]);
   await page.getByRole("option", { name: "Jordan Lee" }).click(); // TASK-070: applies at once
   await expect(page).toHaveURL(/person=/);
-  await expect(page.getByRole("list", { name: /Leave by day/ })).toContainText("Jordan Lee");
-  await expect(page.getByRole("list", { name: /Leave by day/ })).not.toContainText("Ana Reyes");
+  await expect(cal(page)).toContainText("Jordan Lee");
+  await expect(cal(page)).not.toContainText("Ana Reyes");
 
   // Someone outside the view can't be picked by editing the address.
   await page.goto(`/calendar?month=${month}&layout=list&person=${SAM}`);
-  await expect(page.getByRole("list", { name: /Leave by day/ })).not.toContainText("Sam");
-  await expect(page.getByRole("list", { name: /Leave by day/ })).toContainText("Ana Reyes");
+  await expect(cal(page)).not.toContainText("Sam");
+  await expect(cal(page)).toContainText("Ana Reyes");
 });
 
 test("an HR Admin sees the whole organisation, and can switch to just themselves", async ({
@@ -131,42 +134,61 @@ test("an HR Admin sees the whole organisation, and can switch to just themselves
   const month = await leaveOn(context, page.request, weekday(70), FOUR);
   await signInAs(context, "hr_admin", USERS.carla);
   await page.goto(`/calendar?month=${month}&layout=list`);
-  const list = page.getByRole("list", { name: /Leave by day/ });
   for (const name of ["Ana Reyes", "Jordan Lee", "Priya Nair"])
-    await expect(list).toContainText(name);
-  await expect(list.getByText(/Sam /).first()).toBeVisible(); // Maya's report: HR sees everyone
+    await expect(cal(page)).toContainText(name);
+  await expect(cal(page)).toContainText("Sam"); // Maya's report: HR sees everyone
   await page
-    .getByRole("navigation", { name: "View" })
-    .getByRole("link", { name: "My leave" })
+    .getByRole("tablist", { name: "Calendar view" })
+    .getByRole("tab", { name: "My leave" })
     .click();
-  await expect(page.getByRole("list", { name: /Leave by day/ })).toHaveCount(0); // Carla has no leave
-  await expect(page.getByText("No leave this month")).toBeVisible();
+  await expect(page).toHaveURL(/view=me/);
+  await expect(chips(page)).toHaveCount(0); // Carla has no leave
+  await expect(cal(page)).toContainText("Nobody in this view is on leave this month");
 });
 
 test.describe("layouts", () => {
-  test("a phone gets the list by default; ?layout=grid shows the compact table instead", async ({
+  test("a phone gets the list by default; ?layout=grid shows the month grid instead", async ({
     context,
     page,
   }) => {
     const month = await leaveOn(context, page.request, weekday(70), FOUR);
     await signInAs(context, "hr_admin", USERS.carla);
     await page.goto(`/calendar?month=${month}`);
-    await expect(page.getByRole("list", { name: /Leave by day/ })).toBeVisible(); // default: list
-    await expect(page.getByRole("table")).toHaveCount(0); // the grid isn't displayed on a phone
+    await expect(cal(page).locator(".fc-list")).toBeVisible(); // default: list
+    await expect(cal(page).locator(".fc-daygrid")).toHaveCount(0);
 
     await page.goto(`/calendar?month=${month}&layout=grid`);
-    const table = page.getByRole("table");
-    await expect(table).toBeVisible();
-    await expect(page.getByRole("list", { name: /Leave by day/ })).toHaveCount(0);
-    await expect(table.getByRole("columnheader")).toHaveText(
-      ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(
-        (d) => new RegExp(d),
-      ),
-    );
-    // A day with leave: a count that opens the day (name contains its visible text).
-    const link = table.getByRole("link", { name: /4 people out on/ });
-    await expect(link).toBeVisible();
-    await expect(link).toContainText("4");
+    await expect(cal(page).locator(".fc-daygrid")).toBeVisible();
+    await expect(cal(page).locator(".fc-list")).toHaveCount(0);
+    const heads = cal(page).locator(".fc-col-header-cell");
+    await expect(heads).toHaveCount(7);
+    await expect(heads.first()).toContainText("Mon"); // Monday first
+    await expect(chips(page).first()).toBeVisible();
+  });
+
+  test("the toolbar switches layout and keeps it in the URL", async ({ context, page }) => {
+    const month = await leaveOn(context, page.request, weekday(70), FOUR);
+    await signInAs(context, "hr_admin", USERS.carla);
+    await page.goto(`/calendar?month=${month}&layout=list`);
+    const gridButton = cal(page).getByRole("button", { name: "Month grid" });
+    const listButton = cal(page).getByRole("button", { name: "List" });
+    await expect(listButton).toHaveClass(/fc-button-active/); // the open one is marked
+    await expect(gridButton).not.toHaveClass(/fc-button-active/);
+    await gridButton.click();
+    await expect(page).toHaveURL(/layout=grid/);
+    await expect(gridButton).toHaveClass(/fc-button-active/);
+    // The arrows are SVG masks (the CSP blocks FullCalendar's icon font): they must have a size.
+    const arrow = await cal(page)
+      .locator(".fc-next-button .fc-icon")
+      .evaluate((el) => ({
+        w: el.getBoundingClientRect().width,
+        mask: getComputedStyle(el).maskImage,
+      }));
+    expect(arrow.w).toBeGreaterThan(8);
+    expect(arrow.mask).toContain("svg");
+    await expect(cal(page).locator(".fc-daygrid")).toBeVisible();
+    await page.reload(); // a refresh keeps it
+    await expect(cal(page).locator(".fc-daygrid")).toBeVisible();
   });
 
   test("the grid and the list fit every viewport: no overflow (also at 200% text), 44px targets", async ({
@@ -177,11 +199,7 @@ test.describe("layouts", () => {
     await signInAs(context, "hr_admin", USERS.carla);
     for (const layout of ["grid", "list"]) {
       await page.goto(`/calendar?month=${month}&layout=${layout}`);
-      await expect(
-        page.getByRole(layout === "grid" ? "table" : "list", {
-          name: layout === "grid" ? undefined : /Leave by day/,
-        }),
-      ).toBeVisible();
+      await expect(cal(page).locator(layout === "grid" ? ".fc-daygrid" : ".fc-list")).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await expectTapTargets(page);
       await enlargeText(page);
@@ -192,19 +210,17 @@ test.describe("layouts", () => {
   test("weekends and holidays are written out, not just shaded", async ({ context, page }) => {
     await signInAs(context, "employee", USERS.ana);
     await page.goto("/calendar?month=2027-01&layout=grid"); // the sample New Year's Day holiday
-    const table = page.getByRole("table");
-    await expect(table.getByText("Hol", { exact: true })).toBeVisible(); // visible on a phone
-    await expect(
-      table.getByText(/Holiday: New Year's Day \(sample\), not counted as a leave day/),
-    ).toBeAttached();
-    await expect(table.getByText(/, Weekend, not counted as a leave day/).first()).toBeAttached();
+    const grid = cal(page).locator(".fc-daygrid");
+    await expect(grid.getByText("Hol", { exact: true })).toBeVisible(); // visible on a phone
+    await expect(grid.getByText(/Holiday: New Year's Day \(sample\)/)).toBeAttached();
+    await expect(grid.getByText(/Weekend, not counted as a leave day/).first()).toBeAttached();
   });
 });
 
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1100, height: 800 } });
 
-  test("the grid is the default; cells list people, '+N more' opens the day, Close returns", async ({
+  test("the grid is the default; cells show three people, '+N more' opens the day, Close returns", async ({
     context,
     page,
   }) => {
@@ -212,14 +228,18 @@ test.describe("on a wide screen", () => {
     const month = await leaveOn(context, page.request, start, FOUR);
     await signInAs(context, "hr_admin", USERS.carla);
     await page.goto(`/calendar?month=${month}`);
-    const table = page.getByRole("table");
-    await expect(table).toBeVisible(); // default on wide screens
-    await expect(page.getByRole("list", { name: /Leave by day/ })).toHaveCount(0);
+    await expect(cal(page).locator(".fc-daygrid")).toBeVisible(); // default on wide screens
 
-    const cell = table.getByRole("list", { name: /Leave on/ }).first();
-    await expect(cell.getByRole("listitem")).toHaveCount(3); // at most three per cell
-    const more = table.getByRole("link", { name: /\+1 more on/ });
-    await expect(more).toBeVisible();
+    const day = cal(page).locator(`.fc-daygrid-day[data-date="${start}"]`);
+    // At most three per cell: FullCalendar keeps the rest behind "+N more".
+    await expect(day.locator(".fc-daygrid-more-link")).toBeVisible(); // layout is done
+    const shown = await day
+      .locator('.fc-daygrid-event-harness:not([style*="hidden"]) .lt-event')
+      .count();
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThanOrEqual(3);
+    const more = day.locator(".fc-daygrid-more-link");
+    await expect(more).toHaveText(/^\+\d+ more$/);
     await more.click();
     await expect(page).toHaveURL(new RegExp(`day=${start}`));
     const detail = page.getByRole("region", { name: new RegExp(start.slice(8)) });
@@ -231,29 +251,41 @@ test.describe("on a wide screen", () => {
     await expect(page).not.toHaveURL(/day=/);
   });
 
+  test("clicking a day opens it, and a refresh keeps it", async ({ context, page }) => {
+    const start = weekday(70);
+    const month = await leaveOn(context, page.request, start, FOUR);
+    await signInAs(context, "hr_admin", USERS.carla);
+    await page.goto(`/calendar?month=${month}`);
+    await cal(page).locator(`.fc-daygrid-day[data-date="${start}"] .fc-daygrid-day-top`).click();
+    await expect(page).toHaveURL(new RegExp(`day=${start}`));
+    await page.reload();
+    await expect(page.getByRole("region", { name: new RegExp(start.slice(8)) })).toBeVisible();
+  });
+
   test("keyboard: Tab to Next month, Enter, and the calendar moves on", async ({
     context,
     page,
   }) => {
     await signInAs(context, "manager", USERS.ben);
     await page.goto("/calendar?month=2026-12");
-    const next = page.getByRole("link", { name: /Next month, January 2027/ });
+    const next = cal(page).getByRole("button", { name: "Next month" });
     await tabUntil(page, next);
     await expectVisibleFocus(next);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/month=2027-01/);
-    await expect(page.getByRole("heading", { name: "January 2027", level: 2 })).toBeVisible();
+    await expect(cal(page).getByRole("heading", { name: "January 2027" })).toBeVisible();
   });
 
   test("Previous, Next and Today follow the Philippine calendar", async ({ context, page }) => {
     await signInAs(context, "employee", USERS.ana);
     await page.goto("/calendar?month=2031-07");
-    await expect(page.getByRole("link", { name: /Previous month, June 2031/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Next month, August 2031/ })).toBeVisible();
-    await page.getByRole("link", { name: /^Today/ }).click(); // back to the current Manila month
+    await expect(cal(page).getByRole("heading", { name: "July 2031" })).toBeVisible();
+    await cal(page).getByRole("button", { name: "Previous month" }).click();
+    await expect(page).toHaveURL(/month=2031-06/);
+    await cal(page).getByRole("button", { name: "Today" }).click(); // back to the current Manila month
     await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
-    await expect(page).not.toHaveURL(/month=2031-07/);
-    await expect(page.getByRole("link", { name: /^Today/ })).toHaveCount(0); // already there
+    await expect(page).not.toHaveURL(/month=2031-0[67]/);
+    await expect(cal(page).getByRole("button", { name: "Today" })).toBeDisabled(); // already there
   });
 });
 
@@ -273,6 +305,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto(`/calendar?month=${month}&layout=${layout}`);
       if (theme === "dark") await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
       await expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+      await expect(chips(page).first()).toBeVisible();
       expect(await seriousA11yViolations(page), `${theme} ${layout}`).toEqual([]);
     }
   });
@@ -283,6 +316,7 @@ test("the page never shows a reason or decision note", async ({ context, page })
   await signInAs(context, "hr_admin", USERS.carla);
   for (const layout of ["grid", "list"]) {
     await page.goto(`/calendar?month=${month}&layout=${layout}`);
+    await expect(chips(page).first()).toBeVisible();
     expect(await page.content()).not.toContain("SECRET-REASON-e2e");
   }
 });

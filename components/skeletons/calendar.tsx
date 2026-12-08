@@ -9,12 +9,12 @@ export function CalendarSkeleton() {
   return (
     <div className="pt-5" aria-hidden>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Skeleton className="h-11 w-28 md:h-9" />
-          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-6 w-28" />
           <Skeleton className="h-11 w-20 md:h-9" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Skeleton className="h-11 w-28 md:h-9" />
           <Skeleton className="h-11 w-16 md:h-9" />
         </div>

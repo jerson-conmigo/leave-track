@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleAlert, Loader2, UserPlus, Users } from "lucide-react";
-import { useId, useState } from "react";
+import { CircleAlert, EllipsisVertical, Loader2, UserPlus, Users } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   createUserAction,
@@ -27,6 +27,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -41,6 +48,101 @@ type Open =
   | { kind: "name"; user: UserAdminView } // TASK-045
   | { kind: "photo"; user: UserAdminView } // TASK-045
   | { kind: "mfa"; user: UserAdminView }; // TASK-064
+
+/**
+ * TASK-083 — one actions menu per person (it replaces the row of buttons). Every item keeps the
+ * rule it had: no changing your own name, role or active state; reset two-step only for people
+ * who can sign in. Choosing an item opens its dialog, and focus returns to this menu button when
+ * the dialog closes (so the menu itself must not take focus back).
+ */
+function UserActionsMenu({
+  user: u,
+  isSelf,
+  canResetMfa,
+  busy,
+  reactivating,
+  onOpen,
+  onReactivate,
+}: {
+  user: UserAdminView;
+  isSelf: boolean;
+  canResetMfa: boolean;
+  busy: boolean;
+  reactivating: boolean;
+  onOpen: (trigger: HTMLElement | null, open: Open) => void;
+  onReactivate: () => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const chosen = useRef(false);
+  const choose = (open: Open) => {
+    chosen.current = true;
+    onOpen(button.current, open);
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={button}
+          variant="outline"
+          size="icon"
+          className="size-11 md:size-8"
+          aria-label={`Actions for ${u.name}`}
+        >
+          {reactivating ? (
+            <Loader2 className="animate-spin" aria-hidden />
+          ) : (
+            <EllipsisVertical aria-hidden />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          if (chosen.current) {
+            event.preventDefault(); // the dialog that opened takes focus, and gives it back here
+            chosen.current = false;
+          }
+        }}
+      >
+        {u.isActive ? (
+          <>
+            <DropdownMenuItem onSelect={() => choose({ kind: "edit", user: u })}>
+              Edit
+            </DropdownMenuItem>
+            {!isSelf ? (
+              <DropdownMenuItem onSelect={() => choose({ kind: "name", user: u })}>
+                Change name
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem onSelect={() => choose({ kind: "photo", user: u })}>
+              Photo
+            </DropdownMenuItem>
+            {canResetMfa && !isSelf ? (
+              <DropdownMenuItem onSelect={() => choose({ kind: "mfa", user: u })}>
+                Reset two-step
+              </DropdownMenuItem>
+            ) : null}
+            {!isSelf ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onSelect={() => choose({ kind: "deactivate", user: u })}
+                >
+                  Deactivate
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <DropdownMenuItem disabled={busy} onSelect={onReactivate}>
+            Reactivate
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /**
  * TASK-043 (HR Admin) — people, active first (TASK-073: one numbered page): role, manager, status and whether they can
@@ -110,73 +212,18 @@ export function UserTable({
         {u.isActive ? "Active" : "Deactivated"}
       </Badge>
       {!u.linked ? <Badge variant="outline">Invite pending</Badge> : null}
-      {u.isActive ? (
-        <>
-          <Button
-            size="sm"
-            variant="outline"
-            className="min-h-11 md:min-h-8"
-            aria-label={`Edit ${u.name}`}
-            onClick={(e) => openWith(e, { kind: "edit", user: u })}
-          >
-            Edit
-          </Button>
-          {u.id !== sessionUserId ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11 md:min-h-8"
-              aria-label={`Change name: ${u.name}`}
-              onClick={(e) => openWith(e, { kind: "name", user: u })}
-            >
-              Change name
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant="outline"
-            className="min-h-11 md:min-h-8"
-            aria-label={`Photo for ${u.name}`}
-            onClick={(e) => openWith(e, { kind: "photo", user: u })}
-          >
-            Photo
-          </Button>
-          {realSignIn && u.linked && u.id !== sessionUserId ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11 md:min-h-8"
-              aria-label={`Reset two-step verification: ${u.name}`}
-              onClick={(e) => openWith(e, { kind: "mfa", user: u })}
-            >
-              Reset two-step
-            </Button>
-          ) : null}
-          {u.id !== sessionUserId ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11 md:min-h-8"
-              aria-label={`Deactivate ${u.name}`}
-              onClick={(e) => openWith(e, { kind: "deactivate", user: u })}
-            >
-              Deactivate
-            </Button>
-          ) : null}
-        </>
-      ) : (
-        <Button
-          size="sm"
-          variant="outline"
-          className="min-h-11 md:min-h-8"
-          disabled={busy !== null}
-          aria-label={`Reactivate ${u.name}`}
-          onClick={() => reactivate(u)}
-        >
-          {busy === u.id ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Reactivate
-        </Button>
-      )}
+      <UserActionsMenu
+        user={u}
+        isSelf={u.id === sessionUserId}
+        canResetMfa={realSignIn && u.linked}
+        busy={busy !== null}
+        reactivating={busy === u.id}
+        onOpen={(trigger, o) => {
+          setTrigger(trigger);
+          setOpen(o);
+        }}
+        onReactivate={() => reactivate(u)}
+      />
     </div>
   );
 

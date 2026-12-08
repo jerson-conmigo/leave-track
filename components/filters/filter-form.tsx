@@ -1,4 +1,3 @@
-import { Filter } from "lucide-react";
 import { listHref } from "@/components/filters/list-pager";
 import {
   SoftClear,
@@ -6,14 +5,14 @@ import {
   SoftDate,
   SoftInput,
   SoftSelect,
-  SoftSubmit,
 } from "@/components/filters/soft-form";
 import { Button } from "@/components/ui/button";
 
 /**
  * TASK-050 — URL-driven list filters: a GET form (the URL is shareable) with native controls. It
  * carries no cursor field, so applying a filter always returns to the newest page.
- * TASK-070: it updates the page without a reload (SoftForm).
+ * TASK-070: it updates the page without a reload (SoftForm). TASK-083: it applies as the fields
+ * change (no Apply button); only Clear filters remains.
  */
 export function FilterForm({
   action,
@@ -29,7 +28,7 @@ export function FilterForm({
   /** The value of every field as the URL has it ("" = not set). */
   fields: Record<string, string>;
   note?: string;
-  /** Parameters that survive Apply and Clear (the page sizes). */
+  /** Parameters that survive a change and Clear (the page sizes). */
   keep?: Record<string, string | undefined>;
   children: React.ReactNode;
 }) {
@@ -39,6 +38,7 @@ export function FilterForm({
       action={action}
       label={label}
       values={fields}
+      auto
       className="flex flex-col gap-4 rounded-lg border bg-card p-4 shadow-xs"
     >
       {kept.map(([k, v]) => (
@@ -49,12 +49,6 @@ export function FilterForm({
       </div>
       {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
-        <SoftSubmit
-          icon={<Filter aria-hidden />}
-          className="min-h-11 flex-1 sm:flex-none md:min-h-9"
-        >
-          Apply filters
-        </SoftSubmit>
         <Button variant="outline" asChild className="min-h-11 flex-1 sm:flex-none md:min-h-9">
           <SoftClear href={listHref(action, keep)} fields={Object.keys(fields)}>
             Clear filters

@@ -6,6 +6,7 @@ import {
   signInAs,
   test,
   USERS,
+  userAction,
 } from "./helpers";
 
 /**
@@ -35,7 +36,7 @@ test("HR adds a person, deactivates a manager with their reports moved, and it's
   await expect(nina).toContainText("Invite pending");
 
   // Ben manages Ana, Jordan, Priya and now Nina: deactivating him needs a new manager.
-  await page.getByRole("button", { name: "Deactivate Ben Ortiz" }).click();
+  await userAction(page, "Ben Ortiz", "Deactivate");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Move their 4 reports to");
   await dialog.getByLabel("Move their 4 reports to").selectOption({ label: "Maya Chen (Manager)" });
@@ -53,7 +54,7 @@ test("HR adds a person, deactivates a manager with their reports moved, and it's
   await expectTapTargets(page);
   expect(await seriousA11yViolations(page)).toEqual([]);
 
-  await page.goto("/audit?history=users");
+  await page.goto("/audit?tab=history&history=users");
   const changes = page.getByRole("list", { name: "User changes" });
   await expect(changes).toContainText("Ben Ortiz");
   await expect(changes).toContainText("Deactivated");

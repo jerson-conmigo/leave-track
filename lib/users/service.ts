@@ -77,6 +77,21 @@ export async function listUsersForScreen(
   return { users, events, managers: everyone.filter((u) => u.isActive && u.role !== "employee") };
 }
 
+/** TASK-083 — the /users "Users" tab: one page of people and the managers to choose from. */
+export async function listUsersPage(
+  session: Pick<Session, "role">,
+  { q }: { q?: string },
+  request: TableRequest<SortOf<"users">>,
+  { store }: UserAdminDeps,
+) {
+  requireHr(session);
+  const [users, everyone] = await Promise.all([
+    store.listUsersTable({ q }, request),
+    store.listUsers(),
+  ]);
+  return { users, managers: everyone.filter((u) => u.isActive && u.role !== "employee") };
+}
+
 /** TASK-073 (HR only): one numbered page of user changes, for /audit. */
 export async function listUserEvents(
   session: Pick<Session, "role">,

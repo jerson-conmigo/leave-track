@@ -326,3 +326,126 @@
     }
   }
 }
+
+/*
+ * TASK-083 (ADR-LeaveTrack-E021) — FullCalendar in the app's tokens, so light, dark and the role
+ * accent all apply. Scoped to .lt-calendar; FullCalendar's own CSS is injected by the library
+ * (allowed by style-src 'unsafe-inline', ADR-E019).
+ */
+.lt-calendar {
+  --fc-page-bg-color: transparent;
+  --fc-border-color: var(--border);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-today-bg-color: var(--accent);
+  --fc-event-bg-color: transparent;
+  --fc-event-border-color: transparent;
+  --fc-event-text-color: var(--foreground);
+  --fc-list-event-hover-bg-color: var(--accent);
+  --fc-more-link-bg-color: transparent;
+  --fc-button-text-color: var(--primary-foreground);
+  --fc-button-bg-color: var(--primary);
+  --fc-button-border-color: var(--primary);
+  --fc-button-hover-bg-color: var(--primary);
+  --fc-button-hover-border-color: var(--primary);
+  --fc-button-active-bg-color: var(--primary);
+  --fc-button-active-border-color: var(--primary);
+  font-size: 0.875rem;
+}
+.lt-calendar .fc-toolbar.fc-header-toolbar {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.lt-calendar .fc-toolbar-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.lt-calendar .fc-button {
+  min-height: 2.75rem;
+  text-transform: none;
+}
+@media (min-width: 768px) {
+  .lt-calendar .fc-button {
+    min-height: 2.25rem;
+  }
+}
+.lt-calendar .fc-button:focus-visible,
+.lt-calendar .lt-event:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.lt-calendar .fc-daygrid-day-top {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.lt-calendar .lt-day-off:not(.fc-day-today) {
+  background: var(--muted);
+}
+.lt-calendar .lt-day-note {
+  font-size: 0.65rem;
+  line-height: 1.1;
+  padding: 0 0.25rem;
+  text-align: right;
+  color: var(--muted-foreground);
+}
+.lt-calendar .lt-event {
+  margin: 1px 2px;
+  border-radius: var(--radius-md, 6px);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.lt-calendar .lt-event-pending {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+.lt-calendar .fc-list-event-title,
+.lt-calendar .fc-list-event-time {
+  cursor: pointer;
+}
+.lt-calendar .fc-daygrid-more-link {
+  font-size: 0.75rem;
+  color: var(--primary);
+  text-decoration: underline;
+}
+.lt-calendar .fc-list-day-cushion {
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+.lt-calendar .fc-list-event-title,
+.lt-calendar .fc-list-day-text,
+.lt-calendar .fc-list-day-side-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+/* The Month grid / List switch: the open one is filled, the other an outline (and aria-pressed). */
+.lt-calendar .fc-toolbar-chunk:last-child .fc-button:not(.fc-button-active) {
+  background: transparent;
+  color: var(--primary);
+}
+.lt-calendar .fc-toolbar-chunk:last-child .fc-button-active {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.lt-calendar .fc-button:disabled {
+  opacity: 0.5;
+}
+/* Prev / next arrows: SVG masks instead of FullCalendar's CSP-blocked icon font. */
+.lt-calendar .fc-icon {
+  font-family: inherit;
+  width: 1.25em;
+  height: 1.25em;
+  background-color: currentColor;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+.lt-calendar .fc-icon::before {
+  content: none;
+}
+.lt-calendar .fc-icon-chevron-left {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
+}
+.lt-calendar .fc-icon-chevron-right {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+}

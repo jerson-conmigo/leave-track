@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PayrollTable } from "@/components/payroll/payroll-table";
 import { ConflictSection } from "@/components/work-requests/conflict-section";
 import { WorkRequestList } from "@/components/work-requests/work-request-list";
+import { UrlTabs } from "@/components/ui/url-tabs";
+import { parseTab } from "@/lib/tabs";
 import { requireRole } from "@/lib/auth/session";
 import { repository } from "@/lib/data/repositories";
 import { parseTableParams, tableParams } from "@/lib/pagination/offset";
@@ -26,52 +28,43 @@ const WORK_SORTS = [
   { id: "status", label: "Status" },
 ];
 
+const TABS = [
+  { id: "records", label: "Cash compensation records" },
+  { id: "work", label: "All work requests" },
+  { id: "conflicts", label: "Conflicts" },
+] as const;
+
 export default async function PayrollPage({ searchParams }: PageProps<"/payroll">) {
   const session = await requireRole("hr_admin");
   // TASK-073: two numbered lists, each with its own page, sorting and anchor (`…` and `w…`).
+  // TASK-083: one tab at a time (`?tab=`); only the open tab's list is read.
   const raw = await searchParams;
-  const request = parseTableParams(raw, "payroll");
-  const wrequest = parseTableParams(raw, "work", "w");
-  const [records, all, conflicts, users] = await Promise.all([
-    repository.listPayrollRecordsTable(request),
-    repository.listAllWorkRequestsTable(wrequest),
-    // TASK-060 review queue — moved here from Weekend & holiday work by TASK-045, which hides
-    // that page from people nobody can approve (often the only HR Admin).
-    listOpenConflicts(session, getWorkRequestDeps()),
-    repository.listUsers(),
-  ]);
-  const view = tableParams(request, "payroll", records.anchor);
-  const wview = tableParams(wrequest, "work", all.anchor, "w");
-  const nav: TableNav = {
-    name: "Cash compensation records",
-    path: "/payroll",
-    hash: "#payroll-records",
-    prefix: "",
-    params: { ...view, ...wview, wpage: all.page > 1 ? String(all.page) : undefined },
-    sort: request.sort,
-    dir: request.dir,
-    size: request.size,
-    options: RECORD_SORTS,
-  };
-  const wnav: TableNav = {
-    name: "All work requests",
-    path: "/payroll",
-    hash: "#all-work-requests",
-    prefix: "w",
-    params: { ...view, ...wview, page: records.page > 1 ? String(records.page) : undefined },
-    sort: wrequest.sort,
-    dir: wrequest.dir,
-    size: wrequest.size,
-    options: WORK_SORTS,
-  };
+  const tab = parseTab(raw.tab, TABS);
+  // TASK-060 review queue — moved here from Weekend & holiday work by TASK-045, which hides
+  // that page from people nobody can approve (often the only HR Admin).
+  const conflicts = await listOpenConflicts(session, getWorkRequestDeps());
+  const tabs = TABS.map((t) =>
+    t.id === "conflicts" && conflicts.length > 0
+      ? { ...t, label: `Conflicts (${conflicts.length})` }
+      : t,
+  );
 
-  return (
-    <>
-      <PageHeader
-        title="Payroll"
-        description="Approved cash compensation for holiday and rest day work. Payroll decides the pay for each day type under the employee's terms; LeaveTrack only records the request and decision."
-      />
-      <section aria-labelledby="payroll-records" className="mb-8 flex flex-col gap-3">
+  let panel: React.ReactNode;
+  if (tab === "records") {
+    const request = parseTableParams(raw, "payroll");
+    const records = await repository.listPayrollRecordsTable(request);
+    const nav: TableNav = {
+      name: "Cash compensation records",
+      path: "/payroll",
+      prefix: "",
+      params: { ...tableParams(request, "payroll", records.anchor) },
+      sort: request.sort,
+      dir: request.dir,
+      size: request.size,
+      options: RECORD_SORTS,
+    };
+    panel = (
+      <section aria-labelledby="payroll-records" className="flex flex-col gap-3">
         <h2 id="payroll-records" className="text-lg font-semibold">
           Cash compensation records
         </h2>
@@ -80,6 +73,21 @@ export default async function PayrollPage({ searchParams }: PageProps<"/payroll"
         <PayrollTable records={records.items} sessionUserId={session.userId} nav={nav} />
         {records.total > 0 ? <TablePagination nav={nav} result={records} /> : null}
       </section>
+    );
+  } else if (tab === "work") {
+    const wrequest = parseTableParams(raw, "work", "w");
+    const all = await repository.listAllWorkRequestsTable(wrequest);
+    const wnav: TableNav = {
+      name: "All work requests",
+      path: "/payroll",
+      prefix: "w",
+      params: { tab: "work", ...tableParams(wrequest, "work", all.anchor, "w") },
+      sort: wrequest.sort,
+      dir: wrequest.dir,
+      size: wrequest.size,
+      options: WORK_SORTS,
+    };
+    panel = (
       <section aria-labelledby="all-work-requests" className="flex flex-col gap-3">
         <h2 id="all-work-requests" className="text-lg font-semibold">
           All work requests
@@ -89,6 +97,10 @@ export default async function PayrollPage({ searchParams }: PageProps<"/payroll"
         <WorkRequestList requests={all.items} mode="hr" nav={wnav} />
         {all.total > 0 ? <TablePagination nav={wnav} result={all} /> : null}
       </section>
+    );
+  } else {
+    const users = await repository.listUsers();
+    panel = (
       <ConflictSection
         conflicts={conflicts}
         employees={users
@@ -96,6 +108,18 @@ export default async function PayrollPage({ searchParams }: PageProps<"/payroll"
           .map((u) => ({ id: u.id, name: u.name }))
           .sort((a, b) => a.name.localeCompare(b.name))}
       />
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Payroll"
+        description="Approved cash compensation for holiday and rest day work. Payroll decides the pay for each day type under the employee's terms; LeaveTrack only records the request and decision."
+      />
+      <UrlTabs path="/payroll" tabs={tabs} current={tab} label="Payroll sections">
+        {panel}
+      </UrlTabs>
     </>
   );
 }

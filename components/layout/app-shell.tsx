@@ -1,3 +1,6 @@
+import { HeaderActions, type BalanceChip } from "@/components/layout/header-actions";
+import { HeaderBar } from "@/components/layout/header-bar";
+import { HeaderInfo } from "@/components/layout/header-info";
 import { Brand } from "@/components/layout/brand";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -18,6 +21,10 @@ type AppShellProps = {
   canRequest?: boolean;
   /** TASK-045: the photo's version (updatedAt) when the person has one — for the avatar. */
   photoVersion?: string | null;
+  /** TASK-083: leave and work requests waiting for this person's decision (header quick action). */
+  pendingApprovals?: number;
+  /** TASK-083: the header's balance chip — null when there is nothing tracked to show. */
+  balance?: BalanceChip | null;
   children: React.ReactNode;
 };
 
@@ -31,6 +38,8 @@ export function AppShell({
   theme = "system",
   canRequest = true,
   photoVersion = null,
+  pendingApprovals = 0,
+  balance = null,
   children,
 }: AppShellProps) {
   return (
@@ -43,7 +52,7 @@ export function AppShell({
       </a>
 
       <aside className="hidden border-r bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:p-4">
-        <Brand className="px-2 pt-1" />
+        <Brand themed className="px-2 pt-1" />
         <SidebarNav role={session.role} canRequest={canRequest} />
       </aside>
 
@@ -58,17 +67,27 @@ export function AppShell({
         >
           <MobileNav role={session.role} canRequest={canRequest} />
           {/* min-w-0 lets the brand shrink/truncate at 320px with 200% text (WCAG 1.4.10). */}
-          <Brand className="min-w-0 lg:hidden" />
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            <NotificationBell unread={unreadNotifications} />
-            <UserMenu
-              userId={session.userId}
-              name={session.name}
-              email={session.email}
+          <Brand themed className="min-w-0 lg:hidden" />
+          <HeaderBar role={session.role} canRequest={canRequest} />
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            <HeaderInfo role={session.role} />
+            <HeaderActions
               role={session.role}
-              theme={theme}
-              photoVersion={photoVersion}
+              canRequest={canRequest}
+              pendingApprovals={pendingApprovals}
+              balance={balance}
             />
+            <div className="flex items-center gap-1">
+              <NotificationBell unread={unreadNotifications} />
+              <UserMenu
+                userId={session.userId}
+                name={session.name}
+                email={session.email}
+                role={session.role}
+                theme={theme}
+                photoVersion={photoVersion}
+              />
+            </div>
           </div>
         </header>
         <main

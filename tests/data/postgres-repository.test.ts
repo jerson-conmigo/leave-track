@@ -189,6 +189,12 @@ describe("TASK-013 AC1 — a manager with 5 direct reports sees exactly those 5,
     expect(queue.some((r) => r.employee.id === MIA)).toBe(false);
   });
 
+  it("TASK-083: countPendingApprovals counts exactly the pending queue, in SQL scope", async () => {
+    await seedMiasTeam();
+    expect((await repo.countPendingApprovals(MIA)).leave).toBe(5);
+    expect((await repo.countPendingApprovals(USER_IDS.ana)).leave).toBe(0); // an employee decides nothing
+  });
+
   it("status=all adds decided requests, still only the 5 reports", async () => {
     await seedMiasTeam();
     const all = await repo.listTeamRequests(MIA);

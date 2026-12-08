@@ -236,12 +236,13 @@ test("TASK-064: an HR Admin resets a colleague's lost authenticator from the Use
 
   await page.goto("/users?q=E2E Reset");
   // AC4: no reset control on your own row.
-  await expect(
-    page.getByRole("button", { name: "Reset two-step verification: E2E Reset HR" }),
-  ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Reset two-step verification: E2E Reset Employee" })
-    .click();
+  // (TASK-083: row actions are in a menu.)
+  await page.getByRole("button", { name: "Actions for E2E Reset HR" }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Reset two-step", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Actions for E2E Reset Employee" }).click();
+  await page.getByRole("menuitem", { name: "Reset two-step", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Reset two-step verification" })

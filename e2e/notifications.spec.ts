@@ -68,9 +68,13 @@ test("a decision reaches the requester's inbox", async ({ context, page }) => {
   await page.goto("/notifications");
   await expect(bell(page)).toHaveAccessibleName("Notifications, 1 unread");
   await expect(page.getByText(/request \(.+\) was approved by Ben Ortiz\./)).toBeVisible();
-  // per-item mark as read
-  await page.getByRole("button", { name: "Mark as read" }).tap();
+  // TASK-083: no per-item button — opening the notification marks it read and goes to its page
+  await expect(page.getByRole("button", { name: "Mark as read", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: /was approved by Ben Ortiz/ }).tap();
+  await expect(page).toHaveURL(/\/requests/);
   await expect(bell(page)).toHaveAccessibleName("Notifications");
+  await page.goto("/notifications");
+  await expect(page.getByText("All caught up.")).toBeVisible();
 });
 
 test("someone else's notifications never show up (AC3)", async ({ context, page }) => {
