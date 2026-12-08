@@ -214,6 +214,8 @@ TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
   provider is called, with one message whether or not the account exists. Keys are HMACs (no
   raw email or IP stored or logged); the client IP is trusted only on Vercel; the limiter
   fails closed. Counters live in Postgres (`rate_limits`), so limits hold across instances.
+  Submit (10) and decisions (60) are limited per person per 10 minutes the same way
+  (`lib/rate-limit/action-limits.ts`, called by the services; `429 RATE_LIMITED`; TASK-041).
 - Supabase Auth (TASK-024): a provider identity maps to a user **only** through
   `users.auth_user_id`, set by an administrator's invite (`npm run user:invite`) — never by
   matching emails at sign-in. No self-registration. `proxy.ts` refreshes the provider session
@@ -270,7 +272,9 @@ TASK-073, parameterised with wildcards escaped); API pagination is opt-in.
 - `proxy.ts` guards every non-public route; role-gated pages **also** call `requireRole()`.
 - Redirect targets go through `safeRedirectPath()` (no open redirects); emailed-link routes
   use a fixed destination and ignore any target in the URL.
-- Security headers (CSP, HSTS, frame-ancestors none, nosniff…) live in `next.config.ts`.
+- Security headers (HSTS, frame-ancestors none, nosniff…) live in `next.config.ts`. The CSP carries
+  a per-request nonce, so `proxy.ts` sets it (`lib/security/csp.ts`, TASK-041, ADR-LeaveTrack-E019):
+  no inline script without the nonce; never add `'unsafe-inline'` to `script-src` or a second CSP header.
 - No CORS — the API is same-origin only.
 - `/api/jobs/*` (e.g. the accrual job): accept **GET** (Vercel Cron can only GET) and **POST**
   (manual); check `Authorization: Bearer $CRON_SECRET` with a constant-time compare **before any

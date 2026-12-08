@@ -28,6 +28,36 @@ const cleared = (res: Response) =>
   (res.headers.get("set-cookie") ?? "").includes(`${SESSION_COOKIE}=;`) ||
   /lt-session=.*(Max-Age=0|Expires=Thu, 01 Jan 1970)/i.test(res.headers.get("set-cookie") ?? "");
 
+/** TASK-041 (AC1): every outcome carries a fresh nonce-based policy. */
+describe("proxy Content-Security-Policy", () => {
+  const scriptSrc = (res: Response) =>
+    (res.headers.get("content-security-policy") ?? "")
+      .split("; ")
+      .find((d) => d.startsWith("script-src"));
+
+  it("public pages, redirects and API errors all get a nonce policy", async () => {
+    for (const res of [
+      await proxy(req("/login")),
+      await proxy(req("/requests")), // redirect to /login
+      await proxy(req("/api/leave-requests")), // 401 envelope
+      await proxy(req("/approvals", { [SESSION_COOKIE]: token("employee") })), // 307 to /forbidden
+    ]) {
+      expect(scriptSrc(res)).toMatch(/^script-src 'self' 'nonce-[^']+'/);
+      expect(scriptSrc(res)).not.toContain("unsafe-inline");
+    }
+  });
+
+  it("the nonce is different on every request and reaches the render via x-nonce", async () => {
+    const a = await proxy(req("/login"));
+    const b = await proxy(req("/login"));
+    expect(scriptSrc(a)).not.toBe(scriptSrc(b));
+    const nonce = /'nonce-([^']+)'/.exec(scriptSrc(a)!)![1];
+    // NextResponse.next({ request }) lists the forwarded request headers.
+    expect(a.headers.get("x-middleware-override-headers")).toContain("x-nonce");
+    expect(a.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
+  });
+});
+
 describe("proxy", () => {
   it("lets public paths through without a session", async () => {
     expect((await proxy(req("/login"))).headers.get("x-middleware-next")).toBe("1");

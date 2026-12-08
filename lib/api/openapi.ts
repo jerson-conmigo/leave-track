@@ -159,6 +159,7 @@ const STATUS_TEXT: Record<number, string> = {
   403: "FORBIDDEN — signed in, but this role or relationship may not do this.",
   404: "NOT_FOUND — the resource doesn't exist.",
   409: "CONFLICT — the request conflicts with the current state.",
+  429: "RATE_LIMITED — too many attempts in a short time; wait a few minutes and retry.",
   500: "INTERNAL_ERROR — unexpected failure; details are logged, never returned.",
 };
 
@@ -284,7 +285,8 @@ export function buildOpenApiDocument() {
             " Refused with 409 (nothing created) when nobody may approve the requester's leave (BR-10)." +
             " Refused with 400 (TASK-027, BR-13) when it overlaps one of your pending or approved " +
             "requests, is longer than 90 days, or starts in the past (only Sick may start up to 30 " +
-            "days back — each leave type's `maxBackdateDays`; today is the UTC date).",
+            "days back — each leave type's `maxBackdateDays`; today is the UTC date)." +
+            " Limited to 10 submissions per person per 10 minutes (429 RATE_LIMITED).",
           security: COOKIE,
           requestBody: {
             required: true,
@@ -292,7 +294,7 @@ export function buildOpenApiDocument() {
           },
           responses: {
             ...success(201, "Created.", ref("SubmitLeaveRequestResult")),
-            ...errors([400, 401, 409, 500], {
+            ...errors([400, 401, 409, 429, 500], {
               400: "VALIDATION_ERROR — invalid input, an overlap with your own pending/approved request, more than 90 days, or a start date before the allowed window.",
               409: "CONFLICT — there's no eligible approver for this requester; nothing was created.",
             }),
@@ -311,7 +313,8 @@ export function buildOpenApiDocument() {
             "a reason (3–500 characters); an approval may include one. Approving beyond the " +
             "balance succeeds with a `NEGATIVE_BALANCE` warning — except for a non-accruing type " +
             "(CTO), which can never go below zero: that approval is refused (409) and the request " +
-            "stays pending. Every decision writes an audit record in the same transaction.",
+            "stays pending. Every decision writes an audit record in the same transaction. " +
+            "Limited to 60 decisions per person per 10 minutes (429 RATE_LIMITED).",
           security: COOKIE,
           parameters: [
             {
@@ -328,7 +331,7 @@ export function buildOpenApiDocument() {
           },
           responses: {
             ...success(200, "Decided.", ref("DecideLeaveRequestResult")),
-            ...errors([400, 401, 403, 404, 409, 500], {
+            ...errors([400, 401, 403, 404, 409, 429, 500], {
               403: "FORBIDDEN — not a manager or HR Admin, your own request, or not waiting for you.",
               409:
                 "CONFLICT — the request has already been decided, or approving it would take a " +

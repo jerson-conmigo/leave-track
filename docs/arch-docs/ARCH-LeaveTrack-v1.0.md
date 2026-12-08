@@ -129,7 +129,7 @@ mappings for every new named constraint. Server actions mirror the routes.
 - MFA (TOTP) mandatory for HR Admins (TASK-046); optional for others when HR allows it (TASK-063).
 - `safeRedirectPath` compares parsed origins and rejects control characters (TASK-020).
 - Production fails closed without `DATABASE_URL`, auth secrets or `CRON_SECRET` (TASK-019).
-- Nonce-based CSP; rate limits stored in Postgres for sign-in, submit and decisions (TASK-041).
+- Nonce-based CSP; rate limits stored in Postgres for sign-in, submit and decisions (TASK-041; built — ADR-LeaveTrack-E019).
 - RLS policies plus a CI smoke run on real Supabase (TASK-042).
 
 ### Deployment changes

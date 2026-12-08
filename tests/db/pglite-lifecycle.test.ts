@@ -183,6 +183,7 @@ describe("structure: every test file that creates databases is reviewed and clos
     "tests/db/helpers.test.ts",
     "tests/db/schema.test.ts",
     "tests/rate-limit/store.test.ts", // TASK-025: unique keys per test instead of clearing
+    "tests/rate-limit/action-limits.test.ts", // TASK-041: one database, a fresh person per test
   ];
   // One database created inside a single test and closed in afterAll (at most one held).
   const SINGLE_IN_TEST = [

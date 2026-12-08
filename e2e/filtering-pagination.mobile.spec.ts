@@ -34,6 +34,13 @@ async function manyRequests(
   for (let offset = startOffset; made < count && offset < startOffset + count * 3; offset++) {
     const day = daysFromToday(offset);
     if ([0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())) continue;
+    // TASK-041: submitting is limited to 10 per person per 10 minutes — clear the limiter (only)
+    // every few requests so seeding many is not mistaken for abuse.
+    if (made % 8 === 0) {
+      await request.post("/api/test/reset?scope=limits", {
+        headers: { "x-e2e-reset-token": process.env.E2E_RESET_TOKEN ?? "" },
+      });
+    }
     const res = await request.post("/api/leave-requests", {
       data: { leaveTypeId: UNPAID, startDate: day, endDate: day, reason: "paging" },
     });

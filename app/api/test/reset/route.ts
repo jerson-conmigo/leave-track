@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
 import { resetMockDb } from "@/lib/data/mock/store";
+import { memoryRateLimitStore } from "@/lib/rate-limit/memory-store";
 import { isDeployedEnv } from "@/lib/env";
 
 /**
@@ -36,6 +37,11 @@ export async function POST(req: NextRequest) {
   if (!expected || process.env.DATABASE_URL || isDeployedEnv(process.env)) return notFound();
   if (!tokenMatches(expected, req.headers.get("x-e2e-reset-token"))) return notFound();
 
+  memoryRateLimitStore.clear(); // TASK-041: limits must not leak between tests
+  // `?scope=limits`: only the limiter — for a test that seeds many requests as one person.
+  if (req.nextUrl.searchParams.get("scope") === "limits") {
+    return NextResponse.json({ success: true, data: { reset: "limits" } }, { status: 200 });
+  }
   resetMockDb();
   revalidatePath("/", "layout");
   return NextResponse.json({ success: true, data: { reset: true } }, { status: 200 });

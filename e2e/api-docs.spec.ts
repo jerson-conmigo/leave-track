@@ -74,7 +74,8 @@ test("Swagger UI renders every operation under the unchanged CSP, with no errors
   const res = await page.goto("/api-docs");
   expect(res?.status()).toBe(200);
   const csp = res?.headers()["content-security-policy"] ?? "";
-  expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+  expect(csp).toMatch(/script-src 'self' 'nonce-[^']+'(;|$)/); // TASK-041: nonce, no unsafe-inline
+  expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
   expect(csp).not.toContain("unsafe-eval");
   expect((await specLoaded).status()).toBe(200);
 

@@ -5,6 +5,7 @@ import { getAuthProvider } from "@/lib/auth/provider";
 import { canAccess, isPublicPath } from "@/lib/auth/roles";
 import { HEARTBEAT_PATH, sessionPolicy, shouldRenew } from "@/lib/auth/session-policy";
 import { renewSession } from "@/lib/auth/sign-in";
+import { buildCsp, newNonce } from "@/lib/security/csp";
 
 /**
  * Route guard (Next.js 16 `proxy`, ADR-LeaveTrack-E001).
@@ -14,10 +15,25 @@ import { renewSession } from "@/lib/auth/sign-in";
  *     → /login?next=<path> (APIs get a 401 envelope); the session cookies are deleted.
  *  3. Role not allowed for the path → /forbidden    (APIs get a 403 envelope).
  * Server components re-check with requireRole() — this is not the only gate.
+ *
+ * TASK-041: every request, whatever the outcome, gets a fresh nonce-based Content-Security-Policy
+ * (lib/security/csp.ts) — on the request, so Next nonces its own scripts while rendering, and on
+ * the response.
  */
 export async function proxy(request: NextRequest) {
+  const nonce = newNonce();
+  const csp = buildCsp(nonce, process.env.NODE_ENV !== "production");
+  // Set before `NextResponse.next({ request })` forwards the request's headers to the render.
+  request.headers.set("x-nonce", nonce);
+  request.headers.set("Content-Security-Policy", csp);
+  const response = await guard(request);
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
+async function guard(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  if (isPublicPath(pathname)) return NextResponse.next();
+  if (isPublicPath(pathname)) return NextResponse.next({ request });
 
   const provider = getAuthProvider();
   const cookies = proxyCookieIO(request);

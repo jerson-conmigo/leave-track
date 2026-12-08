@@ -4,12 +4,18 @@ import type { Session } from "@/lib/auth/session";
 import type { DecideLeaveRequestResult, DecideWarning } from "@/lib/data/types";
 import { toRequestView } from "@/lib/data/views";
 import { formatDayNumber, formatDays } from "@/lib/format";
+import type { ActionLimiter } from "@/lib/rate-limit/action-limits";
 import type { Notifier } from "@/lib/leave-requests/notifier";
 import type { DecideStore } from "@/lib/leave-requests/store";
 import { logger } from "@/lib/logger";
 import { DecisionSchema } from "@/lib/validation/leave-request";
 
-export type DecideDeps = { store: DecideStore; notifier: Notifier };
+export type DecideDeps = {
+  store: DecideStore;
+  notifier: Notifier;
+  /** TASK-041: per-person limit on decisions; wired in getDecideDeps(). */
+  limiter?: ActionLimiter;
+};
 
 const RequestIdSchema = z.uuid({ error: "Invalid leave request id." });
 
@@ -28,7 +34,7 @@ export async function decideLeaveRequest(
   session: Pick<Session, "userId" | "role">,
   requestId: string,
   rawBody: unknown,
-  { store, notifier }: DecideDeps,
+  { store, notifier, limiter }: DecideDeps,
 ): Promise<DecideLeaveRequestResult> {
   // TASK-026: managers and HR Admins may decide; WHICH requests is decided in SQL (can_decide).
   if (session.role !== "manager" && session.role !== "hr_admin") {
@@ -37,6 +43,7 @@ export async function decideLeaveRequest(
       "Only managers and HR Admins can approve or reject leave requests.",
     );
   }
+  await limiter?.("decide", session.userId); // TASK-041 (AC2)
   const id = RequestIdSchema.safeParse(requestId);
   if (!id.success) throw new AppError("VALIDATION_ERROR", "Invalid leave request id.");
   const body = DecisionSchema.safeParse(rawBody);

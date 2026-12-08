@@ -2,6 +2,7 @@ import { AppError } from "@/lib/api/errors";
 import type { Session } from "@/lib/auth/session";
 import type { SubmitLeaveRequestResult, SubmitWarning } from "@/lib/data/types";
 import { daysBefore, todayUtc } from "@/lib/data/dates";
+import type { ActionLimiter } from "@/lib/rate-limit/action-limits";
 import { toRequestView } from "@/lib/data/views";
 import { businessDates, businessDays } from "@/lib/calendar/business-days";
 import { formatDays } from "@/lib/format";
@@ -19,6 +20,8 @@ export type SubmitDeps = {
   notifier: Notifier;
   /** TASK-027: the clock for the past-start rule (tests inject one; default: now). */
   now?: Date;
+  /** TASK-041: per-person limit on submissions; wired in getSubmitDeps(). */
+  limiter?: ActionLimiter;
 };
 
 export const NO_APPROVER_MESSAGE =
@@ -37,8 +40,9 @@ export const NO_APPROVER_MESSAGE =
 export async function submitLeaveRequest(
   session: Pick<Session, "userId">,
   rawInput: unknown,
-  { store, notifier, now = new Date() }: SubmitDeps,
+  { store, notifier, now = new Date(), limiter }: SubmitDeps,
 ): Promise<SubmitLeaveRequestResult> {
+  await limiter?.("submit", session.userId); // before any work (TASK-041, AC2)
   // TASK-040: validated against HR's current maximum (new requests only).
   const parsed = leaveRequestSchema(await store.getMaxRequestDays()).safeParse(rawInput);
   if (!parsed.success) {
