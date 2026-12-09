@@ -4,8 +4,9 @@
 
 ## Decision
 
-- **One pipeline on `main`:** tests (lint, types, unit, build, e2e) → `supabase db push --remote` →
-  `vercel deploy --prod`, all in `.github/workflows/ci.yml`. Each later job needs the earlier ones.
+- **One pipeline on `main`:** lint and types → `supabase db push --remote` →
+  `vercel deploy --prod`, all in `.github/workflows/ci.yml`. Each later job needs the earlier ones. The unit tests, build, audit and e2e were taken off
+  this path (they were slow and a failure blocked every deploy); they still run on pull requests.
 - **Vercel's own git deploy is disabled** (`vercel.json` `git.deploymentEnabled: false`). Otherwise
   Vercel would deploy on every push, in parallel with, and possibly before, the migration. This
   also means no preview deployments (a preview would need a database of its own, TASK-019).

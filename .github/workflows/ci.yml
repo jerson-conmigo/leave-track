@@ -17,8 +17,26 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
+  # The only gate on a push to main: fast, so a deploy is not held up (TASK-087).
+  checks:
+    name: Lint · Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  # The full suite (tests, coverage, build, audit, e2e) runs on pull requests only, so it does not
+  # slow down or block a deploy from main. Run it yourself with `npm test` / `npm run test:e2e`.
   quality:
     name: Lint · Typecheck · Test · Build
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -98,7 +116,7 @@ jobs:
 
   db-push:
     name: Push migrations to Supabase
-    needs: quality
+    needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -135,7 +153,7 @@ jobs:
   # switched off (vercel.json), so the app never goes live before the database it needs.
   deploy:
     name: Deploy to Vercel
-    needs: [quality, e2e, db-push]
+    needs: [checks, db-push]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15

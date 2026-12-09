@@ -539,7 +539,8 @@ npm run db:seed:demo -- --hosted                 # demo data for the three accou
 ## Deploying to Vercel (TASK-087)
 
 Every push to `main` runs one pipeline (`.github/workflows/ci.yml`):
-**tests → `supabase db push` → `vercel deploy --prod`**. Vercel's own git deploy is off
+**lint + typecheck → `supabase db push` → `vercel deploy --prod`**. The slow suite (unit tests,
+coverage, build, audit, e2e) runs on pull requests only; run it yourself before a risky push. Vercel's own git deploy is off
 (`vercel.json`), so the app never goes live before the database it needs. A push to `main` is never
 cancelled half way. Both later steps skip themselves (with a notice) until their secrets exist.
 

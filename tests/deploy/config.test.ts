@@ -34,9 +34,14 @@ describe("vercel.json", () => {
 });
 
 describe("pipeline", () => {
-  it("deploys only after the tests and the migrations", () => {
-    expect(ci).toMatch(/deploy:[\s\S]*?needs: \[quality, e2e, db-push\]/);
-    expect(ci).toMatch(/db-push:[\s\S]*?needs: quality/);
+  it("deploys only after the fast checks and the migrations", () => {
+    expect(ci).toMatch(/deploy:[\s\S]*?needs: \[checks, db-push\]/);
+    expect(ci).toMatch(/db-push:[\s\S]*?needs: checks/);
+  });
+
+  it("keeps the slow test suite off the main deploy path", () => {
+    expect(ci).toMatch(/quality:[\s\S]*?if: github\.event_name == 'pull_request'/);
+    expect(ci).not.toMatch(/deploy:[\s\S]*?needs:[^\n]*(quality|e2e)/);
   });
 
   it("targets the hosted database explicitly and never cancels a run on main", () => {

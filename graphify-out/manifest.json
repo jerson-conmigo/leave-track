@@ -690,9 +690,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796796533.6141877,
-    "seen": 1796796540.905035,
-    "ast_hash": "a010ca10345a4e44bbfc2daec83d785c",
+    "mtime": 1796797964.160914,
+    "seen": 1796797974.1463501,
+    "ast_hash": "f7c49a6a9bebbb2dd824bc6cf66b4c30",
     "semantic_hash": ""
   },
   "vitest.config.mts": {
@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796796533.6145294,
-    "seen": 1796796540.905066,
-    "ast_hash": "d1c7f85c8c7f974b3bcaf17801892447",
+    "mtime": 1796797964.1616838,
+    "seen": 1796797974.1463811,
+    "ast_hash": "bcd4d8d6fc2c80517fbfb0c8b3aece46",
     "semantic_hash": ""
   },
   "knowledge/design-system.md": {
@@ -4320,15 +4320,15 @@
     "semantic_hash": ""
   },
   "tests/deploy/config.test.ts": {
-    "mtime": 1796796533.6482618,
-    "seen": 1796796540.9029,
-    "ast_hash": "8d575276212968905a959d3bc18560b9",
+    "mtime": 1796797964.161199,
+    "seen": 1796797974.1441941,
+    "ast_hash": "f1fe2d6be24802c1c04718426586af07",
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E023-Vercel-Hosting.md": {
-    "mtime": 1796796533.6479678,
-    "seen": 1796796540.905471,
-    "ast_hash": "822ee4f547f2fecdb15e87b2528b9d8a",
+    "mtime": 1796797964.1619124,
+    "seen": 1796797974.14678,
+    "ast_hash": "608f5756666b0ca1931b4d4a119070e1",
     "semantic_hash": ""
   }
 }
