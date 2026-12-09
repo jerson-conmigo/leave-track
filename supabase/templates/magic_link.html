@@ -1,5 +1,81 @@
-<!-- TASK-046: emailed sign-in code. It carries the CODE only — no link — and is typed on /login. -->
-<h2>Your LeaveTrack sign-in code</h2>
-<p>Enter this code on the LeaveTrack sign-in page:</p>
-<p style="font-size: 24px; font-weight: bold; letter-spacing: 4px">{{ .Token }}</p>
-<p>The code works once and expires in 10 minutes. If you didn't ask for it, ignore this email.</p>
+<!-- TASK-046 / TASK-085: emailed sign-in code. It carries the CODE only, no link, and is typed on /login. -->
+<div
+  style="
+    background-color: #f4f4f5;
+    padding: 24px 12px;
+    font-family:
+      -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif;
+    color: #18181b;
+  "
+>
+  <table
+    role="presentation"
+    width="100%"
+    cellpadding="0"
+    cellspacing="0"
+    style="
+      max-width: 560px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 8px;
+    "
+  >
+    <tr>
+      <td
+        style="
+          padding: 20px 28px;
+          border-bottom: 1px solid #e4e4e7;
+          font-size: 18px;
+          font-weight: 700;
+          color: #0f766e;
+        "
+      >
+        LeaveTrack
+      </td>
+    </tr>
+    <tr>
+      <td style="padding: 28px; font-size: 16px; line-height: 1.5">
+        <h1 style="margin: 0 0 16px; font-size: 20px; line-height: 1.3">
+          Your LeaveTrack sign-in code
+        </h1>
+        <p style="margin: 0 0 20px">
+          Enter this code on the LeaveTrack sign-in page to finish signing in:
+        </p>
+        <p
+          style="
+            margin: 0 0 20px;
+            padding: 16px;
+            background-color: #f4f4f5;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 6px;
+            font-family: Menlo, Consolas, monospace;
+          "
+        >
+          {{ .Token }}
+        </p>
+        <p style="margin: 0">
+          The code works once and expires in 10 minutes. If you didn't try to sign in, ignore this
+          email, and tell HR if you keep receiving them.
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td
+        style="
+          padding: 16px 28px;
+          border-top: 1px solid #e4e4e7;
+          font-size: 12px;
+          line-height: 1.5;
+          color: #71717a;
+        "
+      >
+        You are receiving this because of activity on a LeaveTrack account. LeaveTrack is your
+        organisation's leave tracking tool. Please don't reply to this email.
+      </td>
+    </tr>
+  </table>
+</div>

@@ -288,10 +288,11 @@ enabled = true
 subject = "Your LeaveTrack sign-in email was changed"
 content_path = "./supabase/templates/email_changed_notification.html"
 
-# [auth.email.notification.password_changed]
-# enabled = true
-# subject = "Your password has been changed"
-# content_path = "./supabase/templates/password_changed_notification.html"
+# TASK-085: tell the account's address once its password has been changed.
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your LeaveTrack password was changed"
+content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.sms]
 # Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.

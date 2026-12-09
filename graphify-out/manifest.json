@@ -1392,15 +1392,15 @@
     "semantic_hash": ""
   },
   "supabase/templates/invite.html": {
-    "mtime": 1796561806.044201,
-    "seen": 1796561879.3309891,
-    "ast_hash": "9303244a8d046ee063775da964b21d44",
+    "mtime": 1796775434.5524468,
+    "seen": 1796775444.81682,
+    "ast_hash": "3096748581fc52e6edce123ff06c49f6",
     "semantic_hash": ""
   },
   "supabase/templates/recovery.html": {
-    "mtime": 1796561806.0447059,
-    "seen": 1796561879.33099,
-    "ast_hash": "9f86d40dcb82cd134d3d4baaed76dd88",
+    "mtime": 1796775434.57263,
+    "seen": 1796775444.816822,
+    "ast_hash": "890e322bf4b0bc7dc76cafbf37440592",
     "semantic_hash": ""
   },
   "scripts/invite-user.mjs": {
@@ -2802,9 +2802,9 @@
     "semantic_hash": ""
   },
   "supabase/templates/email_change.html": {
-    "mtime": 1796561806.0437665,
-    "seen": 1796561879.330988,
-    "ast_hash": "dd28390d6ec1c1e22d17979d498d06c2",
+    "mtime": 1796775434.537972,
+    "seen": 1796775444.8168168,
+    "ast_hash": "16cea4eb08820b20bf1f415b2561727a",
     "semantic_hash": ""
   },
   "lib/photos/index.ts": {
@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "supabase/templates/email_changed_notification.html": {
-    "mtime": 1796561806.0439749,
-    "seen": 1796561879.330988,
-    "ast_hash": "aa923b94245275264050427b9ceb3045",
+    "mtime": 1796775434.545061,
+    "seen": 1796775444.816819,
+    "ast_hash": "291c32045a866c6593fefd0ed2e154bf",
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E013-Identity-Changes-and-Photos.md": {
@@ -2970,9 +2970,9 @@
     "semantic_hash": ""
   },
   "supabase/templates/magic_link.html": {
-    "mtime": 1796561806.0444117,
-    "seen": 1796561879.33099,
-    "ast_hash": "f7503e467ba5337489d3e0ac30db0793",
+    "mtime": 1796775434.560039,
+    "seen": 1796775444.81682,
+    "ast_hash": "bdee4580cb88bc36c6a2f1940ab40d45",
     "semantic_hash": ""
   },
   "lib/auth/mfa-policy.ts": {
@@ -3108,9 +3108,9 @@
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E014-MFA-and-Email-Codes.md": {
-    "mtime": 1796699328.6334348,
-    "seen": 1796699337.262037,
-    "ast_hash": "07c005463acce3dccfad70c2d815e131",
+    "mtime": 1796775472.646717,
+    "seen": 1796775480.840807,
+    "ast_hash": "92f384f13f8566658b43421aad6c5a07",
     "semantic_hash": ""
   },
   "knowledge/patterns/supabase-mfa-assurance.md": {
@@ -4245,6 +4245,18 @@
     "mtime": 1796733011.5094411,
     "seen": 1796733022.0160398,
     "ast_hash": "e3ec5ad43a70666481842be9767d6519",
+    "semantic_hash": ""
+  },
+  "supabase/templates/password_changed_notification.html": {
+    "mtime": 1796775434.5657291,
+    "seen": 1796775444.816821,
+    "ast_hash": "6b032429b5599395558fe4a69ad652d9",
+    "semantic_hash": ""
+  },
+  "tests/auth/email-templates.test.ts": {
+    "mtime": 1796775449.759556,
+    "seen": 1796775464.797424,
+    "ast_hash": "7b1ac9d05afa5fdd521396f9438db765",
     "semantic_hash": ""
   }
 }

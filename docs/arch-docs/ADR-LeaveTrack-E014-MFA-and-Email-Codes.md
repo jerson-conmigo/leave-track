@@ -87,3 +87,14 @@ simply honoured (a code is then required, and they can remove it) — it never b
   Multi-Factor) and the magic-link template like `supabase/config.toml`.
 - Known limitation: confirming an email-change link (TASK-045) gives a new `aal1` provider
   session, so someone with an authenticator app signs in again afterwards.
+
+## Addendum — email content (TASK-085)
+
+The Supabase Auth emails (invite, recovery, sign-in code, email change, old-address notice) share
+one LeaveTrack look: inline CSS only, no external resources, the plain link repeated under the
+button. Placeholders and links are unchanged; the sign-in code email still carries only the code
+(valid 10 minutes, `otp_expiry = 600`). A "password was changed" notice
+(`[auth.email.notification.password_changed]`) is now on. `tests/auth/email-templates.test.ts` pins
+the placeholders, links and the no-external-resources rule. `config.toml` configures the local
+stack only: on the hosted project the same subjects and HTML are set in the dashboard
+(Authentication → Emails).

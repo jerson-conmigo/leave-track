@@ -1,11 +1,89 @@
-<!-- TASK-024: invite email. The link goes to /auth/confirm, which verifies the token on the server. -->
-<h2>You're invited to LeaveTrack</h2>
-<p>HR has set up a LeaveTrack account for you. Choose your password to get started:</p>
-<p>
-  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite"
-    >Accept the invite</a
+<!-- TASK-024 / TASK-085: invite email. The link goes to /auth/confirm, which verifies the token on the server. -->
+<div
+  style="
+    background-color: #f4f4f5;
+    padding: 24px 12px;
+    font-family:
+      -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif;
+    color: #18181b;
+  "
+>
+  <table
+    role="presentation"
+    width="100%"
+    cellpadding="0"
+    cellspacing="0"
+    style="
+      max-width: 560px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 8px;
+    "
   >
-</p>
-<p>
-  This link works once and expires soon. If you weren't expecting it, you can ignore this email.
-</p>
+    <tr>
+      <td
+        style="
+          padding: 20px 28px;
+          border-bottom: 1px solid #e4e4e7;
+          font-size: 18px;
+          font-weight: 700;
+          color: #0f766e;
+        "
+      >
+        LeaveTrack
+      </td>
+    </tr>
+    <tr>
+      <td style="padding: 28px; font-size: 16px; line-height: 1.5">
+        <h1 style="margin: 0 0 16px; font-size: 20px; line-height: 1.3">
+          You're invited to LeaveTrack
+        </h1>
+        <p style="margin: 0 0 20px">
+          HR has created a LeaveTrack account for you, where you request leave, see your balance and
+          follow approvals. Choose your password to get started.
+        </p>
+        <p style="margin: 0 0 20px">
+          <a
+            href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite"
+            style="
+              display: inline-block;
+              background-color: #0f766e;
+              color: #ffffff;
+              text-decoration: none;
+              font-weight: 600;
+              padding: 12px 24px;
+              border-radius: 6px;
+            "
+            >Set your password</a
+          >
+        </p>
+        <p style="margin: 0 0 20px; font-size: 13px; color: #52525b">
+          If the button doesn't work, copy this link into your browser:<br /><span
+            style="word-break: break-all"
+            >{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite</span
+          >
+        </p>
+        <p style="margin: 0">
+          The link works once and expires soon. If you weren't expecting this invitation, you can
+          ignore this email. If you are an HR Admin, you will also set up two-step verification the
+          first time you sign in.
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td
+        style="
+          padding: 16px 28px;
+          border-top: 1px solid #e4e4e7;
+          font-size: 12px;
+          line-height: 1.5;
+          color: #71717a;
+        "
+      >
+        You are receiving this because of activity on a LeaveTrack account. LeaveTrack is your
+        organisation's leave tracking tool. Please don't reply to this email.
+      </td>
+    </tr>
+  </table>
+</div>
