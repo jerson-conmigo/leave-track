@@ -67,6 +67,7 @@ deployed environment.
 | `npm run local:stop`              | Stop the stack — **your data is kept**                               |
 | `npm run env:local`               | Fill `.env.local` from the running stack (keeps your other settings) |
 | `npm run db:seed:auth`            | Create/link local sign-ins for seeded people (safe to re-run)        |
+| `npm run db:seed:holidays`        | Add the 2026–2027 Philippine holidays (insert-only; safe to re-run)  |
 | `npm run db:migrate:local`        | Apply new migrations, **keeping data**                               |
 | `npm run db:check:local`          | Row counts of the app tables                                         |
 | `npm run db:reset:local -- --yes` | **Destructive:** rebuild the database, re-seed, recreate sign-ins    |
@@ -516,3 +517,25 @@ knowledge/      coding standards, design system, prompt templates, patterns
   repository secrets.
 
 See `AGENTS.md` for the rules every change must follow.
+
+## Seeding the hosted demo (TASK-086)
+
+Both commands are **insert-only**, run in **one transaction**, take `--dry-run`, and — for the hosted
+project — need `--hosted`, ask for the database password (hidden; or `SUPABASE_DB_PASSWORD`) and ask
+you to type the project ref to confirm (`--yes` skips that).
+
+```bash
+npm run db:seed:holidays -- --hosted --dry-run   # what would be added
+npm run db:seed:holidays -- --hosted             # 2026–2027 Philippine holidays
+npm run db:seed:demo -- --hosted --dry-run       # runs every write, then rolls back
+npm run db:seed:demo -- --hosted                 # demo data for the three accounts
+```
+
+- Holidays come from `supabase/holidays/ph-2026-2027.json` (a convenience — check the official
+  proclamation). Lunar-calendar holidays (Eid) are flagged `verify` and skipped unless
+  `--include-unverified`; HR adds them on `/holidays` once proclaimed. Without `--hosted` the holiday
+  seeder fills the local stack.
+- `db:seed:demo` fills `employee1`, `manager1` and `hradmin1` (`jerson.conmigo+…@stratpoint.com`;
+  override with `--employee= --manager= --hr=`) with leave dated relative to today. It **refuses** if
+  they already have leave, work, balance or ledger data, so it can only fill empty accounts and
+  can't run twice.

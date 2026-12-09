@@ -38,3 +38,13 @@ the days beyond the balance are not paid.
   Reports that read a request's `days` still see the whole request.
 - The one write the unpaid-days trigger allows is the submission transaction's, which names the
   request through the transaction-local setting `leavetrack.unpaid_init`.
+
+## Addendum — seeders and production (TASK-086)
+
+`npm run db:seed:holidays` and `npm run db:seed:demo` are the sanctioned way to put data into the
+hosted project. Rules: insert-only (never update or delete), one transaction, explicit `--hosted`,
+the database password prompted and never stored, the project ref typed back to confirm, and
+`--dry-run` (the demo seeder runs every write and rolls back, so the database's own triggers and
+constraints are exercised). The demo seeder refuses accounts that already hold data. Demo leave is
+derived from one timeline (accrual → submission → approval/cancellation), so ledgers equal
+balances and over-balance days are recorded as unpaid, as in this ADR.

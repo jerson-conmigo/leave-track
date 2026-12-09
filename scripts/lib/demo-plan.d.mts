@@ -1,0 +1,77 @@
+export type Person = { id: string; name: string };
+export type HolidayRow = { id: string; date: string; name: string; kind: string };
+export type LeaveRow = {
+  id: string;
+  user_id: string;
+  leave_type_id: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  created_at: string;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
+  days: number;
+  day_count_rule: string;
+  unpaid_days: number;
+};
+export type LedgerRow = {
+  user_id: string;
+  leave_type_id: string;
+  delta: string;
+  balance_after: string;
+  source: string;
+  source_key: string;
+  leave_request_id: string | null;
+  actor_id: string | null;
+  occurred_at: string;
+};
+export type WorkRow = {
+  id: string;
+  user_id: string;
+  work_date: string;
+  classification: string;
+  holiday_id: string | null;
+  holiday_name: string | null;
+  hours: string;
+  compensation: string;
+  reason: string;
+  status: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  cto_days: number | null;
+  created_at: string;
+};
+export type DemoPlan = {
+  policies: Record<string, unknown>[];
+  leaveRows: LeaveRow[];
+  balances: { user_id: string; leave_type_id: string; balance: string; updated_at: string }[];
+  ledger: LedgerRow[];
+  audit: Record<string, unknown>[];
+  workRequests: WorkRow[];
+  notifications: { type: string; dedupe_key: string; payload: Record<string, unknown> }[];
+  summary: {
+    requests: number;
+    byStatus: Record<string, number>;
+    withUnpaidDays: number;
+    workRequests: number;
+    ledgerRows: number;
+    notifications: number;
+  };
+};
+export function planDemo(input: {
+  today: string;
+  holidays: Iterable<string>;
+  holidayRows?: HolidayRow[];
+  types: Record<"Vacation" | "Sick" | "Unpaid", string>;
+  people: Record<"employee" | "manager" | "hr", Person>;
+  uuid?: () => string;
+}): DemoPlan;
+export function addDays(date: string, n: number): string;
+export function nextWorkday(date: string, off: Set<string>): string;
+export function nthWorkday(start: string, n: number, off: Set<string>): string;
+export function businessDays(start: string, end: string, off: Set<string>): number;

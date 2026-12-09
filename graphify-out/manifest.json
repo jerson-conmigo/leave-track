@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796732999.1918645,
-    "seen": 1796733008.326045,
-    "ast_hash": "62b9cbafeb422912e098d070fe6f7700",
+    "mtime": 1796779259.3623688,
+    "seen": 1796779268.055501,
+    "ast_hash": "3088f8f01782a5b2aad960faa6639138",
     "semantic_hash": ""
   },
   ".claude/settings.json": {
@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796699328.9944665,
-    "seen": 1796699337.261785,
-    "ast_hash": "65de75e0c4142126c144c4529109b78e",
+    "mtime": 1796779569.587769,
+    "seen": 1796779581.471641,
+    "ast_hash": "1f4303c2d95f8aebd8766ead54b1fd9a",
     "semantic_hash": ""
   },
   "knowledge/design-system.md": {
@@ -4230,9 +4230,9 @@
     "semantic_hash": ""
   },
   "docs/arch-docs/ADR-LeaveTrack-E022-Auto-Unpaid.md": {
-    "mtime": 1796730289.797872,
-    "seen": 1796730296.70244,
-    "ast_hash": "070d83eebf0569ed2fedb2ec27525d6a",
+    "mtime": 1796779569.5882826,
+    "seen": 1796779581.4721842,
+    "ast_hash": "55aaac7b74c6033dab302cf350c401cd",
     "semantic_hash": ""
   },
   "tests/db/auto-unpaid.test.ts": {
@@ -4257,6 +4257,72 @@
     "mtime": 1796775449.759556,
     "seen": 1796775464.797424,
     "ast_hash": "7b1ac9d05afa5fdd521396f9438db765",
+    "semantic_hash": ""
+  },
+  "scripts/lib/demo-plan.mjs": {
+    "mtime": 1796779352.4969149,
+    "seen": 1796779361.6476228,
+    "ast_hash": "85b4f552b851cccf00225f78f617bd6e",
+    "semantic_hash": ""
+  },
+  "supabase/holidays/ph-2026-2027.json": {
+    "mtime": 1796779259.9606454,
+    "seen": 1796779268.055851,
+    "ast_hash": "6856dbcdd1dcb73f774f4530137abd08",
+    "semantic_hash": ""
+  },
+  "scripts/lib/seed-target.mjs": {
+    "mtime": 1796779259.9330096,
+    "seen": 1796779268.0557199,
+    "ast_hash": "2daa80483b3d8c13d726a4cb85b606fa",
+    "semantic_hash": ""
+  },
+  "scripts/seed-holidays.mjs": {
+    "mtime": 1796779259.925038,
+    "seen": 1796779268.055813,
+    "ast_hash": "3493b59c2c37df30cd75caf53eda2c95",
+    "semantic_hash": ""
+  },
+  "scripts/seed-demo.mjs": {
+    "mtime": 1796779755.5480099,
+    "seen": 1796779764.866907,
+    "ast_hash": "d695906b0eec625e70e47b55fd862c12",
+    "semantic_hash": ""
+  },
+  "tests/scripts/seed-plan.test.ts": {
+    "mtime": 1796779651.6645906,
+    "seen": 1796779658.541756,
+    "ast_hash": "bd51780484a9bbe6bf0d0d4a51f486c8",
+    "semantic_hash": ""
+  },
+  "tests/db/seed-demo.test.ts": {
+    "mtime": 1796779663.2080066,
+    "seen": 1796779677.8955672,
+    "ast_hash": "3dca6cb5a00e1ef412a858bff0210abf",
+    "semantic_hash": ""
+  },
+  "scripts/lib/demo-plan.d.mts": {
+    "mtime": 1796779626.5766516,
+    "seen": 1796779636.4731221,
+    "ast_hash": "6b4116778e68844dc7103d416cce51a4",
+    "semantic_hash": ""
+  },
+  "scripts/lib/seed-target.d.mts": {
+    "mtime": 1796779626.5852218,
+    "seen": 1796779636.473162,
+    "ast_hash": "618bcaee79c516d75509063371c0deba",
+    "semantic_hash": ""
+  },
+  "scripts/seed-demo.d.mts": {
+    "mtime": 1796779755.5560186,
+    "seen": 1796779764.8669062,
+    "ast_hash": "c17bd3e512d0c25e028472ce7ede7b92",
+    "semantic_hash": ""
+  },
+  "scripts/seed-holidays.d.mts": {
+    "mtime": 1796779626.592549,
+    "seen": 1796779636.473266,
+    "ast_hash": "a83a4bb509d3b87d684879edfe38935e",
     "semantic_hash": ""
   }
 }
