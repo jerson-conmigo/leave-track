@@ -5,9 +5,11 @@ on:
   push:
     branches: [main]
 
+# Pull requests cancel their own stale runs. A push to main is never cancelled: a newer push must
+# not interrupt a migration or a deploy halfway (TASK-087).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # husky's prepare script must not run in CI.
@@ -127,4 +129,37 @@ jobs:
       - if: steps.guard.outputs.enabled == 'true'
         run: npx supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
       - if: steps.guard.outputs.enabled == 'true'
-        run: npx supabase db push --password "$SUPABASE_DB_PASSWORD"
+        run: npx supabase db push --remote --password "$SUPABASE_DB_PASSWORD"
+
+  # TASK-087 — production deploy, after the tests and the migrations. Vercel's own git deploy is
+  # switched off (vercel.json), so the app never goes live before the database it needs.
+  deploy:
+    name: Deploy to Vercel
+    needs: [quality, e2e, db-push]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - name: Skip when Vercel is not configured
+        id: guard
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Vercel secrets not set — skipping deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.guard.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+      - if: steps.guard.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Builds on Vercel with the Production environment variables set in its dashboard.
+      - if: steps.guard.outputs.enabled == 'true'
+        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"

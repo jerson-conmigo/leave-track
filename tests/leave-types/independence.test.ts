@@ -185,7 +185,12 @@ describe.each(HARNESSES.map((f) => [f.name.replace("Harness", ""), f]))(
         const second = submit(h, type.id, future("2027-06-07"), future("2027-06-08"));
         if (type.tracked) {
           const left = afterApprove[type.name]!;
-          if (left <= 0) await expect(second).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+          // Always settle the promise: an unawaited rejection fails the whole run (exit 1).
+          const outcome = await second.then(
+            () => null,
+            (e: unknown) => e,
+          );
+          if (left <= 0) expect(outcome).toMatchObject({ code: "VALIDATION_ERROR" });
         } else {
           const sub2 = await second;
           await decide(h, sub2.request.id, {

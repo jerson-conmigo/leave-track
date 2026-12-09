@@ -510,11 +510,7 @@ knowledge/      coding standards, design system, prompt templates, patterns
   adapter and a dev/test mock; `proxy.ts` and `getSession()` depend only on the port.
 - **Data:** implement `LeaveRepository` (`lib/data/repositories.ts`) against Supabase and swap the
   exported `repository`. Components and pages don't change.
-- **Cron (TASK-017):** add `vercel.json` with
-  `{ "crons": [{ "path": "/api/jobs/accrual", "schedule": "0 2 1 * *" }] }` once the route exists,
-  and set `CRON_SECRET`.
-- **CI db push:** add `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`
-  repository secrets.
+- **Cron and deploys:** see "Deploying to Vercel (TASK-087)" below.
 
 See `AGENTS.md` for the rules every change must follow.
 
@@ -539,3 +535,45 @@ npm run db:seed:demo -- --hosted                 # demo data for the three accou
   override with `--employee= --manager= --hr=`) with leave dated relative to today. It **refuses** if
   they already have leave, work, balance or ledger data, so it can only fill empty accounts and
   can't run twice.
+
+## Deploying to Vercel (TASK-087)
+
+Every push to `main` runs one pipeline (`.github/workflows/ci.yml`):
+**tests → `supabase db push` → `vercel deploy --prod`**. Vercel's own git deploy is off
+(`vercel.json`), so the app never goes live before the database it needs. A push to `main` is never
+cancelled half way. Both later steps skip themselves (with a notice) until their secrets exist.
+
+Migrations run **before** the new code, so each one must keep the _previous_ release working
+(add first, remove in a later release).
+
+**One-time setup**
+
+1. **Vercel project:** import the GitHub repository. Production branch `main`; Node.js 24.x
+   (Settings → General). Cron jobs and the Node version come from the repo.
+2. **Vercel → Settings → Environment Variables (Production only):**
+
+   | Variable                                                     | Value                                                                               |
+   | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+   | `APP_ENV`                                                    | `production`                                                                        |
+   | `AUTH_PROVIDER`                                              | `supabase`                                                                          |
+   | `NEXT_PUBLIC_APP_URL`                                        | the production domain, e.g. `https://<project>.vercel.app`                          |
+   | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API                                                   |
+   | `DATABASE_URL`                                               | pooled, port **6543**, `?sslmode=require` (Supabase → Connect → Transaction pooler) |
+   | `DATABASE_POOL_MAX`                                          | `1`                                                                                 |
+   | `SESSION_SECRET`, `CRON_SECRET`                              | each `openssl rand -hex 32`                                                         |
+   | `SUPABASE_SERVICE_ROLE_KEY`                                  | optional — only for HR's authenticator reset                                        |
+
+   Never set `E2E_RESET_TOKEN`, `DEV_LOGIN_ACCOUNTS` or `ALLOW_REMOTE_DATABASE`. `NEXT_PUBLIC_*`
+   values are fixed at build time: change one, then redeploy.
+
+3. **GitHub → Settings → Secrets → Actions** (environment `production`):
+   `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` (migrations) and
+   `VERCEL_TOKEN` (vercel.com/account/tokens), `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (Vercel →
+   project Settings → General).
+4. **Supabase Auth URLs:** invite and reset emails link to the Supabase `site_url`. Set it, and the
+   redirect `<domain>/auth/set-password`, to the production domain (Authentication → URL
+   Configuration). `supabase/config.toml` keeps localhost for the local stack.
+
+**Cron:** Vercel calls `GET /api/jobs/accrual` (02:00 UTC) and `/api/jobs/notifications` (04:00 UTC)
+with `Authorization: Bearer $CRON_SECRET`, on the production deployment only. Manual run:
+`curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/jobs/accrual`.
