@@ -35457,7 +35457,7 @@
       "node_kind": "heading",
       "norm_label": "consequences",
       "source_file": "docs/arch-docs/ADR-LeaveTrack-E023-Vercel-Hosting.md",
-      "source_location": "L26"
+      "source_location": "L27"
     },
     {
       "id": "docs_arch_docs_adr_leavetrack_e023_vercel_hosting_decision",
@@ -187361,7 +187361,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/arch-docs/ADR-LeaveTrack-E023-Vercel-Hosting.md",
-      "source_location": "L26",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -215395,5 +215395,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "f76cb09ab1d1f4dd09146ecff33b259703eb30f3"
+  "built_at_commit": "65dad219b9ce7ff45cdf667f23469457d39acb32"
 }

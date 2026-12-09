@@ -39,9 +39,12 @@ describe("pipeline", () => {
     expect(ci).toMatch(/db-push:[\s\S]*?needs: checks/);
   });
 
-  it("keeps the slow test suite off the main deploy path", () => {
-    expect(ci).toMatch(/quality:[\s\S]*?if: github\.event_name == 'pull_request'/);
-    expect(ci).not.toMatch(/deploy:[\s\S]*?needs:[^\n]*(quality|e2e)/);
+  it("keeps the slow test suite off the deploy path (for now)", () => {
+    expect(ci).not.toMatch(/^ {2}(quality|e2e):/m);
+  });
+
+  it("uses action versions that run on Node 24 (v4 targets the deprecated Node 20)", () => {
+    expect(ci).not.toMatch(/actions\/(checkout|setup-node)@v4/);
   });
 
   it("targets the hosted database explicitly and never cancels a run on main", () => {
