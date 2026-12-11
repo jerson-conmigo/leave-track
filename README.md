@@ -3,13 +3,24 @@
 Self-service leave management: employees request time off and check balances, managers approve
 their own team's requests, and HR gets an auditable, never-deleted decision record.
 
-> Sign-in is **Supabase Auth** (email + password, invite only) in every deployed environment.
-> Locally it defaults to a **mock** sign-in (pick any seeded user) with in-memory data, so no
-> service is needed to try it — see `docs/dev-tasks/` for progress.
+> Hosted on **Vercel** (the app) with **Supabase** (Postgres and Auth). Sign-in is **Supabase
+> Auth** (email + password, invite only) in every deployed environment. Locally it defaults to
+> a **mock** sign-in (pick any seeded user) with in-memory data, so no service is needed to try
+> it — see `docs/dev-tasks/` for progress.
+
+## Prerequisites
+
+| Need                                  | For what                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| Node 24 (`.nvmrc`) and npm 11         | Everything. The only requirement for the mock quick start below                    |
+| Docker Desktop                        | Only the local Supabase stack (`npm run local:start`, `npm run test:e2e:supabase`) |
+| Supabase CLI                          | Comes with `npm install` (pinned in `package.json`); nothing to install by hand    |
+| Google Chrome, or Playwright Chromium | `npm run test:e2e`. Without Chrome, run `npm run test:e2e:install` once            |
+
+Unit tests (`npm test`) need no Docker and no credentials. The hosted Supabase and Vercel
+accounts are needed only to deploy (see _Deploying to Vercel_).
 
 ## Quick start
-
-Requirements: Node 24 (`.nvmrc`), npm 11.
 
 ```bash
 npm install
@@ -102,6 +113,78 @@ matched at sign-in) and issues its signed `lt-session` cookie. Every request re-
 and signing out revokes the Supabase session. To invite someone locally:
 `npm run user:invite -- <email>` (reads `.env.local`), then open the email in Mailpit.
 
+## Architecture overview
+
+One Next.js 16 app (App Router, TypeScript) serves both the UI and the API. It runs on Vercel
+and talks to one Supabase project. Full detail: `docs/arch-docs/ARCH-LeaveTrack-v1.0.md` and the
+ADRs below.
+
+```
+Browser ──► Vercel (Next.js 16, Node 24)                 Supabase
+            proxy.ts  route guard: session + role   ─►   Auth      email + password, invite only,
+            app/      pages + server actions             │         two-step verification
+            app/api/  JSON API (/api/openapi.json)  ─►   Postgres  pooled, port 6543
+            lib/      services + repositories            └─ migrations (supabase/migrations)
+Vercel Cron ─► /api/jobs/accrual, /api/jobs/notifications  (Bearer CRON_SECRET)
+```
+
+**Frontend.** Server-rendered pages under `app/(app)` (signed in) and `app/(public)` (sign-in,
+password set and reset). Components are shadcn/ui primitives in `components/ui` plus feature
+components by domain. `proxy.ts` redirects signed-out requests and gates pages by role
+(Employee, Manager, HR Admin).
+
+**Backend.** Server actions and `app/api` routes call domain services in `lib/` (accrual,
+leave-requests, notifications, work-requests, users, settings, and so on). They reach data only
+through the repository port: Postgres through `postgres.js` when `DATABASE_URL` is set, an
+in-memory mock otherwise (local and test only; a deployed environment refuses to start without
+a database). Sign-in goes through the auth port (`lib/auth/provider.ts`): the Supabase adapter
+in every deployed environment, a mock for local use. The app issues its own signed `lt-session`
+cookie after Supabase proves who you are, and re-checks both on every request.
+
+**Hosting and data.** The app is Vercel's build, deployed by CI after the database migrations
+(see _Deploying to Vercel_). Rules are enforced in Postgres as well as in code: triggers block
+deletes of requests and audit rows, and row-level security is on for the tables (deny by
+default, no policies), so the public API keys cannot read them; the app reads and writes through
+its server-side database connection.
+
+### Docker decision
+
+npm stays the package manager, and there is **no application Docker image**: Vercel builds and
+runs the app, so a container would add nothing (`ARCH-LeaveTrack-v1.0.md`, ADR-E023). Docker is
+used for one thing only: the local Supabase stack (`supabase start`), which gives each developer
+a private Postgres and Auth.
+
+### Architecture decisions (ADRs)
+
+All are in `docs/arch-docs/`. **Sign-off** is the architect-of-record's approval; a status of
+_Proposed_ means it has not been given. No sign-off is assumed where an ADR does not record one.
+
+| ADR  | Decision                                            | Status                                           | Architect sign-off                         |
+| ---- | --------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| E001 | Auth and session strategy (Day 0 mock)              | Accepted; session format superseded by E004      | Not recorded                               |
+| E002 | Accrual idempotency                                 | Proposed                                         | **Pending**                                |
+| E003 | Data access                                         | Proposed                                         | **Pending**                                |
+| E004 | Real authentication (Supabase Auth, signed session) | Proposed                                         | **Pending**                                |
+| E005 | Approval routing                                    | Proposed                                         | **Pending**                                |
+| E006 | Balance ledger and resolutions                      | Proposed                                         | **Pending**                                |
+| E007 | Notification outbox                                 | Proposed                                         | **Pending**                                |
+| E008 | Business days and holidays                          | Accepted                                         | Not recorded                               |
+| E009 | Work requests                                       | Accepted for implementation; defaults pending HR | Not recorded                               |
+| E010 | Leave and work conflicts                            | Accepted                                         | Not recorded                               |
+| E011 | HR settings                                         | Accepted                                         | Not recorded                               |
+| E012 | User administration                                 | Accepted                                         | Not recorded                               |
+| E013 | Identity changes and photos                         | Accepted                                         | Not recorded                               |
+| E014 | Two-step verification and email codes               | Accepted                                         | Not recorded                               |
+| E015 | Analytics                                           | Accepted                                         | Not recorded                               |
+| E016 | Leave calendar                                      | Accepted; amended by E021                        | Not recorded                               |
+| E017 | Filtering and keyset pagination                     | Accepted                                         | Signed off 2026-12-04 (independent review) |
+| E018 | Numbered table pages                                | Accepted for implementation                      | Signed off 2026-12-05 by the Product Owner |
+| E019 | Nonce CSP and action rate limits                    | Implemented                                      | Not recorded                               |
+| E020 | HR authenticator reset                              | Implemented                                      | Not recorded                               |
+| E021 | FullCalendar and tabbed pages                       | Accepted for implementation                      | Not recorded                               |
+| E022 | Auto-unpaid                                         | Accepted                                         | Not recorded                               |
+| E023 | Vercel hosting, migrations before deploy            | Implemented                                      | Not recorded                               |
+
 ## Scripts
 
 | Command                                      | What it does                                                           |
@@ -141,6 +224,61 @@ need a database too; there is no silent in-memory fallback once deployed.
 non-deployed run refuses non-local database/Supabase URLs unless `ALLOW_REMOTE_DATABASE=true`.
 `npm run env:local` writes the local values for you.
 
+Values are validated by `lib/env.ts` at build, at server start and on first import. Never commit
+real values.
+
+### App runtime (set in Vercel → Environment Variables, Production only)
+
+| Variable                        | Required                                   | What it is                                                                                             |
+| ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `APP_ENV`                       | Set to `production` when deployed          | `development` (default), `staging` or `production`. Marks the environment as deployed                  |
+| `VERCEL_ENV`                    | Set by Vercel; don't set it                | `production`, `preview` or `development`. Also marks a deployment                                      |
+| `NEXT_PUBLIC_APP_URL`           | Optional (default `http://localhost:3000`) | Public URL of the app, e.g. `https://<project>.vercel.app`. Fixed at build time                        |
+| `LOG_LEVEL`                     | Optional (default `info`)                  | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                                         |
+| `AUTH_PROVIDER`                 | `supabase` when deployed                   | `supabase` (Supabase Auth) or `mock` (local and test only; refused when deployed)                      |
+| `DATABASE_URL`                  | **Yes** when deployed                      | Pooled Postgres URL, port **6543**, `?sslmode=require`. Unset means the in-memory mock                 |
+| `DATABASE_POOL_MAX`             | Optional (default 5)                       | Connections per server instance, 1 to 20. Use `1` on Vercel                                            |
+| `NEXT_PUBLIC_SUPABASE_URL`      | **Yes** when deployed                      | Supabase project URL. Fixed at build time                                                              |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **Yes** when deployed                      | Supabase public (anon) key. Fixed at build time                                                        |
+| `SESSION_SECRET`                | **Yes** when deployed                      | At least 32 characters; signs the `lt-session` cookie. `openssl rand -hex 32`                          |
+| `CRON_SECRET`                   | **Yes** when deployed                      | Bearer token the scheduled jobs require. `openssl rand -hex 32`                                        |
+| `SESSION_IDLE_TIMEOUT_MINUTES`  | Optional (default 30, allowed 5 to 480)    | Default idle sign-out; HR's Settings value wins for new sign-ins                                       |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Optional                                   | Server-only, bypasses RLS. Used only for HR's authenticator reset; without it that says "isn't set up" |
+| `VERCEL_GIT_COMMIT_SHA`         | Set by Vercel; don't set it                | Shown (first 7 characters) as the version by `/api/health`                                             |
+
+### Local, operator and test only
+
+| Variable                | What it is                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DIRECT_URL`            | Direct Postgres URL (port 5432). **Not used by the running app.** Read by `user:invite` and `user:mfa-reset`, which fall back to `DATABASE_URL`; `env:local` fills it in. CI migrates with the Supabase CLI instead |
+| `ALLOW_REMOTE_DATABASE` | `true` lets development use a non-local database or Supabase URL. Leave unset                                                                                                                                       |
+| `DEV_LOGIN_ACCOUNTS`    | `true` shows "Fill in a local account" on the sign-in page, local stack only; refused when deployed                                                                                                                 |
+| `E2E_RESET_TOKEN`       | Enables the test-only `POST /api/test/reset`. Set only by `playwright.config.ts`. **Never in a deployed environment**                                                                                               |
+
+`npm run env:local` fills `AUTH_PROVIDER`, `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY`,
+`DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` and `CRON_SECRET` from the running local stack.
+
+### CI secrets (GitHub → Settings → Secrets → Actions, environment `production`)
+
+These are used by `.github/workflows/ci.yml`, not by the app. A job that lacks its secrets skips
+itself with a notice.
+
+| Secret                                                                  | Used for                                      |
+| ----------------------------------------------------------------------- | --------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` | `supabase db push` (migrations before deploy) |
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`                    | `vercel deploy --prod`                        |
+
+### Migrations runbook
+
+1. Add a file to `supabase/migrations/` (timestamped, never edit one that has shipped).
+2. Try it locally: `npm run db:migrate:local` keeps your data; `npm run db:reset:local -- --yes`
+   rebuilds from scratch. `npm test` also applies every migration to in-process Postgres.
+3. Push to `main`. CI runs lint and typecheck, then `supabase db push`, then the deploy. See
+   _Deploying to Vercel_ for the one-time setup.
+4. Migrations run before the new code, so each must keep the previous release working: add
+   first, remove in a later release (ADR-E023). Manual push, if CI is unavailable:
+   `npm run db:push:hosted -- --hosted`.
+
 ## Database
 
 - Schema: `supabase/migrations/20261124000000_init.sql` (6 arch-doc tables + `accrual_runs`).
@@ -149,7 +287,7 @@ non-deployed run refuses non-local database/Supabase URLs unless `ALLOW_REMOTE_D
 - `npm test` includes schema tests (`tests/db/`) that apply the migration + seed to an
   in-process Postgres 17 (PGlite) — no Docker or credentials needed.
 - Hard deletes on `leave_requests` / `audit_log` are blocked by triggers (3-year retention).
-- The app connects with the **pooled** `DATABASE_URL` (port 6543); `DIRECT_URL` is for migrations.
+- The app connects with the **pooled** `DATABASE_URL` (port 6543). `DIRECT_URL` is for local and operator scripts only; CI migrates with the Supabase CLI.
 
 ### Where data goes
 
@@ -466,20 +604,22 @@ Both are **development only**: they return 404 in every deployed environment.
 
 ## Testing
 
+**CI does not run these.** The pipeline on `main` runs only lint and typecheck, then migrates and
+deploys (ADR-E023). The unit tests, coverage, build, audit and both e2e suites are run by hand
+before a risky push. Also run `npm run lint`, `npm run typecheck` and `npm run format:check`.
+
 - **Unit / integration** — `npm test` (vitest, `tests/`): domain services and repositories run
   against in-process Postgres (PGlite); no Docker needed.
-- **Coverage** — `npm run test:coverage` (CI runs this instead of `npm test`): V8 coverage of
-  the code unit tests are meant to cover (`lib/`, `app/api/`, server actions, `proxy.ts`,
-  `instrumentation.ts`); UI is covered by e2e and excluded. CI fails below the thresholds in
-  `vitest.config.mts` (baseline 2026-11-26: statements 86.28%, branches 80.24%, functions
-  91.77%, lines 87.2%), writes a table to the job summary and uploads `coverage-report`.
+- **Coverage** — `npm run test:coverage`: V8 coverage of the code unit tests are meant to cover
+  (`lib/`, `app/api/`, server actions, `proxy.ts`, `instrumentation.ts`); UI is covered by e2e
+  and excluded. It fails below the thresholds in `vitest.config.mts` (baseline 2026-11-26:
+  statements 86.28%, branches 80.24%, functions 91.77%, lines 87.2%).
 - **Mobile e2e** — `npm run test:e2e` (Playwright, `e2e/`): builds the app, starts it in memory
   mode on port 3100 and tests the submit form and balance page at 375×667, 320×568 and
   667×375 landscape (US-06), plus an overflow / tap-target / focus sweep of every page and
   role, keyboard navigation, reduced motion and axe (WCAG 2.1 A/AA) scans.
   - Locally it drives your installed **Google Chrome** (`channel: "chrome"`) — no download.
-    Without Chrome, run `npm run test:e2e:install` once. CI uses Playwright's Chromium,
-    cached per Playwright version.
+    Without Chrome, run `npm run test:e2e:install` once.
   - **Isolation:** every test starts from the seed. An auto fixture calls
     `POST /api/test/reset`, a test-only hook that is a **404 unless `E2E_RESET_TOKEN` is set**
     (only `playwright.config.ts` sets it, with a random token per run) and never acts when
@@ -487,8 +627,7 @@ Both are **development only**: they return 404 in every deployed environment.
 - **Real sign-in e2e** — `npm run test:e2e:supabase` (`e2e-supabase/`, TASK-024): with local
   Supabase running, invites users, reads the email from Mailpit, sets a password, signs in,
   checks the database role, refuses an unlinked provider user, and after sign-out checks that
-  Supabase rejects the old token and replayed cookies fail. Not part of the default CI job (that
-  stays mock-only with no services). It creates and deletes only identities under
+  Supabase rejects the old token and replayed cookies fail. It creates and deletes only identities under
   `@e2e-auth.leavetrack.test` (your local users and dev logins are untouched) and needs port
   3000 free (the email links use `site_url`); it stops with a clear message if 3000 is busy.
 
@@ -497,19 +636,22 @@ Both are **development only**: they return 404 in every deployed environment.
 ```
 app/            routes — (public)/login, (app)/… authenticated pages, api/health
 components/     ui/ (shadcn primitives) + feature components by domain
-lib/            auth, api envelope, data repository + mocks, validation, env, logger
+lib/            domain services (accrual, leave-requests, notifications, users, ...), auth,
+                api envelope, data repository + mocks, db, validation, env, logger
 proxy.ts        route guard (Next.js 16 proxy): auth redirect + role gating
 supabase/       config, migrations, seed
+scripts/        local stack, hosted migration and seeding, invite and MFA-reset tools
 tests/          vitest
+e2e/            Playwright mobile e2e (mock mode); e2e-supabase/ for the real sign-in e2e
+docs/           arch-docs (architecture + ADRs), dev-tasks (task CSVs)
 knowledge/      coding standards, design system, prompt templates, patterns
 ```
 
-## Day 1 hand-off notes
+## Where things stand
 
 - **Auth:** done in TASK-023/024 — the auth port (`lib/auth/provider.ts`) has a Supabase
   adapter and a dev/test mock; `proxy.ts` and `getSession()` depend only on the port.
-- **Data:** implement `LeaveRepository` (`lib/data/repositories.ts`) against Supabase and swap the
-  exported `repository`. Components and pages don't change.
+- **Data:** done in TASK-015 — see "Where data goes" above.
 - **Cron and deploys:** see "Deploying to Vercel (TASK-087)" below.
 
 See `AGENTS.md` for the rules every change must follow.
